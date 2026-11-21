@@ -1,0 +1,167 @@
+'use strict';
+const { DatabaseSync } = require('node:sqlite');
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const filename = 'J-Team-Leader.sqlite';
+function emptyTeam() {
+  return {spaces:[],people:[],memberFields:[],chains:[],cards:[],skills:{},skillEdges:[]};
+}
+function cleanName(value) {
+  if(typeof value!=='string'||!value.trim()||value.trim().length>80) throw Error('名称须为 1–80 个字符。');
+  return value.trim();
+}
+function validate(model) {
+  function check(ok){if(!ok)throw Error('团队数据结构或关联不完整。')}
+  function byId(rows){
+    check(Array.isArray(rows));
+    const result=new Map();
+    for(const row of rows){check(row && typeof row.id==='string' && /^[\w-]+$/.test(row.id) && !result.has(row.id));cleanName(row.name);result.set(row.id,row)}
+    return result;
+  }
+  const spaces=byId(model.spaces), people=byId(model.people), cards=byId(model.cards), chains=byId(model.chains);
+  const fields=byId(model.memberFields),names=new Set(['姓名','性别','备注','技能树','在队状态']);
+  for(const f of fields.values()){
+    const name=cleanName(f.name).toLocaleLowerCase();
+    check(/^f-[\w-]+$/.test(f.id)&&!names.has(name));names.add(name);
+  }
+  check(model.skills && typeof model.skills==='object' && !Array.isArray(model.skills));
+  for(const [id,skill] of Object.entries(model.skills)){
+    check(/^[\w-]+$/.test(id)&&skill&&typeof skill.note==='string');
+    cleanName(skill.name);check([skill.x,skill.y].every(v=>Number.isFinite(v)));
+  }
+  check(Array.isArray(model.skillEdges));
+  const pairs=new Set();
+  for(const e of model.skillEdges){
+    check(e&&Object.hasOwn(model.skills,e.from)&&Object.hasOwn(model.skills,e.to)&&e.from!==e.to&&typeof e.label==='string'&&e.label.length<=80);
+    const key=JSON.stringify([e.from,e.to]);check(!pairs.has(key));pairs.add(key);
+  }
+  const validSkills=ids=>Array.isArray(ids)&&ids.every(id=>Object.hasOwn(model.skills,id));
+  for(const p of people.values()){
+    check(['在队','已离队'].includes(p.status));
+    check((p.exploring===undefined||validSkills(p.exploring))&&validSkills(p.skills)&&['','男','女','其他','不愿透露'].includes(p.gender));
+    check(p.info&&typeof p.info==='object'&&!Array.isArray(p.info));
+    for(const [id,value] of Object.entries(p.info))check(fields.has(id)&&typeof value==='string');
+  }
+  const {SkillHierarchy}=require('../src/skill-hierarchy.js');
+  new SkillHierarchy(model);
+  for(const c of cards.values()){
+    check(spaces.has(c.space)&&(!c.person||people.has(c.person))&&validSkills(c.skills));
+    if(spaces.get(c.space).type==='project')check(Number.isFinite(c.progress)&&c.progress>=0&&c.progress<=100);
+    else check(Number.isFinite(c.x)&&Number.isFinite(c.y));
+  }
+  for(const s of spaces.values()){
+    check(s.type==='project');
+    if(s.type==='project')check(chains.get(s.main)?.space===s.id&&chains.get(s.main).parent===null);
+  }
+  const parents=new Map();
+  for(const ch of chains.values()){
+    const s=spaces.get(ch.space);
+    check(s?.type==='project' && (ch.parent===null?s.main===ch.id:cards.get(ch.parent)?.space===s.id) && Array.isArray(ch.order));
+    for(const id of ch.order){check(cards.get(id)?.space===ch.space&&!parents.has(id));parents.set(id,ch.parent)}
+  }
+  const visited=new Set();
+  for(const id of parents.keys()){
+    const route=new Set();let node=id;
+    while(node&&!visited.has(node)){check(!route.has(node));route.add(node);node=parents.get(node)}
+    for(const item of route)visited.add(item);
+  }
+}
+class Library {
+  constructor(directory, create=false) {
+    this.dir=fs.realpathSync(directory);
+    const file=path.join(this.dir,filename);
+    const existing=fs.existsSync(file);
+    if(!existing&&!create)throw Error('找不到原数据文件。请重新连接正确的数据目录。');
+    this.db=new DatabaseSync(file);
+    try {
+      this.db.exec('PRAGMA busy_timeout=3000');
+      if(!existing){
+        this.db.exec(`BEGIN IMMEDIATE;
+          CREATE TABLE teams(id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, revision INTEGER NOT NULL, model TEXT NOT NULL);
+          CREATE TABLE library_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+          PRAGMA application_id=1247030340;
+          PRAGMA user_version=5;
+          COMMIT;`);
+      }
+      if(this.db.prepare('PRAGMA application_id').get().application_id!==1247030340)throw Error('此文件的数据格式不受当前版本支持。');
+      const version=this.db.prepare('PRAGMA user_version').get().user_version;
+      if([1,2,3,4].includes(version))this.upgrade(file,version);
+      else if(version!==5)throw Error('此文件的数据格式不受当前版本支持。');
+      this.token=randomUUID();
+      require('./usage.cjs').initializeUsage(this.db);
+      const last=this.db.prepare("SELECT value FROM library_settings WHERE key='active'").get()?.value;
+      this.active=this.list().find(t=>t.id===last)?.id || this.list()[0]?.id || null;
+      this.state();
+    } catch(e){this.close();throw e}
+  }
+  close(){this.db.close()}
+  upgrade(file,version){
+    this.db.prepare('VACUUM INTO ?').run(file+'.v'+version+'-'+randomUUID()+'.bak');
+    this.transact(()=>{
+      if(this.db.prepare('PRAGMA user_version').get().user_version===5)return;
+      const {migrateTeam}=require('./skill-migration.cjs');
+      for(const row of this.db.prepare('SELECT id,model FROM teams').all()){
+        const prior=JSON.parse(row.model);
+        const m=version>=3?prior:migrateTeam(prior,version);
+        if(version<4)for(const skill of Object.values(m.skills))skill.parent=null;
+        validate(m);
+        this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify(m),row.id);
+      }
+      this.db.exec('PRAGMA user_version=5');
+    });
+  }
+  list(){return this.db.prepare('SELECT id,name FROM teams ORDER BY rowid').all()}
+  row(id){const row=this.db.prepare('SELECT * FROM teams WHERE id=?').get(id);if(!row)throw Error('团队不存在，请重新打开团队列表。');return row}
+  state(){
+    const teams=this.list();
+    if(!teams.some(t=>t.id===this.active))this.active=teams[0]?.id||null;
+    const row=this.active?this.row(this.active):null;
+    const model=row?JSON.parse(row.model):null;
+    if(model)validate(model);
+    return {dir:this.dir,teams,active:this.active,token:this.token,revision:row?.revision||0,model};
+  }
+  scope(args,write=false){
+    if(args.token!==this.token||args.active!==this.active)throw Error('数据目录或当前团队已切换，请刷新后重试。');
+    if(write&&this.row(this.active).revision!==args.revision)throw Error('磁盘上的数据已更新，请重新载入。');
+  }
+  remember(id){
+    this.db.prepare("INSERT OR REPLACE INTO library_settings VALUES ('active',?)").run(id||'');
+    this.active=id;
+  }
+  transact(fn){
+    const original=this.active;
+    this.db.exec('BEGIN IMMEDIATE');
+    try{const result=fn();this.db.exec('COMMIT');return result}
+    catch(e){this.db.exec('ROLLBACK');this.active=original;throw e}
+  }
+  update(op,args){
+    return this.transact(()=>{
+      this.scope(args,op==='save'||op==='rename'||op==='delete');
+      if(op==='save'){
+        validate(args.model);
+        const prior=new Set(JSON.parse(this.row(this.active).model).people.filter(p=>p.gender==='').map(p=>p.id));
+        if(args.model.people.some(p=>!p.gender&&!prior.has(p.id)))throw Error('请填写成员性别。');
+        this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify(args.model),this.active);
+        return {revision:args.revision+1};
+      }
+      if(op==='create'||op==='rename'){
+        const name=cleanName(args.name);
+        if(this.list().some(t=>(op==='create'||t.id!==this.active)&&t.name.toLowerCase()===name.toLowerCase()))throw Error('团队名称已存在。');
+        if(op==='create'){
+          const id=randomUUID();
+          this.db.prepare('INSERT INTO teams VALUES (?,?,1,?)').run(id,name,JSON.stringify(emptyTeam()));this.remember(id);
+        }else this.db.prepare('UPDATE teams SET name=?,revision=revision+1 WHERE id=?').run(name,this.active);
+      }else if(op==='select'){this.row(args.id);this.remember(args.id)}
+      else if(op==='delete'){
+        if(args.name!==this.row(this.active).name)throw Error('请输入当前团队的完整名称。');
+        this.db.prepare('DELETE FROM teams WHERE id=?').run(this.active);
+        this.remember(this.list()[0]?.id||null);
+      }else throw Error('未知操作。');
+      return this.state();
+    });
+  }
+}
+module.exports={Library,filename,emptyTeam,validate};
+

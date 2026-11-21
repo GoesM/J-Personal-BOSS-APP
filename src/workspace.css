@@ -1,0 +1,145 @@
+/* Workspace surfaces and shared controls */
+:root{font-family:"Segoe UI Variable","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#29283c;background:#f5f5fa;--ink:#29283c;--line:#e0dfe9;--accent:#514bb0;--muted:#66667a}
+body{min-width:0;background:#f5f5fa}
+button{border-radius:8px;padding:7px 12px;transition:background .12s,border-color .12s}
+button:hover{border-color:#9690c4;background:#f4f2ff}button.primary{background:#5048ac;border-color:#5048ac;color:white}
+button.primary:hover{background:#3e388e}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #8a81df;outline-offset:2px}
+.ui-icon{width:18px;height:18px;flex:none;vertical-align:middle}
+.shell{grid-template-columns:218px minmax(0,1fr)}
+.side{position:sticky;top:0;max-height:100vh;overflow:auto;background:#242337;padding:27px 16px 18px;gap:4px;color:#f9f8ff}
+.brand{font-size:19px;letter-spacing:-.6px;gap:12px;margin:0 7px 32px}
+.brandmark{display:inline-flex;position:relative;align-items:center;gap:3px;width:34px;height:34px;background:#c8c1ff;border-radius:10px;padding:7px}
+.brandmark i{display:block;width:5px;background:#383260;transform:skew(-10deg);border-radius:2px}
+.brandmark i:nth-child(1){height:8px;align-self:flex-end}.brandmark i:nth-child(2){height:15px;align-self:flex-end}.brandmark i:nth-child(3){height:20px}
+.team-label,.side small{color:#b6b4cc;font-size:11px;font-weight:600;margin-left:8px}
+.team-label{margin-bottom:18px}.team-label select{background:#333248;border:1px solid #4c495e;border-radius:9px;padding:10px;color:#f6f5fc;margin-top:8px}
+.side small{margin-top:24px;margin-bottom:8px}.side .nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;text-align:left;color:#d9d7e7;line-height:1.45;overflow-wrap:anywhere}
+.side .nav-item .ui-icon{width:16px;height:16px;color:#b6b1d6}.side .nav-item:hover{background:#343248}.side .nav-item.active{background:#45405e;color:white;box-shadow:inset 3px 0 #c4baff}.side .nav-item.active .ui-icon{color:#d9d1ff}.side-bottom{border-color:#454255;margin-top:auto}
+.workspace{padding:0 clamp(18px,2.65vw,46px) 28px}
+.top{height:61px;background:transparent;border:0;padding:0;font-size:12px;color:#6b697d}.top>span{display:flex;gap:9px;align-items:center}.top .ui-icon{width:14px;height:14px}.top i{font-style:normal;color:#c0becb}.storage{font-size:11px}.storage b{width:7px;height:7px;border-radius:50%;background:#44876a}
+.hero{position:relative;isolation:isolate;overflow:hidden;min-height:143px;border-radius:15px;margin-bottom:22px;padding:23px clamp(20px,2.6vw,38px);background:#373454;color:#fff}
+.hero-copy{min-width:0}.hero h1{font-size:clamp(25px,2.6vw,38px);line-height:1.28;overflow-wrap:anywhere;font-weight:680}.hero p{margin-top:9px;color:#d5d2eb;font-size:13px}.hero-art{position:absolute;right:5%;bottom:0;width:46%;height:100%;opacity:.17;color:#c8c0ff;z-index:-1;pointer-events:none}
+.hero .tools{justify-content:flex-end;flex:none}.hero button{border-color:#716e88;background:#46435f;color:#fff}.hero button:hover{background:#55516f}
+.project-stat{min-width:98px;text-align:left}.project-stat small{color:#d6d2e9;margin:0;font-size:11px}.project-stat strong{font-size:31px;line-height:1.35;font-weight:600}.project-stat em{font-size:15px;font-style:normal;margin-left:2px}.project-stat>div{height:4px;background:#59556e;border-radius:3px}.project-stat i{display:block;height:100%;background:#b8dec4;border-radius:3px}
+.sheet{margin:0;border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 16px #35344b07}.bar{padding:16px 21px;min-height:59px}.bar strong{font-size:16px}.bar .tools{gap:7px}
+.surface{padding:24px;min-height:245px;background-color:#fafafd;background-image:radial-gradient(#dcdbe7 .85px,transparent .9px);background-size:17px 17px}
+.lane-head{margin-bottom:13px;background:#fafafd;gap:7px}.lane-head strong{color:#474362}.lane-head button{padding:2px 7px;background:#fff;color:#5b5485;border-color:#d6d2e5}
+.node{border-color:#d6d4df;border-radius:11px;box-shadow:0 3px 7px #302e450e;background:#fff}
+.face,.vertex .face{padding:15px 23px 13px 14px;background:linear-gradient(180deg,#ffffff90,#ffffffad),var(--fill);border-top:5px solid transparent;background-origin:padding-box,border-box;background-clip:padding-box,border-box;color:#302e3b}
+.face:hover,.vertex .face:hover{background:linear-gradient(180deg,#ffffff70,#ffffffa0),var(--fill);background-clip:padding-box,border-box}
+.face strong{font-size:17px;line-height:1.45;margin:9px 0 11px}.metric{font:bold 13px Consolas,monospace;color:#3a4241}.flag{float:none;font-size:10px;color:#5d635d;margin-left:6px}
+.meta{gap:6px 9px;color:#4d505b}.meta>span{display:inline-flex;gap:4px;align-items:center}.meta .ui-icon{width:12px;height:12px}.meta .missing{color:#ab403d}
+.grip{top:6px;color:#777786}.node[data-block=true] .flag{color:#9d3937}.branch-toggle{color:#5d587a;background:#fff;border-top:1px solid #e5e2eb;padding:6px 13px}
+.wires path,.network line{stroke:#8e88ac}.child-chains,.child-chains>.chain-group:before{border-color:#aaa4c1}.cell+.cell:before{color:#857e9d;top:36px}.tray{background:#fff;border-color:var(--line)}
+.empty,.muted,small{color:var(--muted)}.manage{padding:22px}.team-row{padding:16px 4px}.active-tag{background:#eeebfd;color:#575098}
+.agent-bar{margin:18px 20px;padding:17px 18px;background:#f0eef9;border:1px solid #e4dff7;border-radius:12px;color:#403961;gap:13px;flex-wrap:wrap}.agent-symbol{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#dcd7f3;color:#5e509a}.agent-bar .tools{margin-left:auto}.agent-bar p{font-size:12px;color:#67617b;margin:3px 0 0}
+.members th{background:#f8f7fb;color:#666377;font-size:12px;font-weight:550}.members td,.members th{padding:13px 17px}.members tr:last-child td{border-bottom:0}.members tbody tr:hover{background:#fbfaff}.initial{display:inline-grid;place-items:center;vertical-align:middle;width:28px;height:28px;background:#e9e5f9;color:#574e89;border-radius:9px;font-size:12px;margin-right:8px}
+.formbox{padding:23px;color:#302e42;border:1px solid #dedce7;border-radius:15px;box-shadow:0 18px 70px #24213835}dialog::backdrop{background:#22213570}.field{color:#514d60;font-weight:550;gap:6px}.field input,.field textarea,.field select{border-radius:7px;padding:7px 9px;border-color:#d3d0dc;color:#28263a;font-weight:400}.member-pane header{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:15px}
+.field-list>div,.candidate{border-color:var(--line)}.rate-settings{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.rate-settings summary{cursor:pointer}.rate-grid,.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.welcome{position:relative;isolation:isolate;overflow:hidden;max-width:570px;margin:16vh auto;background:#373454;color:white;border:0;border-radius:19px;padding:45px;box-shadow:0 20px 65px #302d5520}.welcome .hero-art{width:55%;height:50%;top:0;right:-3%}.welcome p{max-width:395px;color:#dedbea;line-height:1.8}.welcome .primary{background:#d1caff;color:#312c55;border-color:#d1caff}
+.start-project,.usage-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:44px 20px}.start-project>.ui-icon,.usage-empty>.ui-icon{width:36px;height:36px;color:#7169b6}.start-project p,.usage-empty span,.usage-note{font-size:12px;color:#716e80}.start-project button{margin-top:5px}
+.segments{display:flex;gap:3px;background:#f0eff5;padding:3px;border-radius:8px}.segments button{border:0;background:transparent;color:#615e71;font-size:12px}.segments .selected{background:white;color:#43378d;box-shadow:0 1px 5px #27223919}
+.usage-body{padding:20px 23px}.metric-option{display:grid;text-align:left;gap:4px;background:#faf9fc;border:1px solid #e3e1ea;padding:13px 16px}.metric-option.selected{background:#efecfc;border-color:#a9a1d4}.metric-option span{font-size:12px}.metric-option strong{font:650 clamp(20px,2vw,29px)/1.3 "Segoe UI Variable","Segoe UI",sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.metric-option small{font-size:11px}
+.meter-plot{position:relative;margin:19px 0 0}.meter-plot svg{width:100%;display:block;overflow:visible}.plot-line{fill:none;stroke:#6156b1;stroke-width:2.8;stroke-linejoin:round}.plot-marks{fill:#7165c2;stroke:white;stroke-width:1.2}.plot-grid line{stroke:#e3e1ec;stroke-dasharray:4 4}.plot-grid text{font:11px "Segoe UI",sans-serif;fill:#67657b}.plot-targets{position:absolute;inset:5% 1% 12% 7%;display:flex}.plot-targets button{flex:1;padding:0;min-width:0;border:0;border-radius:2px;background:transparent}.plot-targets button:hover,.plot-targets button:focus-visible{background:#7b72bd12}
+.plot-detail{padding:7px 12px;background:#f5f4fa;color:#555167;border-radius:6px;font-size:12px}.usage-note{margin-top:11px}.recent{border-top:1px solid var(--line)}.numeric{font-variant-numeric:tabular-nums}.quiet{padding:30px}.usage-empty{margin-top:12px;border:1px dashed var(--line);border-radius:10px}
+@media(max-width:1050px){.shell{grid-template-columns:175px minmax(0,1fr)}.side{padding:23px 10px 15px}.workspace{padding:0 16px 22px}.hero{padding:20px}.cell{width:188px}.agent-bar .tools{margin-left:0}.usage-body{padding:16px}.bar{padding:12px 16px}}
+@media(max-width:830px){.shell{grid-template-columns:151px minmax(0,1fr)}.brand{font-size:16px;gap:7px}.side .nav-item{padding:9px 7px}.hero{min-height:120px}.project-stat{min-width:67px}.hero .tools{gap:8px}.metric-option{padding:10px}.agent-symbol{display:none}.bar{gap:6px}.bar .legend{order:3;width:100%}}
+
+.member-state,.holder{display:inline-block;font-size:11px;padding:2px 7px;border-radius:5px;line-height:1.5}
+.member-state{background:#e2f2e8;color:#2f6745;font-weight:600}.member-state.left,.holder.former{background:#ecebf1;color:#635e70}
+#skill-search{width:min(240px,45%);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.skill-results{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line)}
+.skill-surface{padding:0;max-height:65vh;min-height:390px}
+.skill-network{min-width:100%}.skill-vertex{width:217px;position:absolute;background:#fff;border:1px solid #d5d1e3;border-top:4px solid #7a86b1;border-radius:11px;box-shadow:0 3px 9px #39335312}
+.skill-vertex.vacant{background:#fff1f0;border-color:#e4aaa8;border-top-color:#c25755}
+.skill-vertex.chosen{outline:3px solid #7972b8}.skill-vertex .grip{top:2px}
+.skill-face{width:100%;display:grid;gap:7px;text-align:left;background:transparent;border:0;padding:13px 14px;min-height:95px}
+.skill-face:hover{background:#60538b08}.skill-face small{color:#576087;font-size:11px;font-weight:600}.vacant .skill-face small{color:#9e3738}.skill-face strong{font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.skill-note{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#696577}.holders,.holder-list{display:flex;gap:5px;flex-wrap:wrap}.holders:empty{display:none}.holder{background:#eeebf9;color:#514b71;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skill-wires .relation{fill:none;stroke:#837b9e;stroke-width:1.8}.skill-wires text{font-size:11px;fill:#574d75;paint-order:stroke;stroke:#fafafd;stroke-width:4px}
+.holder-list{border:1px solid var(--line);margin:14px 0;padding:10px;border-radius:8px;max-height:220px;overflow:auto}.holder-list legend,.skill-relations b{font-size:12px}.holder-list label{padding:3px}.skill-relations{display:grid;gap:4px;margin-top:9px}.skill-relations button{text-align:left;font-size:12px}
+
+select.member-state{border:1px solid #c5daca;cursor:pointer}select.member-state.left{border-color:#d8d5e1}
+
+/* Make room for the map, with details alongside the current selection. */
+.workspace:has(.skill-toolbar) .hero{background:transparent;color:var(--ink);min-height:0;padding:2px 0 19px;margin:0;border:0}
+.workspace:has(.skill-toolbar) .hero-art{display:none}
+.workspace:has(.skill-toolbar) .hero-copy p{color:var(--muted);margin-top:5px}
+.scale-tools{display:inline-flex;align-items:center;gap:1px;padding:2px;background:#f3f2f8;border-radius:8px}
+.scale-tools button{background:none;border:0;min-width:28px}.scale-tools output{font-size:11px;min-width:35px;text-align:center;font-variant-numeric:tabular-nums}
+.skill-layout{display:flex;align-items:stretch;min-width:0}.skill-board{flex:1;min-width:0;position:relative}
+.skill-surface{height:clamp(350px,65vh,780px);min-height:0;max-height:none;touch-action:none;overscroll-behavior:contain;cursor:grab}
+.skill-network{min-width:100%;min-height:100%;user-select:none}
+.skill-face{cursor:grab;touch-action:none;padding:14px 15px 13px;gap:6px}
+.skill-vertex{border-top-width:1px;border-left:4px solid #8790b5}.skill-vertex.vacant{border-top-color:#e8c1bd;border-left:4px solid #c15b56}
+.skill-vertex.selected{outline:2px solid #6c5bb0;outline-offset:2px;box-shadow:0 4px 12px #3f37541b}.skill-vertex.selected.vacant{outline-color:#8d6d96}
+.skill-vertex.moving{z-index:3;box-shadow:0 10px 22px #342b5430}.skill-vertex.moving .skill-face,.skill-network.panning,.skill-network.panning *{cursor:grabbing}
+.skill-port{position:absolute;right:-12px;top:calc(50% - 13px);width:26px;height:26px;padding:0;border:1px solid #a69dc4;border-radius:50%;color:#534680;background:#fff;cursor:crosshair;touch-action:none;opacity:0;transition:opacity .12s}
+.skill-vertex:hover,.skill-vertex:focus-within{z-index:2}.skill-vertex:hover .skill-port,.skill-vertex:focus-within .skill-port,.skill-vertex.selected .skill-port,.skill-vertex.chosen .skill-port{opacity:1}
+.skill-vertex.link-target,.skill-vertex.chosen{outline:3px dashed #7c6cb1;outline-offset:3px}
+.skill-wires .edge-hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
+.skill-wires g:hover .relation{stroke:#6551ad;stroke-width:3}.skill-wires g text{pointer-events:auto;cursor:pointer}
+.skill-wires .link-preview{fill:none;stroke:#6856a5;stroke-width:2;stroke-dasharray:5 4}
+.link-instruction{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;max-width:95%;display:flex;align-items:center;gap:8px;border-radius:9px;background:#37334e;color:white;padding:6px 10px;font-size:12px;box-shadow:0 3px 12px #28203724}
+.link-instruction button{white-space:nowrap;padding:3px 6px}
+.canvas-hint{padding:8px 14px;color:#716c80;font-size:11px;border-top:1px solid var(--line)}
+.skill-roster{max-height:190px;overflow:auto;margin-top:6px}.roster-row{display:flex;align-items:center;gap:6px;cursor:pointer;border-radius:6px;padding:5px 2px}.roster-row input{accent-color:#6754ab}.roster-row .member-state{margin-left:auto}.roster-row:hover{background:#efedf7}.roster-row[hidden]{display:none}
+.edge-row{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin-bottom:5px}.edge-row button{border:0;text-align:left;background:transparent;overflow-wrap:anywhere}.edge-row button:last-child{color:#6d617e;text-align:right;flex-shrink:0;max-width:45%}
+@media(hover:none){.skill-port{opacity:1}}
+
+/* Local world coordinates are projected into a fixed viewport at every level. */
+.skill-surface{position:relative;overflow:clip}
+.skill-surface>.skill-network{position:absolute;top:0;left:0;min-width:0;min-height:0;width:1px;height:1px;transform-origin:0 0;overflow:visible}
+.skill-network>.skill-wires{width:1px;height:1px;overflow:visible}
+.skill-path{display:flex;align-items:center;gap:4px;overflow:auto;padding:8px 13px;border-bottom:1px solid var(--line);color:#80798e}
+.skill-path button{white-space:nowrap;border:none;background:transparent;color:#645578;font-size:12px}
+.skill-path button:last-child{font-weight:650;color:#3d325b}
+.roster-group>b{display:block;font-size:11px;color:#776e83;padding:5px 2px}.empty-level{position:absolute;top:35%;left:50%;transform:translateX(-50%)}
+
+.canvas-shell{height:100dvh;min-height:0;overflow:hidden}
+.canvas-workspace{min-width:0;min-height:0;display:flex;flex-direction:column;background:#fafafd}
+.canvas-workspace .skill-toolbar{flex:0 0 auto;min-height:48px;gap:10px;padding:8px 14px;justify-content:flex-start;flex-wrap:wrap;background:#fff}
+.canvas-workspace .skill-path{min-width:0;flex:1;max-width:100%;border:0;padding:0}
+.canvas-workspace #skill-search{width:clamp(100px,16vw,210px)}
+.canvas-workspace .skill-layout{flex:1;min-height:0}
+.canvas-workspace .skill-board{min-height:0;overflow:hidden}
+.canvas-workspace .skill-surface{position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none;border:0;border-radius:0}
+.canvas-workspace .canvas-hint{position:absolute;bottom:9px;left:12px;z-index:2;pointer-events:none;background:#ffffffed;border:0;border-radius:6px;padding:4px 8px;color:#665f72}
+.canvas-hint span{margin-right:8px}.canvas-hint span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:4px}
+.legend-mastered:before{background:#4c9c73}.legend-exploring:before{background:#d5a137}.legend-vacant:before{background:#c76058}
+.skill-vertex.mastered{background:#eff9f1;border-color:#b8d8bf;border-left-color:#498a61}.skill-vertex.mastered .skill-face small{color:#356d49}
+.skill-vertex.exploring{background:#fff5d9;border-color:#e9cd82;border-left-color:#bd8c27}.skill-vertex.exploring .skill-face small{color:#785713}
+.holder.role-skills{background:#ddeee2;color:#326244}.holder.role-exploring{background:#f8e6b2;color:#74591e}
+.role-switch{display:flex;gap:4px;margin-bottom:9px}.role-switch button.selected{background:#eeeaf9;border-color:#b4a9cf;color:#4f4079}
+@media(max-width:900px){.canvas-workspace .skill-path{flex-basis:100%}}
+
+.frame-head{display:flex;align-items:flex-start}
+.skill-vertex{width:235px}
+.skill-face{flex:1;min-width:0;align-content:start;min-height:78px;padding:12px 6px 12px 13px}
+.skill-face .holders{color:#625f6d;font-size:12px;line-height:1.45}
+.frame-actions{display:flex;margin:8px 6px 0 0}
+.frame-control{width:25px;height:26px;background:transparent;border:0;padding:0;font:18px/1 "Segoe UI Symbol",sans-serif;color:#555967}
+.frame-control:hover{background:#ffffffc9}
+.skill-vertex.unfolded{width:330px}
+.skill-vertex.skill-group{width:max-content;min-width:330px;border:2px dashed #9893a3;background:#f9f9fc;box-shadow:none}
+.skill-group>.frame-head .skill-face strong:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#be5851;margin-right:7px}
+.skill-group.mastered>.frame-head .skill-face strong:before{background:#52885f}
+.skill-group.exploring>.frame-head .skill-face strong:before{background:#ba8b27}
+.skill-group>.frame-head .skill-face{min-height:0}
+.frame-detail{padding:8px 13px 11px;border-top:1px solid #8882a02b;cursor:default;max-width:520px;user-select:text}
+.frame-detail p{color:#514c59;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+.frame-tools{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 3px}
+.frame-tools button{font-size:12px;padding:3px 7px;background:#fffc}
+.frame-children{position:relative;margin:0 4px 4px;border-radius:6px;background-image:radial-gradient(#d8d5df .8px,transparent 1px);background-size:14px 14px}
+.frame-children>.skill-wires{width:1px;height:1px;overflow:visible}
+.focus-info{padding:6px 16px;background:#fff;border-bottom:1px solid #ddd9e3;max-height:35vh;overflow:auto;font-size:13px}
+.focus-info summary{cursor:pointer;color:#61566f}
+.focus-info .frame-detail{padding:6px 0;border:0}
+#editor .role-switch{margin:12px 0}#editor #holder-search{width:100%;padding:5px 8px}#editor .skill-roster{max-height:45vh}
+
+.unfolded>.frame-head{max-width:400px}
+.frame-more{position:relative;font-size:12px}
+.frame-more summary{cursor:pointer;padding:4px 5px;color:#625b72}
+.frame-more>div{position:absolute;z-index:4;display:grid;gap:3px;min-width:84px;background:white;border:1px solid var(--line);border-radius:7px;padding:4px}
+.skill-network>.cross-wires{z-index:4}
+.focus-holders{margin-top:6px}

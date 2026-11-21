@@ -1,0 +1,302 @@
+'use strict';
+const assert=require('node:assert/strict');
+async function run(win,seedUsage){
+  const evaluate=async code=>{
+    try{return await win.webContents.executeJavaScript(code)}
+    catch(err){
+      const page=await win.webContents.executeJavaScript('document.body.innerText.slice(0,600)');
+      throw Error(code+'\n'+page+'\n'+err.message);
+    }
+  };
+  const click=(act,id)=>evaluate(`document.querySelector('[data-act="${act}"]${id?'[data-id="'+id+'"]':''}').click()`);
+  const submit=(name,extras={})=>evaluate(`{
+    const f=dialog.querySelector('form');
+    for(const [key,val] of Object.entries(${JSON.stringify({name,...extras})})) f.elements.namedItem(key).value=val;
+    f.requestSubmit();
+  }`);
+  await click('choose-dir');
+  for(let i=0;i<100 && !(await evaluate('Boolean(session.dir)'));i++)await new Promise(r=>setTimeout(r,50));
+  assert.ok(await evaluate('session.dir'));
+  await click('team-create');await submit('验收甲');
+  const first=await evaluate('session.active');
+  await click('people');await click('person-new');
+  await submit('成员甲');
+  assert.equal(await evaluate("dialog.open && model.people.length===0"),true);
+  await submit('成员甲',{gender:'女'});
+  await click('usage');
+  await evaluate("loadUsage('24h')");
+  assert.ok(await evaluate("board.textContent.includes('这段时间还没有调用')"));
+  seedUsage();
+  await evaluate("loadUsage('7d')");
+  assert.equal(await evaluate('usageData.buckets.length'),7);
+  await click('usage-metric','usd');
+  assert.ok(await evaluate("Boolean(board.querySelector('.plot-line')) && board.textContent.includes('模板匹配')"));
+  await click('usage-metric','tokens');
+  await click('people');
+  await evaluate("perform('fields');document.querySelector('#column-name').value='编号';perform('field-add')");
+  const column=await evaluate('model.memberFields[0].id');
+  const reviewed=await evaluate(`(()=>{
+    showImport();
+    const id=${JSON.stringify(column)};
+    const plan={newFields:[{id:'f-group',name:'组别',reason:'按要求统一分组'},{id:'f-ignore',name:'不建此栏',reason:''}],questions:[],
+      rows:[{values:{name:'成员甲',[id]:'00127','f-group':'甲组','f-ignore':'示例'},sources:{'f-group':{source:'instruction',ifEmpty:true,quote:'缺省填甲组'}}}]};
+    importPreview(plan);
+    const checkbox=dialog.querySelector('[data-proposal="f-ignore"]');checkbox.click();
+    if(model.memberFields.length!==1||!dialog.querySelector('[data-col="f-ignore"]').disabled)return false;
+    applyRows();if(model.memberFields.length!==2||model.people[0].info['f-group']!=='甲组')return false;
+    showImport();importPreview({...plan,newFields:[],rows:[{values:{name:'成员甲','f-group':'乙组'},sources:{'f-group':{source:'instruction',ifEmpty:true,quote:'缺省填乙组'}}}]});
+    if(dialog.querySelector('[data-col="f-group"]').value!=='')return false;
+    applyRows();return model.people[0].info['f-group']==='甲组';
+  })()`);
+  assert.equal(reviewed,true);
+  assert.equal(await evaluate('model.people[0].info[model.memberFields[0].id]'),'00127');
+  await evaluate("perform('fields');perform('field-edit',model.memberFields[0].id);document.querySelector('#column-name').value='学号';perform('field-save')");
+  assert.equal(await evaluate("model.people[0].info[model.memberFields[0].id]==='00127' && model.memberFields[0].name==='学号'"),true);
+  const roundTrip=await evaluate(`(async()=>{
+    const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    const xmls={
+      'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="名单" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><sheetData><row r="2"><c r="A2" t="inlineStr"><is><t>编号</t></is></c></row><row r="3"><c r="A3" s="1"/></row></sheetData></worksheet>'
+    };
+    const bytes=fflate.zipSync(Object.fromEntries(Object.entries(xmls).map(([k,v])=>[k,new TextEncoder().encode(v)])));
+    const template=await MemberFiles.read(new File([bytes],'样表.xlsx'));
+    const result=MemberFiles.writeTable(template,0,2,['编号'],['id'],[{id:'00127'}]);
+    const filled=await MemberFiles.read(new File([result],'结果.xlsx'));
+    return filled.sheets[0].rows[1].cells[0]==='00127'&&filled.sheets[0].doc.querySelector('[r=A3]').getAttribute('s')==='1';
+  })()`);
+  assert.equal(roundTrip,true);
+  const exported=await evaluate(`(async()=>{
+    const xml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>学号</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>';
+    const bytes=fflate.zipSync({'word/document.xml':new TextEncoder().encode(xml)});
+    showExport();
+    const transfer=new DataTransfer();
+    transfer.items.add(new File([bytes],'名单.docx'));
+    const input=dialog.querySelector('#template-file');input.files=transfer.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    for(let i=0;i<100&&!panel.file;i++)await new Promise(r=>setTimeout(r,10));
+    dialog.querySelector('[name=selected-person]').checked=true;
+    await perform('mapping');
+    if(!dialog.querySelector('#output-preview').textContent.includes('00127'))return false;
+    panel.fallbacks[0]='通用值';panel.overrides[0]=[{name:'成员甲',value:'个别值',mode:'ifEmpty'}];
+    if(records()[0][exportKeys()[0]]!=='00127')return false;
+    panel.overrides[0][0].mode='set';if(records()[0][exportKeys()[0]]!=='个别值')return false;
+    panel.fallbacks[0]='';panel.overrides[0]=[];
+    const file=MemberFiles.writeTable(panel.file,0,1,panel.headers,panel.mapping,records());
+    const parsed=await MemberFiles.read(new File([file],'结果.docx'));
+    if(parsed.sheets[0].rows[1].cells[0]!=='00127')return false;
+    await perform('write');
+    return !dialog.open;
+  })()`);
+  assert.equal(exported,true);
+  assert.ok(require('node:fs').existsSync(require('node:path').join(await evaluate('session.dir'),'filled.docx')));
+  await click('space-new');await submit('项目甲',{due:'2026-12-30'});
+  const main=await evaluate('current().main');
+  await click('new',main);await submit('任务甲');
+  await evaluate(`{const f=document.querySelector('form[data-card]');f.elements.person.value=model.people[0].id;f.elements.progress.value='30';f.requestSubmit()}`);
+  await click('skills');await click('skill-add');await submit('项目评审',{note:'评估里程碑与交付质量'});
+  const skill=await evaluate('Object.keys(model.skills)[0]'),person=await evaluate('model.people[0].id');
+  assert.ok(await evaluate("board.querySelector('.skill-vertex.vacant').textContent.includes('暂无在队负责人')"));
+
+  const canvasExtent=await evaluate(`(()=>{
+    const r=board.querySelector('.skill-surface').getBoundingClientRect(),side=board.querySelector('.side').getBoundingClientRect();
+    return [r.left-side.right,r.right-innerWidth,r.bottom-innerHeight];
+  })()`);
+  assert.ok(canvasExtent.every(gap=>Math.abs(gap)<2),'Canvas edge gaps '+JSON.stringify(canvasExtent));
+  await click('skill-open',skill);await click('skill-members',skill);await click('skill-role','exploring');
+  await evaluate("dialog.querySelector('[data-owner]').click()");
+  assert.ok(await evaluate("board.querySelector('.skill-vertex.exploring').textContent.includes('探索 · 成员甲')"));
+  await evaluate("dialog.querySelector('[data-owner]').click()");
+  await click('skill-role','skills');
+  await evaluate("dialog.querySelector('[data-owner]').click()");
+  await click('cancel');
+  assert.equal(await evaluate("board.querySelectorAll('.vacant').length"),0);
+  await click('people');await click('person-edit',person);await submit('成员甲',{status:'已离队'});
+  await click('skills');
+  assert.ok(await evaluate("board.querySelector('.vacant .skill-face').title.includes('掌握者均已离队')"));
+  await click('people');
+  await evaluate("const stateSelect=board.querySelector('[data-person-status]');stateSelect.value='在队';stateSelect.dispatchEvent(new Event('change',{bubbles:true}))");
+  await click('skills');
+  assert.equal(await evaluate("board.querySelectorAll('.vacant').length"),0);
+  await click('skill-add');await submit('报告写作');
+  const otherSkill=await evaluate('Object.keys(model.skills)[1]');
+  const point=selector=>evaluate(`(()=>{const r=board.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
+  win.webContents.setBackgroundThrottling(false);
+  const waitFrame=()=>evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+  async function gesture(start,end){
+    for(const [type,p] of [['mouseMove',start],['mouseDown',start],['mouseMove',end],['mouseUp',end]]){
+      win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1,...(type==='mouseMove'&&p===end?{modifiers:['leftButtonDown']}:{})});
+      await waitFrame();
+    }
+  }
+  await evaluate('selectedSkill=null');
+  const face=id=>'[data-vertex="'+id+'"] .skill-face';
+  const pos=await point(face(skill)),oldX=await evaluate(`model.skills[${JSON.stringify(skill)}].x`);
+  await gesture(pos,{x:pos.x+38,y:pos.y+20});
+  assert.equal(await evaluate(`model.skills[${JSON.stringify(skill)}].x`),oldX+38);
+  assert.equal(await evaluate('selectedSkill'),null);
+  const tap=await point(face(skill));await gesture(tap,tap);
+  assert.equal(await evaluate('selectedSkill'),skill);
+  await click('skill-plus');assert.equal(await evaluate('skillZoom'),1.15);
+  await click('skill-minus');
+  await click('skill-open',skill);
+  await click('skill-port',skill);await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  assert.equal(await evaluate('source'),null);
+  const port=await point('[data-vertex="'+skill+'"] .skill-port'),target=await point(face(otherSkill));
+  await gesture(port,target);
+  assert.equal(await evaluate('model.skillEdges.length'),1);
+  const edgePoint=await evaluate(`(()=>{const edge=board.querySelector('.edge-hit');const middle=edge.getPointAtLength(edge.getTotalLength()/2).matrixTransform(edge.getScreenCTM());return {x:Math.round(middle.x),y:Math.round(middle.y)}})()`);
+  await gesture(edgePoint,edgePoint);
+  assert.equal(await evaluate("dialog.querySelector('form')?.id"),'skill-edge');
+  await evaluate("dialog.querySelector('[name=label]').value='包含';dialog.querySelector('form').requestSubmit()");
+  assert.equal(await evaluate("board.querySelector('.skill-wires text').textContent"),'包含');
+  const project=await evaluate('model.spaces[0].id'),task=await evaluate('model.cards[0].id');
+  await click('space',project);await click('card',task);
+  await evaluate("document.querySelectorAll('form[data-card] [name=skill]')[1].click();document.querySelector('form[data-card]').requestSubmit()");
+  assert.equal(await evaluate('model.cards[0].skills[0]'),otherSkill);
+  await click('skills');
+  await evaluate("const search=board.querySelector('#skill-search');search.value='报告';search.dispatchEvent(new Event('input',{bubbles:true}))");
+  assert.equal(await evaluate("board.querySelectorAll('[data-act=skill-find]').length"),1);
+  await click('skill-find',otherSkill);await click('skill-remove',otherSkill);
+  await evaluate("dialog.querySelector('form').requestSubmit()");
+  assert.equal(await evaluate('model.skillEdges.length+model.cards[0].skills.length'),0);
+  await click('skill-open',skill);
+  const zoomCheck=await evaluate(`(()=>{
+    const surface=board.querySelector('.skill-surface'),box=surface.getBoundingClientRect(),x=175,y=125;
+    const wheel=new WheelEvent('wheel',{clientX:box.left+x,clientY:box.top+y,deltaY:-230,bubbles:true,cancelable:true});
+    const anchor=wheel.clientX-box.left,world=(anchor-cameraX)/skillZoom;
+    surface.dispatchEvent(wheel);
+    return {level:skillLevel,zoom:skillZoom,error:Math.abs(cameraX+world*skillZoom-anchor)};
+  })()`);
+  assert.ok(zoomCheck.level===null&&zoomCheck.zoom>1&&zoomCheck.error<0.001,JSON.stringify(zoomCheck));
+  const rootView=await evaluate('[cameraX,cameraY,skillZoom]');
+  await click('skill-enter',skill);
+  assert.equal(await evaluate('skillLevel'),skill);
+  await click('skill-add');await submit('需求验收');
+  const firstChild=await evaluate('selectedSkill');
+  assert.ok(await evaluate('model.people[0].skills.includes(selectedSkill)&&!model.people[0].skills.includes(skillLevel)'));
+  await click('skill-add');await submit('质量复核');
+  const secondChild=await evaluate('selectedSkill');
+  await click('skill-level');
+  assert.deepEqual(await evaluate('[cameraX,cameraY,skillZoom]'),rootView);
+  const vertex=id=>'[data-vertex="'+id+'"]';
+  const xy=id=>evaluate(`(()=>{const el=board.querySelector(${JSON.stringify(vertex(id))});return [el.offsetLeft,el.offsetTop]})()`);
+  assert.equal(await evaluate("board.querySelectorAll('.frame-children > [data-vertex]').length"),2);
+  await click('skill-members',skill);
+  assert.ok(await evaluate("dialog.querySelector('[data-owner]').disabled"));
+  await click('cancel');
+  const oldPos=await xy(secondChild),rev=await evaluate('session.revision');
+  await click('skill-open',firstChild);
+  assert.notDeepEqual(await xy(secondChild),oldPos,'sibling should temporarily yield');
+  await click('skill-enter',firstChild);
+  await click('skill-back');
+  assert.equal(await evaluate('skillLevel'),null,'nested focus returns to originating canvas');
+  assert.deepEqual(await evaluate('[cameraX,cameraY,skillZoom]'),rootView);
+  assert.ok(await evaluate("expandedSkills.size===2"));
+  await click('skill-open',firstChild);
+  assert.deepEqual(await xy(secondChild),oldPos);
+  assert.equal(await evaluate('session.revision'),rev,'view changes must not save layout');
+  await click('skill-open',secondChild);await click('skill-members',secondChild);
+  await evaluate("dialog.querySelector('[data-owner]').click()");await click('cancel');
+  await click('skill-enter',firstChild);await click('skill-add');await submit('验证用例');
+  await click('skill-back');await click('skill-open',firstChild);
+  assert.equal(await evaluate("board.querySelectorAll('.frame-children .frame-children > [data-vertex]').length"),1);
+  assert.ok(await evaluate("board.querySelectorAll('.unfolded').length>=3"));
+  const grandchild=await evaluate('skillIndex.children.get('+JSON.stringify(firstChild)+')[0]');
+  await click('skill-port',grandchild);await click('skill-open',secondChild);
+  assert.equal(await evaluate("board.querySelectorAll('.cross-wires .relation').length"),1);
+  await click('skill-members',skill);
+  assert.equal(await evaluate("dialog.querySelector('[data-owner]').disabled"),false);
+  await evaluate("dialog.querySelector('[data-owner]').click()");
+  assert.equal(await evaluate('model.people[0].skills.length'),0);
+  await evaluate("dialog.querySelector('[data-owner]').click()");
+  assert.equal(await evaluate('model.people[0].skills.length'),2);await click('cancel');
+  await click('people');await click('person-edit',person);await submit('成员甲',{status:'已离队'});
+  await click('skills');await click('skill-open',skill);await click('skill-members',skill);
+  assert.ok(await evaluate("!board.querySelector('.skill-surface').textContent.includes('成员甲')&&dialog.textContent.includes('已离队 · 1 人掌握')"));
+  await click('cancel');await click('skill-enter',skill);await click('skill-open',secondChild);
+  await click('skill-move',secondChild);
+  await evaluate("dialog.querySelector('[name=dest]').value='';dialog.querySelector('form').requestSubmit()");
+  assert.equal(await evaluate('skillLevel'),null);
+  assert.equal(await evaluate('model.skills[selectedSkill].parent'),null);
+  await click('manage-teams');await click('team-create');await submit('验收乙');
+  await click('people');
+  assert.equal(await evaluate('model.people.length+model.cards.length+model.spaces.length'),0);
+  await click('usage');await evaluate("loadUsage('30d')");
+  assert.equal(await evaluate('usageData.recent.length'),0);
+  await click('people');
+  assert.equal(await evaluate('model.memberFields.length'),0);
+  assert.ok(!(await evaluate("board.textContent.includes('成员甲')")));
+  await click('skills');assert.equal(await evaluate('Object.keys(model.skills).length'),0);await click('skill-add');await submit('技能乙');
+  await click('manage-teams');await click('team-rename');await submit('团队乙');
+  const second=await evaluate('session.active');
+  await click('team-select',first);
+  assert.equal(await evaluate('model.spaces.length'),1);
+  assert.equal(await evaluate('model.cards[0].progress'),30);
+  assert.ok(!(await evaluate("board.textContent.includes('知识卡乙')")));
+  await click('manage-teams');await click('team-select',second);await click('manage-teams');
+  await click('team-delete');await submit('团队乙');
+  assert.equal(await evaluate('session.teams.length'),1);
+  assert.equal(await evaluate('session.active'),first);
+  await evaluate('chooseDirectory()');
+  assert.equal(await evaluate('session.teams.length'),0);
+  await click('team-create');await submit('另一个目录的团队');
+  await evaluate('chooseDirectory()');
+  assert.equal(await evaluate('session.active'),first);
+  assert.equal(await evaluate('model.cards[0].name'),'任务甲');
+  if(process.env.LEADER_PREVIEW_DIR){
+    win.setContentSize(1350,1000);
+    await evaluate("clearTimeout(messageTimer);document.getElementById('msg').textContent=''");
+    const capture=async name=>{
+      await evaluate('document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))');
+      const image=await win.webContents.capturePage();
+      require('node:fs').writeFileSync(require('node:path').join(process.env.LEADER_PREVIEW_DIR,name+'.png'),image.toPNG());
+    };
+    await evaluate(`(()=>{
+      session.teams[0].name='BIOS 课题组';
+      current().name='国网 Agent 项目';
+      model.people=[{id:'a',name:'林予',gender:'女',info:{}},{id:'b',name:'陈嘉',gender:'男',info:{}},{id:'c',name:'许宁',gender:'女',info:{}}];
+      model.skills.arch={name:'架构设计',note:'',x:24,y:194};
+      model.people.forEach((p,i)=>{p.skills=i===0?['arch']:[];p.status=i===1?'已离队':'在队'});
+      const names=['立项申报','项目推进','结题验收','架构设计','模块开发','集成验收','输入接口','分析模块','结果校验'];
+      const progress=[100,0,0,100,0,0,100,60,20], owners=['a','b','','a','b','c','b','c','a'];
+      model.cards=names.map((name,i)=>({id:'c'+i,space:spaceId,name,progress:progress[i],person:owners[i],skills:i===3?['arch']:[],note:'',due:i===2?'2026-12-30':'',block:''}));
+      const main=current().main;
+      model.chains=[{id:main,name:'主任务链',space:spaceId,parent:null,order:['c0','c1','c2']},
+        {id:'delivery',name:'研发交付',space:spaceId,parent:'c1',order:['c3','c4','c5']},
+        {id:'modules',name:'模块实现',space:spaceId,parent:'c4',order:['c6','c7','c8']}];
+      open=new Set(['c1','c4']);view='canvas';detail=null;render();
+    })()`);
+    await capture('项目任务链');
+    await click('usage');await evaluate("loadUsage('7d')");
+    await capture('智能体用量');
+    await evaluate(`(()=>{
+      model.skills={research:{name:'需求分析',note:'提炼问题、范围与验收标准',x:28,y:125},
+        arch:{name:'架构设计',note:'定义模块边界与接口',x:326,y:30},
+        review:{name:'项目评审',note:'评估里程碑与交付质量',x:326,y:350},
+        test:{name:'集成验证',note:'覆盖关键链路与接口',x:624,y:125}};
+      model.skillEdges=[{from:'research',to:'arch',label:'前置'},{from:'research',to:'review',label:''},{from:'arch',to:'test',label:''}];
+      model.skills.design={name:'接口设计',parent:'arch',note:'定义输入与输出',x:0,y:0};
+      model.skills.integration={name:'集成设计',parent:'arch',note:'梳理组件依赖',x:226,y:80};
+      model.skills.contract={name:'接口契约',parent:'design',note:'',x:0,y:0};
+      model.skillEdges.push({from:'design',to:'integration',label:'前置'});
+      model.people[0].exploring=['review'];model.people[0].skills=['research','contract'];model.people[1].skills=['integration'];model.people[2].skills=['research','test'];
+      view='skills';render();
+    })()`);
+    await click('skill-open','arch');
+    await click('skill-fit');
+    await capture('团队技能树');
+    await click('skill-open','design');await click('skill-fit');await capture('嵌套技能框');
+    win.setContentSize(805,700);await waitFrame();
+    await click('skill-fit');
+    assert.ok(await evaluate(`(()=>{
+      const viewport=board.querySelector('.skill-board').getBoundingClientRect();
+      return [...board.querySelectorAll('[data-vertex]')].every(el=>{
+        const r=el.getBoundingClientRect();
+        return r.left>=viewport.left-1&&r.right<=viewport.right+1&&r.bottom<=viewport.bottom+1
+      })
+    })()`));
+  }
+}
+module.exports={run};
+

@@ -1,0 +1,39 @@
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..');
+const pkg=require('../package.json');
+const dist=process.argv[2]?path.resolve(process.argv[2]):path.dirname(require('electron'));
+if(fs.readFileSync(path.join(dist,'version'),'utf8').trim()!==pkg.devDependencies.electron)throw Error('Electron runtime version mismatch');
+const release=path.join(root,'release');
+const target=path.join(release,'windows-'+pkg.version);
+const zip=path.join(release,'J-Team-Leader-'+pkg.version+'-win-x64.zip');
+if(fs.existsSync(target)||fs.existsSync(zip))throw Error('该版本发行物已存在，请使用新版本号或先移出旧包。');
+const stage=fs.mkdtempSync(path.join(release,'.build-'));
+const packageDir=path.join(stage,'win-unpacked');
+fs.cpSync(dist,packageDir,{recursive:true,filter:source=>path.basename(source)!=='default_app.asar'});
+fs.renameSync(path.join(packageDir,'electron.exe'),path.join(packageDir,'J人团队Leader.exe'));
+const appDir=path.join(packageDir,'resources','app');
+fs.mkdirSync(appDir,{recursive:true});
+for(const folder of ['src','desktop']){
+  const dest=path.join(appDir,folder);
+  fs.mkdirSync(dest);
+  for(const file of fs.readdirSync(path.join(root,folder))){
+    fs.copyFileSync(path.join(root,folder,file),path.join(dest,file));
+  }
+}
+fs.copyFileSync(path.join(root,'package.json'),path.join(appDir,'package.json'));
+const lib=path.join(appDir,'node_modules','fflate');
+fs.mkdirSync(path.join(lib,'umd'),{recursive:true});
+for(const file of ['umd/index.js','LICENSE'])
+  fs.copyFileSync(path.join(root,'node_modules','fflate',file),path.join(lib,file));
+const archive=path.join(stage,'app.zip');
+execFileSync(path.join(packageDir,'J人团队Leader.exe'),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:90000});
+execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'archive.ps1'),packageDir,archive],{stdio:'inherit'});
+fs.renameSync(packageDir,target);
+fs.renameSync(archive,zip);
+fs.rmdirSync(stage);
+execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'update-release-shortcut.ps1'),path.join(target,'J人团队Leader.exe')],{stdio:'inherit'});
+console.log(target,zip);
+execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'retain-releases.ps1'),pkg.version],{stdio:'inherit'});

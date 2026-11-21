@@ -1,0 +1,124 @@
+'use strict';
+let skillLevel=null,skillIndex=null,cameraX=0,cameraY=0;
+const levelViews=new Map();
+let expandedSkills=new Set();
+const focusHistory=[];
+const levelItems=()=>skillIndex.children.get(skillLevel).map(id=>[id,model.skills[id]]);
+function skillPath(id){
+  const path=[];
+  while(id!=null){path.push(id);id=model.skills[id].parent??null}
+  return path.reverse();
+}
+function pathName(id){return skillPath(id).map(key=>model.skills[key].name).join(' / ')}
+function navigateLevel(id,remember=false){
+  id=id||null;
+  if(id===skillLevel)return;
+  levelViews.set(skillLevel,{x:cameraX,y:cameraY,zoom:skillZoom,expanded:expandedSkills,selected:selectedSkill});
+  if(remember)focusHistory.push(skillLevel);
+  else {
+    const index=focusHistory.lastIndexOf(id);
+    if(index<0)focusHistory.length=0;
+    else focusHistory.splice(index);
+  }
+  const old=levelViews.get(id);
+  skillLevel=id;cameraX=old?.x??0;cameraY=old?.y??0;skillZoom=old?.zoom??1;
+  expandedSkills=old?.expanded??new Set();selectedSkill=old?.selected??null;
+  source=null;linking=false;memberQuery='';skillSearch='';render();
+}
+function returnLevel(){
+  if(!skillLevel)return;
+  const previous=focusHistory.length?focusHistory[focusHistory.length-1]:model.skills[skillLevel].parent;
+  navigateLevel(previous && model.skills[previous]?previous:null);
+}
+function applyCamera(){
+  const net=board.querySelector('.skill-network');if(!net)return;
+  net.style.transform='translate('+cameraX+'px,'+cameraY+'px) scale('+skillZoom+')';
+  const output=board.querySelector('.scale-tools output');if(output)output.textContent=Math.round(skillZoom*100)+'%';
+}
+function zoomAt(next,x,y){
+  next=Math.max(0.005,Math.min(64,next));
+  const ratio=next/skillZoom;
+  cameraX=x-(x-cameraX)*ratio;cameraY=y-(y-cameraY)*ratio;skillZoom=next;applyCamera();
+}
+function nextSkillPosition(parent){
+  const surface=board.querySelector('.skill-surface');
+  const x=surface&&parent===skillLevel?Math.round(-cameraX/skillZoom)+24:24;
+  const y=surface&&parent===skillLevel?Math.round(-cameraY/skillZoom)+24:24;
+  const occupied=Object.values(model.skills).filter(s=>(s.parent??null)===parent);
+  let i=0,px,py;
+  do{px=x+(i%3)*280;py=y+Math.floor(i++/3)*330}while(occupied.some(s=>Math.abs(px-s.x)<235&&Math.abs(py-s.y)<220));
+  return {x:px,y:py};
+}
+function removeSubtree(id){
+  const remove=new Set(skillIndex.subtree(id)),parent=model.skills[id].parent;
+  const restore=parent&&skillIndex.children.get(parent).length===1;
+  for(const p of model.people)for(const role of skillRoles){
+    if(!p[role.field])continue;
+    p[role.field]=p[role.field].filter(key=>!remove.has(key));
+    if(restore&&skillIndex.stats.get(id)[role.set].has(p.id))p[role.field].push(parent);
+  }
+  for(const task of model.cards)task.skills=task.skills.filter(key=>!remove.has(key));
+  model.skillEdges=model.skillEdges.filter(e=>!remove.has(e.from)&&!remove.has(e.to));
+  for(const key of remove){
+    delete model.skills[key];levelViews.delete(key);expandedSkills.delete(key);
+    for(const state of levelViews.values()){
+      state.expanded.delete(key);if(state.selected===key)state.selected=null;
+    }
+  }
+  for(let i=focusHistory.length-1;i>=0;i--)if(remove.has(focusHistory[i]))focusHistory.splice(i,1);
+}
+function moveSkill(id,parent){
+  const s=model.skills[id],old=s.parent??null;
+  if(old===parent)return;
+  if(parent && skillIndex.subtree(id).includes(parent))throw Error('技能不能移入自身或自己的子项。');
+  // Keep explicit knowledge if a previously registered leaf becomes a group.
+  if(parent && !skillIndex.children.get(parent).length && skillRoles.some(r=>skillIndex.stats.get(parent)[r.set].size)){
+    const key=uid();
+    model.skills[key]={parent,name:'原有人员记录',note:'从「'+model.skills[parent].name+'」保留的掌握与探索记录。',x:24,y:24};
+    for(const p of model.people)for(const r of skillRoles)if(p[r.field])p[r.field]=p[r.field].map(v=>v===parent?key:v);
+  }
+  if(old&&skillIndex.children.get(old).length===1){
+    for(const p of model.people)for(const r of skillRoles)if(skillIndex.stats.get(old)[r.set].has(p.id))p[r.field].push(old);
+  }
+  Object.assign(s,nextSkillPosition(parent),{parent});
+}
+
+
+// Work from the saved local coordinates on every render. Displacements live only in the DOM.
+function layoutSkillFrames(){
+  const network=board.querySelector('.skill-network');
+  if(!network)return;
+  const scenes=[...network.querySelectorAll('.frame-children')].reverse();
+  for(const scene of [...scenes,network]){
+    const boxes=Array.from(scene.children).filter(el=>el.hasAttribute('data-vertex')).map(el=>{
+      const id=el.dataset.vertex,{x,y}=model.skills[id];
+      return {el,id,x,y,w:el.offsetWidth,h:el.offsetHeight,shifted:false,open:expandedSkills.has(id)};
+    });
+    // An open frame has first claim on its anchor; its siblings only move on collision.
+    const slots=new Map(Array.from(expandedSkills,(id,index)=>[id,index]));
+    boxes.sort((a,b)=>(slots.get(a.id)??Infinity)-(slots.get(b.id)??Infinity));
+    const placed=[];
+    for(const box of boxes){
+      const overlaps=(x,y,p)=>x<p.x+p.w+16&&x+box.w+16>p.x&&y<p.y+p.h+16&&y+box.h+16>p.y;
+      if(placed.some(p=>(box.open||p.open||p.shifted)&&overlaps(box.x,box.y,p))){
+        const candidates=placed.flatMap(p=>[
+          [p.x+p.w+16,box.y],[box.x,p.y+p.h+16],
+          [p.x-box.w-16,box.y],[box.x,p.y-box.h-16]
+        ]).filter(([x,y])=>placed.every(p=>!overlaps(x,y,p)));
+        const cost=([x,y])=>Math.hypot(x-box.x,y-box.y)+(x<box.x||y<box.y?8:0);
+        candidates.sort((a,b)=>cost(a)-cost(b));
+        [box.x,box.y]=candidates[0];box.shifted=true;
+      }
+      placed.push(box);
+    }
+    const nested=scene!==network;
+    const dx=nested?Math.min(...boxes.map(p=>p.x))-12:0,dy=nested?Math.min(...boxes.map(p=>p.y))-12:0;
+    for(const box of boxes){
+      box.el.style.left=(box.x-dx)+'px';box.el.style.top=(box.y-dy)+'px';
+    }
+    if(nested){
+      scene.style.width=(Math.max(...boxes.map(p=>p.x+p.w))-dx+12)+'px';
+      scene.style.height=(Math.max(...boxes.map(p=>p.y+p.h))-dy+12)+'px';
+    }
+  }
+}

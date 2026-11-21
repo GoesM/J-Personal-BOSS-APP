@@ -1,0 +1,122 @@
+'use strict';
+const {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage}=require('electron');
+const {settingsFile,prepare,complete}=require('./member-agent.cjs');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {randomUUID}=require('node:crypto');
+const {pathToFileURL}=require('node:url');
+const {Library,filename}=require('./library.cjs');
+const {track,report}=require('./usage.cjs');
+const smoke=process.argv.includes('--smoke-test');
+const testRoot=smoke?fs.mkdtempSync(path.join(os.tmpdir(),'leader-smoke-')):null;
+if(smoke)app.setPath('userData',path.join(testRoot,'profile'));
+const entry=path.join(__dirname,'../src/index.html'), entryUrl=pathToFileURL(entry).href;
+const config=path.join(app.getPath('userData'),'location.json');
+let library,win,startError='',choosing=false;
+const testDirectories=smoke?[testRoot,path.join(testRoot,'second'),testRoot]:[];
+if(smoke)fs.mkdirSync(testDirectories[1]);
+function guard(e){
+  if(e.sender!==win.webContents||e.senderFrame?.url!==entryUrl)throw Error('窗口无权访问该数据目录。');
+}
+function state(){return library?library.state():{dir:null,teams:[],active:null,model:null,error:startError}}
+function openDirectory(dir,create,record){
+  const next=new Library(dir,create);
+  try{
+    const result=next.state();
+    if(record){
+      fs.mkdirSync(path.dirname(config),{recursive:true});
+      const temp=config+'.'+randomUUID()+'.tmp';
+      fs.writeFileSync(temp,JSON.stringify({directory:next.dir}),'utf8');
+      fs.renameSync(temp,config);
+    }
+    const old=library;library=next;old?.close();startError='';return result;
+  }catch(e){next.close();throw e}
+}
+function sync(channel,fn){
+  ipcMain.on(channel,(e,...args)=>{
+    try{guard(e);e.returnValue={ok:true,value:fn(...args)}}
+    catch(err){e.returnValue={ok:false,error:err.message}}
+  });
+}
+function launch(){
+  try{
+    if(fs.existsSync(config))openDirectory(JSON.parse(fs.readFileSync(config,'utf8')).directory,false,false);
+  }catch(e){startError='原目录打开失败。'+e.message}
+  sync('library:state',state);
+  const api=settingsFile(path.join(app.getPath('userData'),'member-api.json'),safeStorage);
+  ipcMain.handle('members:agent',async(e,op,args={})=>{
+    try{
+      guard(e);
+      if(op==='settings')return {ok:true,value:api.get()};
+      if(op==='configure')return {ok:true,value:api.set(args)};
+      if(!library?.active)throw Error('请先选择团队。');
+      if(op==='usage'){
+        library.scope(args);
+        return {ok:true,value:report(library.db,library.active,args.range)};
+      }
+      library.scope(args,true);
+      if(op==='export'){
+        if(!['csv','tsv','xlsx','docx'].includes(args.ext)||!(args.bytes instanceof Uint8Array)||args.bytes.length>32*1024*1024)throw Error('导出文件无效或过大。');
+        const dest=smoke?{filePath:path.join(testRoot,'filled.'+args.ext)}:await dialog.showSaveDialog(win,{defaultPath:'成员信息-已填写.'+args.ext,filters:[{name:'填写结果',extensions:[args.ext]}]});
+        if(dest.canceled)return {ok:true,value:false};
+        library.scope(args,true);
+        const temp=dest.filePath+'.'+randomUUID()+'.tmp';
+        try{fs.writeFileSync(temp,args.bytes);fs.renameSync(temp,dest.filePath)}finally{fs.rmSync(temp,{force:true})}
+        return {ok:true,value:true};
+      }
+      const model=library.state().model;
+      const value=await track(path.join(library.dir,filename),library.active,op,api.credentials(),async config=>{
+        if(op!=='test')return prepare(config,model,op,args);
+        const result=await complete(config,'Return JSON {"ready":true}.',{test:true});
+        if(result.ready!==true)throw Error('模型未返回预期的测试结果。');
+        return true;
+      });
+      library.scope(args,true);
+      return {ok:true,value};
+    }catch(err){return {ok:false,error:err.message}}
+  });
+  sync('library:update',(op,args)=>{
+    if(!library||choosing)throw Error('请先完成数据目录选择。');
+    return library.update(op,args);
+  });
+  ipcMain.handle('library:choose',async e=>{
+    try{
+      guard(e);if(choosing)throw Error('已有目录选择窗口打开。');
+      choosing=true;
+      try{
+        const pick=smoke?{filePaths:[testDirectories.shift()]}:await dialog.showOpenDialog(win,{title:'选择团队数据存储目录',properties:['openDirectory','createDirectory']});
+        if(!pick.filePaths.length)return {ok:true,value:null};
+        return {ok:true,value:openDirectory(pick.filePaths[0],true,true)};
+      }finally{choosing=false}
+    }catch(err){return {ok:false,error:err.message}}
+  });
+  Menu.setApplicationMenu(null);
+  win=new BrowserWindow({width:1350,height:870,minWidth:780,minHeight:560,show:!smoke,backgroundColor:'#f6f6f0',
+    webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}});
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.webContents.on('will-navigate',(event,url)=>{if(url!==entryUrl)event.preventDefault()});
+  win.webContents.session.setPermissionRequestHandler((_wc,_permission,cb)=>cb(false));
+  if(smoke)win.webContents.once('did-finish-load',async()=>{
+    try{
+      const {run}=require('./smoke.cjs');
+      await run(win,()=>{
+        const {record}=require('./usage.cjs');
+        for(let day=6;day>=0;day--)
+          record(library.db,library.active,'map',{base:'https://api.deepseek.com',model:'deepseek-flash'},
+            {prompt_tokens:[7100,3200,14800,5300,4200,8100,1700][day],completion_tokens:350},Date.now()-day*86400000);
+      });
+      library.close();library=null;
+      openDirectory(JSON.parse(fs.readFileSync(config,'utf8')).directory,false,false);
+      if(library.state().teams.length!==1||library.state().model.people[0]?.name!=='成员甲')throw Error('重启读取失败');
+      console.log('PASS packaged UI: directory, teams, content isolation, persistence');app.exit(0);
+    }catch(err){console.error(err);app.exit(1)}
+  });
+  if(smoke)win.webContents.on('console-message',event=>console.log(event.message));
+  win.loadFile(entry).catch(err=>{console.error(err);app.exit(1)});
+}
+if(!app.requestSingleInstanceLock()){app.quit()}
+else {
+  app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
+  app.whenReady().then(launch);
+  app.on('window-all-closed',()=>app.quit());
+  app.on('will-quit',()=>{library?.close();library=null});
+}

@@ -1,0 +1,171 @@
+'use strict';
+let session={teams:[],dir:null,active:null}, management=null, teamQuery='', draftDirty=false;
+const identity=()=>({token:session.token,active:session.active,revision:session.revision});
+const teamName=()=>session.teams.find(t=>t.id===session.active)?.name||'';
+function discardDraft(){
+  if(draftDirty && document.querySelector('form[data-card]') && !window.confirm('离开将放弃卡片中尚未保存的编辑，继续吗？'))return false;
+  draftDirty=false;return true;
+}
+document.addEventListener('input',e=>{
+  if(e.target.closest('form[data-card]'))draftDirty=true;
+  if(e.target.id==='team-search'){
+    teamQuery=e.target.value;
+    document.getElementById('team-list').innerHTML=teamList();
+  }
+});
+function applyState(s,preferred){
+  if(dialog.open)dialog.close();
+  usageTicket++;usageData=null;usageError='';
+  session=s;model=s.model;spaceId=model?.spaces[0]?.id||null;
+  view=preferred||(s.active?'canvas':'teams');
+  detail=null;drag=null;source=null;linking=false;resetSkillCanvas();trayOpen=false;open.clear();teamQuery='';popup=null;management=null;draftDirty=false;
+  render();
+}
+function fail(text){window.alert(text)}
+function save(){
+  const r=window.leader.update('save',{...identity(),model});
+  if(!r.ok){
+    const disk=window.leader.state();
+    if(disk.ok)applyState(disk.value);
+    else applyState({dir:null,teams:[],active:null,model:null,error:disk.error});
+    fail('保存失败。'+r.error);
+    throw Error(r.error);
+  }
+  session.revision=r.value.revision;
+}
+function mutate(op,extra,preferred){
+  const r=window.leader.update(op,{...identity(),...extra});
+  if(!r.ok){fail(r.error);return}
+  applyState(r.value,preferred);
+}
+async function chooseDirectory(){
+  if(!discardDraft())return;
+  const r=await window.leader.directory();
+  if(!r.ok){fail('无法打开该目录。'+r.error);return}
+  if(r.value) applyState(r.value);
+}
+function teamList(){
+  const rows=session.teams.filter(t=>t.name.toLocaleLowerCase().includes(teamQuery.toLocaleLowerCase()));
+  return rows.map(t=>'<div class="team-row"><b>'+h(t.name)+'</b>'+(t.id===session.active?
+    '<div class="tools"><span class="active-tag">当前团队</span>'+button('team-rename','改名')+button('team-delete','删除','','danger')+'</div>':
+    button('team-select','进入团队',t.id))+'</div>').join('')||'<p class="empty">没有匹配的团队。</p>';
+}
+function manager(){
+  return '<div class="bar"><strong>团队列表 · '+session.teams.length+'</strong>'+button('team-create','＋ 新建团队','','primary')+'</div><div class="manage"><input id="team-search" type="search" placeholder="搜索团队名称" aria-label="搜索团队名称" value="'+h(teamQuery)+'"><div id="team-list">'+teamList()+'</div></div>';
+}
+function renderWorkspace(){
+  if(!session.dir){
+    board.innerHTML='<main class="welcome">'+heroArt()+brandMark()+'<h1>团队 Leader</h1><p>选择一个本地文件夹，存放团队、项目和成员档案。选择已有的数据目录即可继续工作。</p>'+
+      (session.error?'<p class="danger">'+h(session.error)+'</p>':'')+button('choose-dir','选择数据目录','','primary')+'</main>';return;
+  }
+  const s=current(), people=view==='people',teams=view==='teams',usage=view==='usage',canvas=view==='canvas',skills=view==='skills',project=Boolean(s);
+  const title=skills?'团队技能树':teams?'团队管理':people?'成员管理':usage?'智能体用量':s?.name||'项目';
+  const summary=canvas&&project?summarize(findChain(s.main).order):null;
+  const category=skills?'团队技能树':teams?'本地工作空间':people?'成员档案':usage?'成员信息智能体':s?'项目任务链':'团队工作区';
+  const subtitle=skills?levelItems().length+' 项本层技能　·　'+levelItems().filter(([id])=>skillIndex.stats.get(id).gaps).length+' 项存在空缺':teams?session.teams.length+' 个团队':people?model.people.length+' 位成员　·　'+model.memberFields.length+' 个自定义栏目':
+    usage?'当前团队的模型调用与费用记录':s?(s.due?'截止 '+s.due+'　·　':'')+localCards().length+' 张任务卡':'新建项目或添加成员档案';
+  const nav=session.active?'<label class="team-label">当前团队<select id="team-picker">'+options(session.teams.map(t=>[t.id,t.name]),session.active)+'</select></label>'+
+    navButton('people','成员管理','people','',people)+navButton('skills','团队技能树','domain','',skills)+navButton('usage','智能体用量','activity','',usage)+'<small>项目</small>'+
+    model.spaces.map(item=>navButton('space',item.name,'project',item.id,canvas&&item.id===spaceId)).join('')+
+    navButton('space-new','新建项目','add'):'';
+  const sidebar='<aside class="side"><div class="brand">'+brandMark()+'团队 Leader</div>'+nav+
+    '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside>';
+  if(skills){
+    board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace" aria-label="团队技能树">'+skillTreeView()+'</main></div>';
+    return;
+  }
+  board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace"><div class="top"><span>'+uiIcon('teams')+h(teams?'本地工作空间':teamName())+'<i>/</i>'+h(category)+'</span><span class="storage"><b></b>本地存储</span></div>'+
+    '<header class="hero">'+heroArt()+'<div class="hero-copy"><h1>'+h(title)+'</h1><p>'+h(subtitle)+'</p></div><div class="tools">'+
+    (summary?'<div class="project-stat"><small>主链进度</small><strong>'+summary.pct+'<em>%</em></strong><div><i style="width:'+summary.pct+'%"></i></div></div>':'')+
+    (canvas&&s?button('space-edit','编辑项目',s.id):usage?memberBtn('settings','API 设置'):'')+'</div></header><section class="sheet">'+
+    (teams?manager():people?directory():usage?usageView():s?projectView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>创建项目后，把要交付的工作拆成环节，再为环节添加并行子链。</p>'+button('space-new','新建项目','','primary')+'</div>')+'</section></main></div>';
+}
+const managementLabels={
+  'team-create':'新建团队','team-rename':'修改团队名称','team-delete':'删除团队',
+  'person-new':'添加成员','person-edit':'编辑成员','person-remove':'删除成员',
+  'space-new':'新建项目','space-edit':'编辑项目','space-remove':'删除项目',
+  'directory-info':'本地数据目录'
+};
+function manageDialog(act,id){
+  management={act,id};
+  const p=model?.people.find(x=>x.id===id),s=model?.spaces.find(x=>x.id===id);
+  const input=(label,value='')=>field(label,'<input name="name" required maxlength="80" value="'+h(value)+'" autofocus>');
+  let body='',extra='';
+  if(act==='directory-info'){
+    body='<p class="location">'+h(session.dir)+'</p><p>此目录中的 J-Team-Leader.sqlite 包含全部团队。切换目录会打开另一份数据库。迁移时请先退出程序，复制整个数据目录，再选择副本。</p>';
+    extra=button('choose-dir','选择其他目录','','primary');
+  }else if(act==='team-delete'){
+    body='<p>将删除「'+h(teamName())+'」及其所有成员、项目、技能和卡片。其他团队的数据保留。</p>'+input('输入完整团队名称确认');
+  }else if(act==='space-remove'){
+    body='<p>删除「'+h(s.name)+'」会一并移除其中的卡片、子链和连线。</p>'+input('输入完整名称确认');
+  }else if(act==='person-remove'){
+    body='<p>删除「'+h(p.name)+'」后，此人负责的卡片将标记为待分配。</p>'+input('输入姓名确认');
+  }else if(act.startsWith('team-'))body=input('团队名称',act==='team-rename'?teamName():'');
+  else if(act.startsWith('space-')){
+    body=input('名称',s?.name)+field('项目截止日（选填）','<input type="date" name="due" value="'+h(s?.due)+'">');
+    if(s)extra=button('space-remove','删除',s.id,'danger');
+  }else{
+    body=input('姓名',p?.name)+field('性别（必填）','<select name="gender" required>'+options([['','请选择'],...genderChoices.map(g=>[g,g])],p?.gender||'')+'</select>')+
+      field('在队状态','<select name="status">'+options(statusChoices.map(v=>[v,v]),p?.status||'在队')+'</select>')+
+      model.memberFields.map(f=>field(h(f.name),'<input name="'+h(f.id)+'" value="'+h(p?.info?.[f.id])+'">')).join('')+field('职责 / 备注','<textarea name="note" rows="3">'+h(p?.note)+'</textarea>');
+    if(p)extra=button('person-remove','删除',p.id,'danger');
+  }
+  dialog.innerHTML='<form id="workspace-form"><h2>'+h(managementLabels[act])+'</h2>'+body+
+    '<footer>'+extra+button('cancel',act==='directory-info'?'关闭':'取消')+(act==='directory-info'?'':'<button class="primary">确定</button>')+'</footer></form>';
+  if(!dialog.open)dialog.showModal();
+}
+function submitWorkspace(values){
+  const {act,id}=management,name=String(values.get('name')||'').trim();
+  if(!name){fail('请输入名称。');return}
+  if(act==='team-create'||act==='team-rename'||act==='team-delete'){
+    mutate({'team-create':'create','team-rename':'rename','team-delete':'delete'}[act],{name},act==='team-create'?'canvas':'teams');return;
+  }
+  if(act==='person-new'||act==='person-edit'){
+    const gender=values.get('gender');
+    if(!genderChoices.includes(gender)){fail('请选择性别。');return}
+    const info=Object.fromEntries(model.memberFields.map(f=>[f.id,values.get(f.id).trim()]).filter(([,v])=>v));
+    const data={name,gender,info,status:values.get('status'),note:values.get('note')};
+    if(act==='person-new')model.people.push({id:uid(),skills:[],...data});
+    else Object.assign(model.people.find(p=>p.id===id),data);
+  }
+  if(act==='person-remove'){
+    if(model.people.find(p=>p.id===id).name!==name){fail('姓名不匹配。');return}
+    model.people=model.people.filter(p=>p.id!==id);
+    for(const c of model.cards)if(c.person===id)c.person='';
+  }
+  if(act==='space-new'){
+    const s={id:uid(),name,type:'project'};
+    if(s.type==='project'){
+      s.due=values.get('due')||'';s.main=uid();
+      model.chains.push({id:s.main,space:s.id,parent:null,name:'主任务链',order:[]});
+    }
+    model.spaces.push(s);spaceId=s.id;view='canvas';detail=null;source=null;linking=false;
+  }
+  if(act==='space-edit'){const s=model.spaces.find(s=>s.id===id);s.name=name;if(s.type==='project')s.due=values.get('due')||''}
+  if(act==='space-remove'){
+    if(model.spaces.find(s=>s.id===id).name!==name){fail('名称不匹配。');return}
+    const removed=new Set(model.cards.filter(c=>c.space===id).map(c=>c.id));
+    model.cards=model.cards.filter(c=>c.space!==id);model.chains=model.chains.filter(ch=>ch.space!==id);
+    model.spaces=model.spaces.filter(s=>s.id!==id);
+    spaceId=model.spaces[0]?.id||null;detail=null;linking=false;source=null;
+  }
+  save();dialog.close();management=null;render();
+}
+function handleWorkspaceClick(act,id){
+  if(act==='usage' || act==='usage-range'){
+    if(!discardDraft())return true;
+    detail=null;view='usage';loadUsage(act==='usage-range'?id:usageRange);return true;
+  }
+  if(act==='usage-metric'){usageMetric=id;render();return true}
+  if(act==='choose-dir'){chooseDirectory();return true}
+  if(act==='manage-teams'){if(discardDraft()){detail=null;view='teams';teamQuery='';render()}return true}
+  if(act==='team-select'){if(discardDraft())mutate('select',{id});return true}
+  if(Object.hasOwn(managementLabels,act)){if(discardDraft())manageDialog(act,id);return true}
+  return false;
+}
+document.addEventListener('change',e=>{
+  if(e.target.id==='team-picker'){const id=e.target.value;e.target.value=session.active;if(discardDraft())mutate('select',{id})}
+});
+const initial=window.leader.state();
+applyState(initial.ok?initial.value:{dir:null,teams:[],active:null,model:null,error:initial.error});
+
