@@ -16,12 +16,6 @@ function button(act,label,id='',cls=''){return '<button type="button" class="'+c
 function notify(message){const el=document.getElementById('msg');el.textContent=message;clearTimeout(messageTimer);messageTimer=setTimeout(()=>el.textContent='',2800)}
 let taskGraph=null;
 const taskStateStyles={'未开始':'pending','推进中':'active','阻塞':'blocked','已完成':'done'};
-function taskOwnerText(c){
-  return c.owners.map(id=>{
-    const p=model.people.find(person=>person.id===id);
-    return p?p.name+(p.status==='已离队'?'（已离队）':''):'';
-  }).filter(Boolean).join('、')||'待分配';
-}
 function taskOwnerChoices(c){
   const available=model.people.filter(p=>p.status==='在队'||c.owners.includes(p.id));
   return available.map(p=>'<label class="roster-row"><input type="checkbox" name="owner" value="'+h(p.id)+'" '+(c.owners.includes(p.id)?'checked':'')+'><span>'+h(p.name)+' · '+h(p.status)+'</span></label>').join('')||'<small>团队暂无可分配成员</small>';

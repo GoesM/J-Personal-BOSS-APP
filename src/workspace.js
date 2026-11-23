@@ -16,6 +16,7 @@ document.addEventListener('input',e=>{
 });
 function applyState(s,preferred){
   if(dialog.open)dialog.close();
+  resetMemberAvatars();
   usageTicket++;usageData=null;usageError='';
   session=s;model=s.model;enterProject(model?.spaces[0]?.id||null);
   if(preferred)view=preferred;
@@ -24,8 +25,10 @@ function applyState(s,preferred){
   render();
 }
 function fail(text){window.alert(text)}
-function save(){
-  const r=window.leader.update('save',{...identity(),model});
+function save(avatarChange){
+  const args={...identity(),model};
+  if(avatarChange)args.avatarChange=avatarChange;
+  const r=window.leader.update('save',args);
   if(!r.ok){
     const disk=window.leader.state();
     if(disk.ok)applyState(disk.value);
@@ -34,6 +37,12 @@ function save(){
     throw Error(r.error);
   }
   session.revision=r.value.revision;
+  if(avatarChange){
+    const person=model.people.find(p=>p.id===avatarChange.id);
+    if(r.value.avatarVersion)person.avatarVersion=r.value.avatarVersion;
+    else delete person.avatarVersion;
+    forgetMemberAvatar(person.id);
+  }
 }
 function mutate(op,extra,preferred){
   const r=window.leader.update(op,{...identity(),...extra});
@@ -90,6 +99,7 @@ const managementLabels={
   'directory-info':'本地数据目录'
 };
 function manageDialog(act,id){
+  closePortraitEditor();
   management={act,id};
   const p=model?.people.find(x=>x.id===id),s=model?.spaces.find(x=>x.id===id);
   const input=(label,value='')=>field(label,'<input name="name" required maxlength="80" value="'+h(value)+'" autofocus>');
@@ -108,7 +118,7 @@ function manageDialog(act,id){
     body=input('名称',s?.name)+field('项目截止日（选填）','<input type="date" name="due" value="'+h(s?.due)+'">');
     if(s)extra=button('space-remove','删除',s.id,'danger');
   }else{
-    body=input('姓名',p?.name)+field('性别（必填）','<select name="gender" required>'+options([['','请选择'],...genderChoices.map(g=>[g,g])],p?.gender||'')+'</select>')+
+    body=portraitEditor(p)+input('姓名',p?.name)+field('性别（必填）','<select name="gender" required>'+options([['','请选择'],...genderChoices.map(g=>[g,g])],p?.gender||'')+'</select>')+
       field('在队状态','<select name="status">'+options(statusChoices.map(v=>[v,v]),p?.status||'在队')+'</select>')+
       model.memberFields.map(f=>field(h(f.name),'<input name="'+h(f.id)+'" value="'+h(p?.info?.[f.id])+'">')).join('')+field('职责 / 备注','<textarea name="note" rows="3">'+h(p?.note)+'</textarea>');
     if(p)extra=button('person-remove','删除',p.id,'danger');
@@ -116,19 +126,24 @@ function manageDialog(act,id){
   dialog.innerHTML='<form id="workspace-form"><h2>'+h(managementLabels[act])+'</h2>'+body+
     '<footer>'+extra+button('cancel',act==='directory-info'?'关闭':'取消')+(act==='directory-info'?'':'<button class="primary">确定</button>')+'</footer></form>';
   if(!dialog.open)dialog.showModal();
+  if(act==='person-new'||act==='person-edit')startPortraitEditor(dialog.querySelector('form'),p);
 }
 function submitWorkspace(values){
   const {act,id}=management,name=String(values.get('name')||'').trim();
+  let avatarChange;
   if(!name){fail('请输入名称。');return}
   if(act==='team-create'||act==='team-rename'||act==='team-delete'){
     mutate({'team-create':'create','team-rename':'rename','team-delete':'delete'}[act],{name},act==='team-create'?undefined:'teams');return;
   }
   if(act==='person-new'||act==='person-edit'){
+    if(portraitDraft?.loading)return;
     const gender=values.get('gender');
     if(!genderChoices.includes(gender)){fail('请选择性别。');return}
     const info=Object.fromEntries(model.memberFields.map(f=>[f.id,values.get(f.id).trim()]).filter(([,v])=>v));
     const data={name,gender,info,status:values.get('status'),note:values.get('note')};
-    if(act==='person-new')model.people.push({id:uid(),skills:[],...data});
+    const memberId=act==='person-new'?uid():id;
+    avatarChange=portraitChange(memberId);
+    if(act==='person-new')model.people.push({id:memberId,skills:[],...data});
     else Object.assign(model.people.find(p=>p.id===id),data);
   }
   if(act==='person-remove'){
@@ -153,7 +168,9 @@ function submitWorkspace(values){
     model.spaces=model.spaces.filter(s=>s.id!==id);
     enterProject(model.spaces[0]?.id||null);
   }
-  save();dialog.close();management=null;render();
+  save(avatarChange);
+  if(act==='person-remove')forgetMemberAvatar(id);
+  dialog.close();management=null;render();
 }
 function handleWorkspaceClick(act,id){
   if(act==='usage' || act==='usage-range'){

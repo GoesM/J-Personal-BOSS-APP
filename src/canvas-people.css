@@ -1,0 +1,17 @@
+.canvas-people-control{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;background:white;padding-left:8px;color:#695e79;font-size:12px}
+.canvas-people-control select{width:auto;max-width:110px;min-height:30px;padding:4px 5px 4px 1px;border:0;border-radius:7px;background:transparent;color:#41374c;font:inherit;cursor:pointer}
+.canvas-people-control:focus-within{outline:2px solid #8473a8;outline-offset:1px}
+.canvas-people-control select:focus-visible{outline:none}
+.canvas-people{display:inline-flex;align-items:center;max-width:100%;min-width:0;gap:5px;font-size:12px;text-align:left;line-height:1.45}
+.canvas-people>.ui-icon{position:static;flex:none;width:13px;height:13px;color:#777082}
+.canvas-person-names,.canvas-person-name{min-width:0;overflow-wrap:anywhere}
+.canvas-role-label{flex:none;font-size:10px;font-weight:650;border-radius:4px;letter-spacing:.02em;padding:1px 4px}
+.canvas-people[data-role=skills]>.canvas-role-label{color:#38644a;background:#dfede2}
+.canvas-people[data-role=exploring]>.canvas-role-label{color:#775817;background:#f5e6c0}
+.canvas-people[data-mode=avatars]{align-items:flex-start}
+.canvas-person-chip>.member-avatar{--member-avatar-size:24px}
+.canvas-people[data-mode=avatars]>.canvas-role-label{margin-top:4px}
+.canvas-person-list{display:flex;flex-wrap:wrap;gap:5px 8px;min-width:0;max-width:100%}
+.canvas-person-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0}
+.skill-face .holders,.focus-holders.holders{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.tc-heading>.frame-actions{margin:0;flex:none}

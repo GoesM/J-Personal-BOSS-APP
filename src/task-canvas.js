@@ -53,7 +53,8 @@ function openProjectTask(id){
   render();locateTask(id);
 }
 function taskOwnerButton(c){
-  return '<button type="button" class="tc-person" data-act="tc-owner" data-id="'+h(c.id)+'" title="分配负责人">'+uiIcon('person')+'<span>'+h(taskOwnerText(c))+'</span></button>';
+  const owners=c.owners.map(id=>model.people.find(person=>person.id===id)).filter(Boolean);
+  return '<button type="button" class="tc-person" data-act="tc-owner" data-id="'+h(c.id)+'" title="分配负责人">'+canvasPeople(owners,'待分配')+'</button>';
 }
 function taskDetails(c,focused=false){
   const row=taskGraph.get(c.id);
@@ -67,15 +68,14 @@ function taskCanvasNode(c){
   const expanded=taskOpen.has(c.id),branches=children(c.id),kids=taskGraph.get(c.id).children.length;
   const flag=taskStatusText(c),issue=taskIssue(c),state=taskGraph.get(c.id).status;
   const size=!expanded&&c.cardSize?' style="width:'+c.cardSize.width+'px;min-height:'+c.cardSize.height+'px"':'';
-  const name=h(c.name),id=h(c.id),toggle=expanded?'收起':'展开';
+  const name=h(c.name),id=h(c.id);
   return '<article class="tc-node '+(expanded?'tc-expanded ':'')+(expanded&&kids?'tc-group ':'')+(issue?'tc-blocked ':'')+
     (taskLinkStart===c.id?'tc-link-origin':'')+'" data-task="'+id+'"'+size+'>'+
     '<div class="tc-heading"><button type="button" class="tc-face" data-act="tc-toggle" data-id="'+id+
     '" aria-expanded="'+expanded+'" aria-label="'+(expanded?'收起':'原位展开')+name+'" title="'+(expanded?'收起为卡片':'原位展开')+'">'+
-    '<span class="tc-face-top"><small class="tc-state '+taskStateStyles[state]+'">'+h(flag)+'</small><span class="tc-disclosure">'+
-    '<i aria-hidden="true"></i>'+toggle+(kids?' · '+kids:'')+'</span></span><strong>'+name+'</strong></button>'+
-    '<button type="button" class="tc-focus" data-act="tc-focus" data-id="'+id+'" title="聚焦此任务" aria-label="聚焦'+name+'">'+
-    '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button></div>'+
+    '<span class="tc-face-top"><small class="tc-state '+taskStateStyles[state]+'">'+h(flag)+'</small>'+
+    (kids?'<small class="tc-child-count">'+kids+' 项子任务</small>':'')+'</span><strong>'+name+'</strong></button>'+
+    canvasFrameActions(c.id,c.name,expanded,'task')+'</div>'+
     progressStrip(summarize([c.id]))+'<div class="tc-meta">'+taskOwnerButton(c)+(c.due?'<time>'+uiIcon('calendar')+h(c.due)+'</time>':'')+'</div>'+
     (expanded?taskDetails(c)+branches.map(taskCanvasLane).join(''):
       '<button type="button" class="tc-resize" data-act="tc-size" data-id="'+id+'" aria-label="调整卡片尺寸" title="拖动调整尺寸，点击输入尺寸"></button>')+
@@ -97,7 +97,7 @@ function taskBreadcrumb(c){
 function taskCanvasView(){
   const c=taskLevel?findCard(taskLevel):null,branches=c?children(c.id):[findChain(current().main)];
   const waiting=c?[]:localCards().filter(card=>!locationOf(card.id));
-  const actions=taskSearchControl()+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
+  const actions=taskSearchControl()+canvasPeopleControl()+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
     '<button data-act="tc-minus" aria-label="缩小画布">−</button><output class="tc-scale"></output><button data-act="tc-plus" aria-label="放大画布">＋</button></div>'+
     button('tc-reset','视图复位')+button('space-edit','编辑项目',spaceId)+
     (c?button('child','＋ 新建子任务',c.id,'primary'):button('new','＋ 新建任务',current().main,'primary'));

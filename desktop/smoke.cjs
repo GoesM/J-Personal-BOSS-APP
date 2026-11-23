@@ -46,6 +46,31 @@ async function run(win,seedUsage){
       assert.ok(Math.abs(progress.widths[name]-width*n/total)<2,'Unexpected project progress width for '+name);
     }
   };
+  const waitFor=condition=>evaluate(`(async()=>{
+    const deadline=performance.now()+6000;
+    while(!(${condition})){
+      if(performance.now()>deadline)throw Error('Timed out waiting for '+${JSON.stringify(condition)});
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
+  })()`);
+  async function uploadPortrait(color){
+    await evaluate(`(async()=>{
+      const canvas=document.createElement('canvas');canvas.width=440;canvas.height=330;
+      const g=canvas.getContext('2d');g.fillStyle=${JSON.stringify(color)};g.fillRect(0,0,440,330);
+      g.fillStyle='#f9dbb5';g.beginPath();g.arc(220,130,64,0,Math.PI*2);g.fill();
+      g.fillStyle='#3b495b';g.beginPath();g.ellipse(220,335,118,115,0,0,Math.PI*2);g.fill();
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      const transfer=new DataTransfer();transfer.items.add(new File([blob],'测试头像.png',{type:'image/png'}));
+      const input=dialog.querySelector('#portrait-file');input.files=transfer.files;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    })()`);
+    await waitFor("dialog.querySelector('.portrait-editor')?.dataset.photo==='draft'");
+  }
+  const setPeopleMode=mode=>evaluate(`{
+    const control=board.querySelector('#canvas-people-mode');control.value=${JSON.stringify(mode)};
+    control.dispatchEvent(new Event('change',{bubbles:true}));
+  }`);
+  const photoLoaded=scope=>waitFor(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' .member-avatar img')})).some(img=>img.complete&&img.naturalWidth===256&&img.naturalHeight===256)`);
   const submit=(name,extras={})=>evaluate(`{
     const f=dialog.querySelector('form');
     for(const [key,val] of Object.entries(${JSON.stringify({name,...extras})})) f.elements.namedItem(key).value=val;
@@ -60,7 +85,17 @@ async function run(win,seedUsage){
   await click('people');await expectHeading('成员管理');await click('person-new');
   await submit('成员甲');
   assert.equal(await evaluate("dialog.open && model.people.length===0"),true);
-  await submit('成员甲',{gender:'女'});
+  await uploadPortrait('#a9b5b2');await submit('成员甲',{gender:'女'});await waitFor('!dialog.open');
+  const portraitOwner=await evaluate('model.people[0].id'),initialPhoto=await evaluate('model.people[0].avatarVersion');
+  assert.match(initialPhoto,/^[a-f0-9]{64}$/);await photoLoaded('.members');
+  await click('person-edit',portraitOwner);await uploadPortrait('#ddab9e');await click('cancel');
+  assert.equal(await evaluate('window.leader.state().value.model.people[0].avatarVersion'),initialPhoto);
+  await click('person-edit',portraitOwner);
+  await evaluate("dialog.querySelector('[data-portrait-action=remove]').click();dialog.querySelector('form').requestSubmit()");
+  await waitFor('!dialog.open');assert.ok(!(await evaluate('model.people[0].avatarVersion')));
+  assert.equal(await evaluate("board.querySelector('.members .member-avatar').textContent.trim()"),'成');
+  await click('person-edit',portraitOwner);await uploadPortrait('#a5b8a7');
+  await evaluate("dialog.querySelector('form').requestSubmit()");await waitFor('!dialog.open');await photoLoaded('.members');
   await click('usage');
   await evaluate("loadUsage('24h')");
   await expectHeading('智能体用量');
@@ -166,12 +201,31 @@ async function run(win,seedUsage){
   assert.ok(canvasExtent.every(gap=>Math.abs(gap)<2),'Canvas edge gaps '+JSON.stringify(canvasExtent));
   await click('skill-open',skill);await click('skill-members',skill);await click('skill-role','exploring');
   await evaluate("dialog.querySelector('[data-owner]').click()");
-  assert.ok(await evaluate("board.querySelector('.skill-vertex.exploring').textContent.includes('探索 · 成员甲')"));
+  assert.ok(await evaluate("board.querySelector('.skill-vertex.exploring [data-role=exploring]').textContent.includes('成员甲')"));
   await evaluate("dialog.querySelector('[data-owner]').click()");
   await click('skill-role','skills');
   await evaluate("dialog.querySelector('[data-owner]').click()");
   await click('cancel');
   assert.equal(await evaluate("board.querySelectorAll('.vacant').length"),0);
+  assert.equal(await evaluate("board.querySelector('#canvas-people-mode').value"),'compact');
+  assert.ok(await evaluate(`(()=>{
+    const row=board.querySelector('.skill-face [data-role=skills]');
+    const icon=row.querySelector('svg').getBoundingClientRect(),label=row.querySelector('.canvas-person-names').getBoundingClientRect();
+    return icon.width>0&&icon.right<=label.left+1&&Math.abs(icon.top+icon.height/2-label.top-label.height/2)<2;
+  })()`),'Compact skill personnel icon sits beside the names');
+  await setPeopleMode('avatars');await photoLoaded('.skill-vertex .skill-face');
+  assert.equal(await evaluate("board.querySelectorAll('.skill-vertex [data-role=skills] .canvas-person-chip').length"),1);
+  await click('space',await evaluate('model.spaces[0].id'));await photoLoaded('.tc-person');
+  assert.equal(await evaluate("board.querySelector('#canvas-people-mode').value"),'avatars');
+  const toggleSelector='.tc-node .frame-actions [data-act=tc-toggle]';
+  assert.equal(await evaluate(`board.querySelector('${toggleSelector}').textContent.trim()`),'⊞');
+  await evaluate(`board.querySelector('${toggleSelector}').click()`);
+  assert.equal(await evaluate(`board.querySelector('${toggleSelector}').textContent.trim()`),'−');
+  await setPeopleMode('compact');
+  assert.equal(await evaluate("board.querySelector('.tc-face').getAttribute('aria-expanded')"),'true');
+  assert.equal(await evaluate("!!board.querySelector('.tc-person .member-avatar')"),false);
+  await evaluate(`board.querySelector('${toggleSelector}').click()`);
+  await setPeopleMode('avatars');
   await click('people');await click('person-edit',person);await submit('成员甲',{status:'已离队'});
   await click('skills');
   assert.ok(await evaluate("board.querySelector('.vacant .skill-face').title.includes('掌握者均已离队')"));
@@ -450,7 +504,8 @@ async function run(win,seedUsage){
   await click('people');
   assert.equal(await evaluate('model.memberFields.length'),0);
   assert.ok(!(await evaluate("board.textContent.includes('成员甲')")));
-  await click('skills');assert.equal(await evaluate('Object.keys(model.skills).length'),0);await click('skill-add');await submit('技能乙');
+  await click('skills');assert.equal(await evaluate("board.querySelector('#canvas-people-mode').value"),'compact');
+  assert.equal(await evaluate('Object.keys(model.skills).length'),0);await click('skill-add');await submit('技能乙');
   await click('manage-teams');await click('team-rename');await submit('团队乙');
   const second=await evaluate('session.active');
   await click('team-select',first);
@@ -471,6 +526,8 @@ async function run(win,seedUsage){
   assert.equal(await evaluate('session.active'),first);
   assert.equal(await evaluate('model.cards[0].name'),'任务甲');
   await expectTaskCanvas('项目甲');
+  await photoLoaded('.tc-person');
+  assert.equal(await evaluate("board.querySelector('#canvas-people-mode').value"),'avatars');
   const normalSize=win.getContentSize();
   win.setContentSize(805,700);await waitFrame();
   assert.ok(await headingFits(),'Narrow project header and progress strip');
@@ -487,12 +544,13 @@ async function run(win,seedUsage){
     await evaluate(`(()=>{
       session.teams[0].name='BIOS 课题组';
       current().name='国网 Agent 项目';
-      model.people=[{id:'a',name:'林予',gender:'女',info:{}},{id:'b',name:'陈嘉',gender:'男',info:{}},{id:'c',name:'许宁',gender:'女',info:{}}];
+      const photographed=model.people[0];
+      model.people=[{id:photographed.id,avatarVersion:photographed.avatarVersion,name:'林予',gender:'女',info:{}},{id:'b',name:'陈嘉',gender:'男',info:{}},{id:'c',name:'许宁',gender:'女',info:{}}];
       model.skills.arch={name:'架构设计',note:'',x:24,y:194};
       model.people.forEach((p,i)=>{p.skills=i===0?['arch']:[];p.status=i===1?'已离队':'在队'});
       const names=['立项申报','项目推进','结题验收','架构设计','模块开发','集成验收','输入接口','分析模块','结果校验'];
       const status=['已完成','未开始','未开始','已完成','未开始','未开始','已完成','阻塞','推进中'];
-      const owners=[['a'],['a','c'],[],['a'],['c'],[],['a','c'],['a'],['c']];
+      const a=photographed.id,owners=[[a],[a,'c'],[],[a],['c'],[],[a,'c'],[a],['c']];
       model.cards=names.map((name,i)=>({id:'c'+i,space:spaceId,name,status:status[i],owners:owners[i],note:'',due:i===2?'2026-12-30':'',block:i===7?'等待接口确认':''}));
       model.taskEdges=[{from:'c0',to:'c1',kind:'dependency',label:''},{from:'c1',to:'c2',kind:'dependency',label:''},{from:'c3',to:'c4',kind:'related',label:'接口交付'}];
       const main=current().main;
@@ -504,6 +562,8 @@ async function run(win,seedUsage){
     await click('space',project);await expectTaskCanvas('国网 Agent 项目');
     await expectProjectProgress('阻塞',{'已完成':3,'未开始':2,'阻塞':1,'推进中':1});
     await capture('项目任务画布');
+    await evaluate("model.peopleDisplay='compact';render()");await capture('任务负责人-简练');
+    await evaluate("model.peopleDisplay='avatars';render()");await photoLoaded('.tc-person');await capture('任务负责人-头像');
     await expandTask('c1');await expandTask('c4');
     await capture('项目任务链');
     await click('tc-focus','c1');

@@ -4,6 +4,7 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const {TaskGraph,TASK_STATES}=require('../src/task-graph.js');
+const {avatarTable,savePortraits,attachPortraitVersions,readPortraits}=require('./portraits.cjs');
 
 const filename = 'J-Team-Leader.sqlite';
 function emptyTeam() {
@@ -27,6 +28,7 @@ function validate(model) {
     return result;
   }
   const spaces=byId(model.spaces), people=byId(model.people), cards=byId(model.cards), chains=byId(model.chains);
+  check(model.peopleDisplay===undefined||['compact','avatars'].includes(model.peopleDisplay));
   const fields=byId(model.memberFields),names=new Set(['姓名','性别','备注','技能树','在队状态']);
   for(const f of fields.values()){
     const name=cleanName(f.name).toLocaleLowerCase();
@@ -86,13 +88,14 @@ class Library {
           CREATE TABLE teams(id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, revision INTEGER NOT NULL, model TEXT NOT NULL);
           CREATE TABLE library_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
           PRAGMA application_id=1247030340;
-          PRAGMA user_version=6;
+          ${avatarTable};
+          PRAGMA user_version=7;
           COMMIT;`);
       }
       if(this.db.prepare('PRAGMA application_id').get().application_id!==1247030340)throw Error('此文件的数据格式不受当前版本支持。');
       const version=this.db.prepare('PRAGMA user_version').get().user_version;
-      if([1,2,3,4,5].includes(version))this.upgrade(file,version);
-      else if(version!==6)throw Error('此文件的数据格式不受当前版本支持。');
+      if([1,2,3,4,5,6].includes(version))this.upgrade(file,version);
+      else if(version!==7)throw Error('此文件的数据格式不受当前版本支持。');
       this.token=randomUUID();
       require('./usage.cjs').initializeUsage(this.db);
       const last=this.db.prepare("SELECT value FROM library_settings WHERE key='active'").get()?.value;
@@ -104,27 +107,32 @@ class Library {
   upgrade(file,version){
     this.db.prepare('VACUUM INTO ?').run(file+'.v'+version+'-'+randomUUID()+'.bak');
     this.transact(()=>{
-      if(this.db.prepare('PRAGMA user_version').get().user_version===6)return;
-      const {migrateTeam}=require('./skill-migration.cjs');
-      for(const row of this.db.prepare('SELECT id,model FROM teams').all()){
-        const prior=JSON.parse(row.model);
-        const m=version>=3?prior:migrateTeam(prior,version);
-        if(version<4)for(const skill of Object.values(m.skills))skill.parent=null;
-        // Old chain order only describes layout. A dependency requires a user-created edge.
-        m.taskEdges=[];
-        for(const c of m.cards){
-          if(!Number.isFinite(c.progress)||c.progress<0||c.progress>100)throw Error('旧任务「'+c.name+'」的进度无效，无法迁移。');
-          c.owners=c.person?[c.person]:[];
-          c.block=(c.block||'').trim();
-          c.status=c.block?'阻塞':c.progress===100?'已完成':c.progress>0?'推进中':'未开始';
-          c.note??='';c.due??='';
-          delete c.person;delete c.progress;delete c.skills;
-        }
-        validate(m);
-        this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify(m),row.id);
-      }
-      this.db.exec('PRAGMA user_version=6');
+      const current=this.db.prepare('PRAGMA user_version').get().user_version;
+      if(current===7)return;
+      if(current<6)this.upgradeTasks(current);
+      this.db.exec(avatarTable);
+      this.db.exec('PRAGMA user_version=7');
     });
+  }
+  upgradeTasks(version){
+    const {migrateTeam}=require('./skill-migration.cjs');
+    for(const row of this.db.prepare('SELECT id,model FROM teams').all()){
+      const prior=JSON.parse(row.model);
+      const m=version>=3?prior:migrateTeam(prior,version);
+      if(version<4)for(const skill of Object.values(m.skills))skill.parent=null;
+      // Old chain order only describes layout. A dependency requires a user-created edge.
+      m.taskEdges=[];
+      for(const c of m.cards){
+        if(!Number.isFinite(c.progress)||c.progress<0||c.progress>100)throw Error('旧任务「'+c.name+'」的进度无效，无法迁移。');
+        c.owners=c.person?[c.person]:[];
+        c.block=(c.block||'').trim();
+        c.status=c.block?'阻塞':c.progress===100?'已完成':c.progress>0?'推进中':'未开始';
+        c.note??='';c.due??='';
+        delete c.person;delete c.progress;delete c.skills;
+      }
+      validate(m);
+      this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify(m),row.id);
+    }
   }
   list(){return this.db.prepare('SELECT id,name FROM teams ORDER BY rowid').all()}
   row(id){const row=this.db.prepare('SELECT * FROM teams WHERE id=?').get(id);if(!row)throw Error('团队不存在，请重新打开团队列表。');return row}
@@ -133,8 +141,16 @@ class Library {
     if(!teams.some(t=>t.id===this.active))this.active=teams[0]?.id||null;
     const row=this.active?this.row(this.active):null;
     const model=row?JSON.parse(row.model):null;
-    if(model)validate(model);
+    if(model){
+      validate(model);
+      attachPortraitVersions(this.db,this.active,model.people);
+    }
     return {dir:this.dir,teams,active:this.active,token:this.token,revision:row?.revision||0,model};
+  }
+  avatars(args){
+    this.scope(args);
+    if(!this.active)throw Error('请先选择团队。');
+    return readPortraits(this.db,this.active,args.requests);
   }
   scope(args,write=false){
     if(args.token!==this.token||args.active!==this.active)throw Error('数据目录或当前团队已切换，请刷新后重试。');
@@ -150,7 +166,7 @@ class Library {
     try{const result=fn();this.db.exec('COMMIT');return result}
     catch(e){this.db.exec('ROLLBACK');this.active=original;throw e}
   }
-  update(op,args){
+  update(op,args,verifyImage){
     return this.transact(()=>{
       this.scope(args,op==='save'||op==='rename'||op==='delete');
       if(op==='save'){
@@ -168,8 +184,11 @@ class Library {
         }
         const genderPending=new Set(prior.people.filter(p=>p.gender==='').map(p=>p.id));
         if(args.model.people.some(p=>!p.gender&&!genderPending.has(p.id)))throw Error('请填写成员性别。');
-        this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify(args.model),this.active);
-        return {revision:args.revision+1};
+        const portrait=savePortraits(this.db,this.active,prior.people,args.model.people,args.avatarChange,verifyImage);
+        // Avatar versions are derived from the BLOB table and never written from a renderer snapshot.
+        const people=args.model.people.map(({avatarVersion,...person})=>person);
+        this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify({...args.model,people}),this.active);
+        return {revision:args.revision+1,...portrait};
       }
       if(op==='create'||op==='rename'){
         const name=cleanName(args.name);

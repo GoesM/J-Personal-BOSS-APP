@@ -11,12 +11,8 @@
 .tc-face .tc-state{font-size:11px;line-height:1.35;color:#625f70}
 .tc-face .tc-state.done{color:#397455}.tc-face .tc-state.active{color:#825d15}
 .tc-blocked>.tc-heading .tc-state,.tc-face .tc-state.blocked{color:#a5483c}
-.tc-disclosure{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:#655482;font-size:10px;line-height:1.5}
-.tc-disclosure i{display:inline-block;width:5px;height:5px;border:solid currentColor;border-width:0 1.4px 1.4px 0;transform:rotate(-45deg)}
-.tc-expanded>.tc-heading .tc-disclosure i{transform:translateY(-1px) rotate(45deg)}
+.tc-face .tc-child-count{font-size:10px;font-weight:400;color:#777082}
 .tc-face strong{font-size:16px;font-weight:650;line-height:1.35}
-.tc-focus{display:grid;place-items:center;padding:2px;border:0;width:22px;height:22px;color:#696079;flex:none}
-.tc-focus svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5}
 .tc-node>.task-progress{flex:none;height:6px;margin:4px 12px 5px}
 .tc-meta{padding:2px 18px 8px 11px;gap:4px 10px;align-items:center}
 .tc-person{max-width:100%;border:0;background:transparent;color:#494456;padding:2px 1px;min-height:21px;text-align:left}

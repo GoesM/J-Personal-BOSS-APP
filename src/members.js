@@ -9,7 +9,7 @@ function memberBtn(action,label,id='',cls=''){
 function directory(){
   const columns=memberColumns();
   const head=columns.map(f=>'<th>'+h(f.name)+'</th>').join('');
-  const rows=model.people.map(p=>'<tr>'+columns.map(f=>'<td>'+(f.id==='name'?'<b class="initial">'+h(p.name.slice(0,1))+'</b>':'')+(f.id==='status'?'<select class="member-state '+(p.status==='已离队'?'left':'')+'" data-person-status="'+h(p.id)+'" aria-label="'+h(p.name)+'的在队状态">'+options(statusChoices.map(v=>[v,v]),p.status)+'</select>':h(profileValue(p,f.id)||(f.id==='gender'?'待补充':'—')))+'</td>').join('')+
+  const rows=model.people.map(p=>'<tr>'+columns.map(f=>'<td>'+(f.id==='name'?memberAvatar(p):'')+(f.id==='status'?'<select class="member-state '+(p.status==='已离队'?'left':'')+'" data-person-status="'+h(p.id)+'" aria-label="'+h(p.name)+'的在队状态">'+options(statusChoices.map(v=>[v,v]),p.status)+'</select>':h(profileValue(p,f.id)||(f.id==='gender'?'待补充':'—')))+'</td>').join('')+
     '<td>'+memberBtn('profile','查看',p.id)+' '+button('person-edit','编辑',p.id)+'</td></tr>').join('');
   return '<div class="bar"><strong>成员档案 · '+model.people.length+'</strong><div class="tools">'+memberBtn('fields','团队栏目')+memberBtn('settings','API 设置')+button('person-new','＋ 添加成员','','primary')+'</div></div>'+
     '<div class="agent-bar"><div class="agent-symbol">'+uiIcon('sparkle')+'</div><div><strong>成员信息智能体</strong><p>整理成员材料，或用已有档案填写模板。</p></div><div class="tools">'+memberBtn('import','从材料整理')+memberBtn('export','按模板填表')+'</div></div>'+
@@ -22,9 +22,10 @@ function startPanel(type){
   return panel;
 }
 function validPanel(p){return panel===p&&dialog.open&&p.scope.token===session.token&&p.scope.active===session.active&&p.scope.revision===session.revision}
-function pane(title,body,footer=''){
+function pane(title,body,footer='',person=null){
   dialog.classList.add('member-panel');
-  dialog.innerHTML='<div class="member-pane"><header><h2>'+h(title)+'</h2>'+memberBtn('dismiss','关闭')+'</header>'+body+
+  const heading='<h2>'+h(title)+'</h2>';
+  dialog.innerHTML='<div class="member-pane"><header>'+(person?'<div class="member-profile-title">'+memberAvatar(person)+heading+'</div>':heading)+memberBtn('dismiss','关闭')+'</header>'+body+
     '<p id="agent-status" role="status"></p>'+(footer?'<footer>'+footer+'</footer>':'')+'</div>';
   if(!dialog.open)dialog.showModal();
 }
@@ -48,7 +49,7 @@ function showProfile(id){
   const mastered=[...skills.stats].filter(([,s])=>s.members.has(p.id)).map(([id])=>id);
   const exploring=[...skills.stats].filter(([,s])=>s.explorers.has(p.id)).map(([id])=>id);
   pane(p.name,'<dl class="profile-values">'+memberColumns().map(f=>'<dt>'+h(f.name)+'</dt><dd>'+h(profileValue(p,f.id)||(f.id==='gender'?'待补充':'—'))+'</dd>').join('')+'</dl><h3>已掌握技能</h3><p>'+ (mastered.map(id=>button('skill-profile',h(model.skills[id].name),id)).join(' ')||'尚未登记技能')+'</p><h3>负责探索的技能</h3><p>'+(exploring.map(id=>button('skill-profile',h(model.skills[id].name),id)).join(' ')||'尚未登记探索任务')+'</p><h3>负责的任务</h3>'+
-    (tasks.map(c=>memberBtn('task-link',h(c.name+' · '+taskStatusText(c)),c.id)).join(' ')||'<p>暂无分工</p>'));
+    (tasks.map(c=>memberBtn('task-link',h(c.name+' · '+taskStatusText(c)),c.id)).join(' ')||'<p>暂无分工</p>'),'',p);
 }
 async function settings(){
   const p=startPanel('settings');pane('大模型 API 设置','正在读取本机配置…');

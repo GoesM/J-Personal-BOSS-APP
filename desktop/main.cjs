@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage}=require('electron');
+const {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage,nativeImage}=require('electron');
 const {settingsFile,prepare,complete}=require('./member-agent.cjs');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {randomUUID}=require('node:crypto');
@@ -42,6 +42,13 @@ function launch(){
     if(fs.existsSync(config))openDirectory(JSON.parse(fs.readFileSync(config,'utf8')).directory,false,false);
   }catch(e){startError='原目录打开失败。'+e.message}
   sync('library:state',state);
+  ipcMain.handle('library:avatars',(e,args)=>{
+    try{
+      guard(e);
+      if(!library||choosing)throw Error('请先完成数据目录选择。');
+      return {ok:true,value:library.avatars(args)};
+    }catch(err){return {ok:false,error:err.message}}
+  });
   const api=settingsFile(path.join(app.getPath('userData'),'member-api.json'),safeStorage);
   ipcMain.handle('members:agent',async(e,op,args={})=>{
     try{
@@ -76,7 +83,11 @@ function launch(){
   });
   sync('library:update',(op,args)=>{
     if(!library||choosing)throw Error('请先完成数据目录选择。');
-    return library.update(op,args);
+    return library.update(op,args,bytes=>{
+      const portrait=nativeImage.createFromBuffer(bytes);
+      const {width,height}=portrait.getSize();
+      if(portrait.isEmpty()||width!==256||height!==256)throw Error('无法读取头像，请重新选择照片。');
+    });
   });
   ipcMain.handle('library:choose',async e=>{
     try{
