@@ -57,7 +57,6 @@ function removeSubtree(id){
     p[role.field]=p[role.field].filter(key=>!remove.has(key));
     if(restore&&skillIndex.stats.get(id)[role.set].has(p.id))p[role.field].push(parent);
   }
-  for(const task of model.cards)task.skills=task.skills.filter(key=>!remove.has(key));
   model.skillEdges=model.skillEdges.filter(e=>!remove.has(e.from)&&!remove.has(e.to));
   for(const key of remove){
     delete model.skills[key];levelViews.delete(key);expandedSkills.delete(key);

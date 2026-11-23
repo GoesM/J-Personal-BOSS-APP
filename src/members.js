@@ -43,12 +43,12 @@ function editField(id,remove){
     field('名称','<input maxlength="80" id="column-name" value="'+h(f.name)+'">'),memberBtn(remove?'field-remove':'field-save',remove?'确认删除':'保存'));
 }
 function showProfile(id){
-  const p=model.people.find(p=>p.id===id),tasks=model.cards.filter(c=>c.person===id);
+  const p=model.people.find(p=>p.id===id),tasks=model.cards.filter(c=>c.owners.includes(id));
   const skills=new SkillHierarchy(model);
   const mastered=[...skills.stats].filter(([,s])=>s.members.has(p.id)).map(([id])=>id);
   const exploring=[...skills.stats].filter(([,s])=>s.explorers.has(p.id)).map(([id])=>id);
   pane(p.name,'<dl class="profile-values">'+memberColumns().map(f=>'<dt>'+h(f.name)+'</dt><dd>'+h(profileValue(p,f.id)||(f.id==='gender'?'待补充':'—'))+'</dd>').join('')+'</dl><h3>已掌握技能</h3><p>'+ (mastered.map(id=>button('skill-profile',h(model.skills[id].name),id)).join(' ')||'尚未登记技能')+'</p><h3>负责探索的技能</h3><p>'+(exploring.map(id=>button('skill-profile',h(model.skills[id].name),id)).join(' ')||'尚未登记探索任务')+'</p><h3>负责的任务</h3>'+
-    (tasks.map(c=>memberBtn('task-link',h(c.name),c.id)).join(' ')||'<p>暂无分工</p>'));
+    (tasks.map(c=>memberBtn('task-link',h(c.name+' · '+taskStatusText(c)),c.id)).join(' ')||'<p>暂无分工</p>'));
 }
 async function settings(){
   const p=startPanel('settings');pane('大模型 API 设置','正在读取本机配置…');

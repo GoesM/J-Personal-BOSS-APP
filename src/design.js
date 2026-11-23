@@ -21,6 +21,7 @@ function pageHeading(title,subtitle,actions=''){
     (actions?'<div class="page-actions">'+actions+'</div>':'')+'</header>';
 }
 function projectSubtitle(space){
-  const progress=summarize(findChain(space.main).order).pct;
-  return ['主链进度 '+progress+'%',localCards().length+' 张任务卡',space.due?'截止 '+space.due:''].filter(Boolean).join('　·　');
+  const cards=localCards(),leaves=cards.filter(card=>!taskGraph.get(card.id).children.length);
+  const done=leaves.filter(card=>taskGraph.get(card.id).status==='已完成').length;
+  return [cards.length+' 张任务卡',leaves.length?'已完成 '+done+' / '+leaves.length+' 项末级任务':'',space.due?'截止 '+space.due:''].filter(Boolean).join('　·　');
 }

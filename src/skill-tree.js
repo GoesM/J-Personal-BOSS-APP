@@ -71,7 +71,7 @@ function showRelations(id){
   if(!dialog.open)dialog.showModal();
 }
 function filterRoster(){
-  const rows=dialog.querySelectorAll('.roster-row');
+  const rows=dialog.querySelectorAll('[data-roster]');
   let shown=0;
   for(const row of rows){row.hidden=!row.dataset.roster.includes(memberQuery.trim().toLocaleLowerCase());if(!row.hidden)shown++}
   const empty=dialog.querySelector('.no-holders');if(empty)empty.hidden=shown!==0;
@@ -226,8 +226,8 @@ function handleSkillClick(act,id,event){
   if(act==='skill-edge-remove'){model.skillEdges.splice(Number(id),1);save();dialog.close();render()}
   if(act==='skill-remove'){
     const keys=new Set(skillIndex.subtree(id));
-    const tasks=model.cards.filter(c=>c.skills.some(k=>keys.has(k))).length,edges=model.skillEdges.filter(e=>keys.has(e.from)||keys.has(e.to)).length;
-    skillDialog('skill-delete','删除「'+model.skills[id].name+'」','<input type="hidden" name="skillId" value="'+h(id)+'"><p>将删除此技能及 '+(keys.size-1)+' 项后代，同时解除 '+holders(id).length+' 位掌握人与 '+skillIndex.stats.get(id).explorers.size+' 位探索人的记录、'+tasks+' 张任务卡的技能引用及 '+edges+' 条连线。</p>','');
+    const edges=model.skillEdges.filter(e=>keys.has(e.from)||keys.has(e.to)).length;
+    skillDialog('skill-delete','删除「'+model.skills[id].name+'」','<input type="hidden" name="skillId" value="'+h(id)+'"><p>将删除此技能及 '+(keys.size-1)+' 项后代，同时解除 '+holders(id).length+' 位掌握人与 '+skillIndex.stats.get(id).explorers.size+' 位探索人的记录、'+edges+' 条连线。</p>','');
   }
   return true;
 }

@@ -3,10 +3,11 @@ const { DatabaseSync } = require('node:sqlite');
 const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const {TaskGraph,TASK_STATES}=require('../src/task-graph.js');
 
 const filename = 'J-Team-Leader.sqlite';
 function emptyTeam() {
-  return {spaces:[],people:[],memberFields:[],chains:[],cards:[],skills:{},skillEdges:[]};
+  return {spaces:[],people:[],memberFields:[],chains:[],cards:[],taskEdges:[],skills:{},skillEdges:[]};
 }
 function cleanName(value) {
   if(typeof value!=='string'||!value.trim()||value.trim().length>80) throw Error('名称须为 1–80 个字符。');
@@ -51,26 +52,22 @@ function validate(model) {
   const {SkillHierarchy}=require('../src/skill-hierarchy.js');
   new SkillHierarchy(model);
   for(const c of cards.values()){
-    check(spaces.has(c.space)&&(!c.person||people.has(c.person))&&validSkills(c.skills));
-    if(spaces.get(c.space).type==='project')check(Number.isFinite(c.progress)&&c.progress>=0&&c.progress<=100);
-    else check(Number.isFinite(c.x)&&Number.isFinite(c.y));
+    check(spaces.has(c.space)&&Array.isArray(c.owners)&&new Set(c.owners).size===c.owners.length&&c.owners.every(id=>people.has(id)));
+    check(TASK_STATES.includes(c.status)&&typeof c.block==='string');
+    if(c.status==='阻塞'&&!c.block.trim())throw Error('请填写「'+c.name+'」的阻塞原因。');
+    if(c.status!=='阻塞'&&c.block)throw Error('只有阻塞任务可以填写阻塞原因。');
+    if(c.canvasPosition!==undefined)check(c.canvasPosition&&Number.isFinite(c.canvasPosition.x)&&Number.isFinite(c.canvasPosition.y));
   }
   for(const s of spaces.values()){
     check(s.type==='project');
     if(s.type==='project')check(chains.get(s.main)?.space===s.id&&chains.get(s.main).parent===null);
   }
-  const parents=new Map();
   for(const ch of chains.values()){
     const s=spaces.get(ch.space);
     check(s?.type==='project' && (ch.parent===null?s.main===ch.id:cards.get(ch.parent)?.space===s.id) && Array.isArray(ch.order));
-    for(const id of ch.order){check(cards.get(id)?.space===ch.space&&!parents.has(id));parents.set(id,ch.parent)}
+    for(const id of ch.order)check(cards.get(id)?.space===ch.space);
   }
-  const visited=new Set();
-  for(const id of parents.keys()){
-    const route=new Set();let node=id;
-    while(node&&!visited.has(node)){check(!route.has(node));route.add(node);node=parents.get(node)}
-    for(const item of route)visited.add(item);
-  }
+  return new TaskGraph(model);
 }
 class Library {
   constructor(directory, create=false) {
@@ -86,13 +83,13 @@ class Library {
           CREATE TABLE teams(id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, revision INTEGER NOT NULL, model TEXT NOT NULL);
           CREATE TABLE library_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
           PRAGMA application_id=1247030340;
-          PRAGMA user_version=5;
+          PRAGMA user_version=6;
           COMMIT;`);
       }
       if(this.db.prepare('PRAGMA application_id').get().application_id!==1247030340)throw Error('此文件的数据格式不受当前版本支持。');
       const version=this.db.prepare('PRAGMA user_version').get().user_version;
-      if([1,2,3,4].includes(version))this.upgrade(file,version);
-      else if(version!==5)throw Error('此文件的数据格式不受当前版本支持。');
+      if([1,2,3,4,5].includes(version))this.upgrade(file,version);
+      else if(version!==6)throw Error('此文件的数据格式不受当前版本支持。');
       this.token=randomUUID();
       require('./usage.cjs').initializeUsage(this.db);
       const last=this.db.prepare("SELECT value FROM library_settings WHERE key='active'").get()?.value;
@@ -104,16 +101,26 @@ class Library {
   upgrade(file,version){
     this.db.prepare('VACUUM INTO ?').run(file+'.v'+version+'-'+randomUUID()+'.bak');
     this.transact(()=>{
-      if(this.db.prepare('PRAGMA user_version').get().user_version===5)return;
+      if(this.db.prepare('PRAGMA user_version').get().user_version===6)return;
       const {migrateTeam}=require('./skill-migration.cjs');
       for(const row of this.db.prepare('SELECT id,model FROM teams').all()){
         const prior=JSON.parse(row.model);
         const m=version>=3?prior:migrateTeam(prior,version);
         if(version<4)for(const skill of Object.values(m.skills))skill.parent=null;
+        // Old chain order only describes layout. A dependency requires a user-created edge.
+        m.taskEdges=[];
+        for(const c of m.cards){
+          if(!Number.isFinite(c.progress)||c.progress<0||c.progress>100)throw Error('旧任务「'+c.name+'」的进度无效，无法迁移。');
+          c.owners=c.person?[c.person]:[];
+          c.block=(c.block||'').trim();
+          c.status=c.block?'阻塞':c.progress===100?'已完成':c.progress>0?'推进中':'未开始';
+          c.note??='';c.due??='';
+          delete c.person;delete c.progress;delete c.skills;
+        }
         validate(m);
         this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify(m),row.id);
       }
-      this.db.exec('PRAGMA user_version=5');
+      this.db.exec('PRAGMA user_version=6');
     });
   }
   list(){return this.db.prepare('SELECT id,name FROM teams ORDER BY rowid').all()}
@@ -144,9 +151,20 @@ class Library {
     return this.transact(()=>{
       this.scope(args,op==='save'||op==='rename'||op==='delete');
       if(op==='save'){
-        validate(args.model);
-        const prior=new Set(JSON.parse(this.row(this.active).model).people.filter(p=>p.gender==='').map(p=>p.id));
-        if(args.model.people.some(p=>!p.gender&&!prior.has(p.id)))throw Error('请填写成员性别。');
+        const graph=validate(args.model);
+        const prior=JSON.parse(this.row(this.active).model);
+        const previous=graph.conflicts.length?new TaskGraph(prior):null;
+        for(const id of graph.conflicts){
+          const card=graph.cards.get(id),node=graph.get(id);
+          // A link or hierarchy edit may introduce a conflict without a state change.
+          // Keep the old state and allow unrelated edits while the user resolves it.
+          if(!node.children.length && card.status!==previous.get(id)?.status){
+            const waiting=node.waiting.map(key=>graph.cards.get(key).name).join('、');
+            throw Error('「'+card.name+'」尚待「'+waiting+'」完成，目前只能设为未开始。');
+          }
+        }
+        const genderPending=new Set(prior.people.filter(p=>p.gender==='').map(p=>p.id));
+        if(args.model.people.some(p=>!p.gender&&!genderPending.has(p.id)))throw Error('请填写成员性别。');
         this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify(args.model),this.active);
         return {revision:args.revision+1};
       }

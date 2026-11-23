@@ -22,7 +22,8 @@ test('v2 migration keeps project references, prior holders, old owner notes and 
   try{
     const {model:m}=lib.state(),[first,second]=Object.entries(m.skills).slice(1);
     assert.equal(m.people[0].status,'已离队');assert.deepEqual(m.people[0].skills,['plan']);
-    assert.deepEqual(m.cards,[model.cards[0]]);assert.deepEqual(m.chains,model.chains);
+    assert.deepEqual(m.cards,[{id:'task',space:'project',name:'任务',owners:['p'],status:'推进中',block:'',note:'',due:''}]);
+    assert.deepEqual(m.taskEdges,[]);assert.deepEqual(m.chains,model.chains);
     assert.equal(m.spaces.length,1);assert.match(first[1].note,/首张卡\n原研究方向：原方向\n原负责人：原负责人/);
     assert.notEqual(first[1].name,m.skills.plan.name);assert.equal(second[1].y-first[1].y,40);
     assert.deepEqual(m.skillEdges,[{from:first[0],to:'plan',label:'所需技能'},{from:first[0],to:second[0],label:'关联',undirected:true}]);
@@ -51,7 +52,7 @@ test('flat v3 library upgrades to roots with IDs, layouts, edges, assignments an
     assert.deepEqual(m.skills.x,{...state.model.skills.x,parent:null});
     assert.deepEqual(m.people,state.model.people);assert.deepEqual(m.skillEdges,state.model.skillEdges);
     assert.equal(restored.db.prepare('SELECT count(*) n FROM agent_usage').get().n,1);
-    assert.equal(restored.db.prepare('PRAGMA user_version').get().user_version,5);
+    assert.equal(restored.db.prepare('PRAGMA user_version').get().user_version,6);
     assert.ok(fs.readdirSync(dir).some(name=>name.includes('.v3-')&&name.endsWith('.bak')));
   }finally{restored.close()}
 });

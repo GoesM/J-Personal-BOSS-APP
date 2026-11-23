@@ -23,6 +23,7 @@ async function run(win,seedUsage){
     for(const [key,val] of Object.entries(${JSON.stringify({name,...extras})})) f.elements.namedItem(key).value=val;
     f.requestSubmit();
   }`);
+  await evaluate("window.smokeErrors=[];window.addEventListener('error',e=>smokeErrors.push(e.error?.stack||e.message))");
   await click('choose-dir');
   for(let i=0;i<100 && !(await evaluate('Boolean(session.dir)'));i++)await new Promise(r=>setTimeout(r,50));
   assert.ok(await evaluate('session.dir'));
@@ -100,11 +101,12 @@ async function run(win,seedUsage){
   })()`);
   assert.equal(exported,true);
   assert.ok(require('node:fs').existsSync(require('node:path').join(await evaluate('session.dir'),'filled.docx')));
+  await click('people');await click('person-new');await submit('成员乙',{gender:'男'});
   await click('space-new');await submit('项目甲',{due:'2026-12-30'});
   await expectTaskCanvas('项目甲');
   const main=await evaluate('current().main');
   await click('new',main);await submit('任务甲');
-  await evaluate(`{const f=document.querySelector('form[data-card]');f.elements.person.value=model.people[0].id;f.elements.progress.value='30';f.requestSubmit()}`);
+  await evaluate(`{const f=document.querySelector('form[data-card]');f.querySelector('[name=owner]').checked=true;f.elements.status.value='推进中';f.elements.status.dispatchEvent(new Event('change',{bubbles:true}));f.requestSubmit()}`);
   await click('skills');await expectHeading('团队技能树');await click('skill-add');await submit('项目评审',{note:'评估里程碑与交付质量'});
   const skill=await evaluate('Object.keys(model.skills)[0]'),person=await evaluate('model.people[0].id');
   assert.ok(await evaluate("board.querySelector('.skill-vertex.vacant').textContent.includes('暂无在队负责人')"));
@@ -175,15 +177,55 @@ async function run(win,seedUsage){
   await click('space',project);await expectTaskCanvas('项目甲');await click('tc-toggle',task);
   await click('tc-plus');const taskView=await evaluate('JSON.stringify(taskCamera)');
   await click('tc-focus',task);await click('tc-back');assert.equal(await evaluate('JSON.stringify(taskCamera)'),taskView);
-  await click('tc-owner',task);await evaluate("dialog.querySelector('.roster-row input').click();dialog.querySelector('form').requestSubmit()");
-  assert.ok(await evaluate("board.querySelector('.tc-blocked .task-progress .blocked')"));
-  await click('tc-owner',task);await evaluate("dialog.querySelector('.roster-row:last-child input').click();dialog.querySelector('form').requestSubmit()");
-  assert.equal(await evaluate('model.cards[0].person'),person);
+  await click('tc-owner',task);await evaluate("dialog.querySelector('input[name=owner]:checked').click();dialog.querySelector('form').requestSubmit()");
+  assert.ok(await evaluate("taskGraph.get(model.cards[0].id).needsOwner"));
+  await click('tc-owner',task);await evaluate("dialog.querySelectorAll('input[name=owner]').forEach(el=>el.checked=true);dialog.querySelector('form').requestSubmit()");
+  assert.deepEqual(await evaluate('model.cards[0].owners.slice().sort()'),await evaluate('model.people.map(p=>p.id).sort()'));
   await click('tc-edit',task);await evaluate("dialog.querySelector('form[data-card]').requestSubmit()");assert.equal(await evaluate('dialog.open'),false);
   await click('tc-list');await click('card',task);
-  await evaluate("document.querySelectorAll('form[data-card] [name=skill]')[1].click();document.querySelector('form[data-card]').requestSubmit()");
-  assert.equal(await evaluate('model.cards[0].skills[0]'),otherSkill);
+  assert.equal(await evaluate("!!document.querySelector('form[data-card] [name=skill]')"),false);
+  await evaluate("document.querySelector('form[data-card]').requestSubmit()");
   await click('tc-start');await expectTaskCanvas('项目甲');
+
+  // A new card stays independent. Explicitly make it a predecessor of an already running task.
+  await click('new',main);await submit('前置任务');await evaluate("dialog.querySelector('form[data-card]').requestSubmit()");
+  const predecessor=await evaluate('model.cards[1].id');
+  assert.equal(await evaluate('model.taskEdges.length'),0);
+  const tcFace=id=>'[data-task="'+id+'"] .tc-face';
+  const original=await point(tcFace(predecessor));await gesture(original,{x:original.x+15,y:original.y+35});
+  assert.ok(await evaluate('Number.isFinite(model.cards[1].canvasPosition.y)'));
+  await gesture(await point('[data-task="'+predecessor+'"] .tc-port'),await point(tcFace(task)));
+  await evaluate("dialog.querySelector('#tc-edge-form [name=kind]').value='dependency';dialog.querySelector('#tc-edge-form').requestSubmit()");
+  assert.equal(await evaluate('model.cards[0].status'),'推进中');
+  assert.ok(await evaluate("board.querySelector('.task-conflicts').textContent.includes('前置任务')"));
+  await click('task-fix',task);
+  const setStatus=status=>evaluate(`{
+    const f=dialog.querySelector('form[data-card]');f.elements.status.value=${JSON.stringify(status)};
+    f.elements.status.dispatchEvent(new Event('change',{bubbles:true}));f.requestSubmit()
+  }`);
+  await setStatus('未开始');
+  await click('tc-owner',task);await evaluate("dialog.querySelectorAll('input[name=owner]').forEach(el=>el.checked=false);dialog.querySelector('form').requestSubmit()");
+  assert.ok(await evaluate("!taskGraph.conflicts.length&&!taskGraph.get(model.cards[0].id).needsOwner"));
+  await click('tc-edit',task);
+  assert.ok(await evaluate("dialog.querySelector('option[value=已完成]').disabled || dialog.querySelector('select[name=status]').disabled"));
+  await click('cancel');await click('tc-toggle',predecessor);await click('tc-edit',predecessor);await setStatus('阻塞');
+  assert.ok(await evaluate("dialog.open && dialog.querySelector('[name=block]').required"));
+  await evaluate("dialog.querySelector('[name=block]').value='等待反馈';dialog.querySelector('form').requestSubmit()");
+  await click('tc-edit',predecessor);await setStatus('已完成');
+  assert.ok(await evaluate("!taskGraph.get(model.cards[1].id).needsOwner && !taskGraph.get(model.cards[0].id).waiting.length"));
+  assert.ok(await evaluate('taskGraph.get(model.cards[0].id).needsOwner'));
+  await click('tc-owner',task);await evaluate("dialog.querySelectorAll('input[name=owner]').forEach(el=>el.checked=true);dialog.querySelector('form').requestSubmit()");
+  await click('tc-edit',task);await setStatus('推进中');
+  await click('tc-port',task);await click('tc-port',predecessor);
+  await evaluate("dialog.querySelector('#tc-edge-form').requestSubmit()");
+  assert.ok(await evaluate("dialog.open && dialog.querySelector('.tc-edge-error').textContent.includes('循环')"));
+  await evaluate("const ef=dialog.querySelector('#tc-edge-form');ef.elements.kind.value='related';ef.elements.label.value='共同交付';ef.requestSubmit()");
+  assert.ok(await evaluate("board.querySelector('.tc-wires .related text').textContent==='共同交付'"));
+  await evaluate("board.querySelector('.tc-wires .related').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
+  await click('tc-edge-delete','1');
+  assert.equal(await evaluate('model.taskEdges.length'),1);
+  await evaluate("const input=board.querySelector('.task-search input');input.value='任务甲';input.dispatchEvent(new Event('input',{bubbles:true}));board.querySelector('[data-task-result]').click()");
+  assert.equal(await evaluate("document.activeElement.closest('[data-task]').dataset.task"),task);
   await click('tc-focus',task);
   await click('space-new');await submit('项目乙');await expectTaskCanvas('项目乙');
   assert.equal(await evaluate("board.querySelectorAll('.tc-node').length"),0);
@@ -197,7 +239,7 @@ async function run(win,seedUsage){
   assert.equal(await evaluate("board.querySelectorAll('[data-act=skill-find]').length"),1);
   await click('skill-find',otherSkill);await click('skill-remove',otherSkill);
   await evaluate("dialog.querySelector('form').requestSubmit()");
-  assert.equal(await evaluate('model.skillEdges.length+model.cards[0].skills.length'),0);
+  assert.equal(await evaluate('model.skillEdges.length'),0);
   await click('skill-open',skill);
   const zoomCheck=await evaluate(`(()=>{
     const surface=board.querySelector('.skill-surface'),box=surface.getBoundingClientRect(),x=175,y=125;
@@ -271,7 +313,8 @@ async function run(win,seedUsage){
   await click('team-select',first);
   await expectTaskCanvas('项目甲');
   assert.equal(await evaluate('model.spaces.length'),2);
-  assert.equal(await evaluate('model.cards[0].progress'),30);
+  assert.equal(await evaluate('model.cards[0].status'),'推进中');
+  assert.equal(await evaluate('model.taskEdges.length'),1);
   assert.ok(!(await evaluate("board.textContent.includes('知识卡乙')")));
   await click('manage-teams');await click('team-select',second);await click('manage-teams');
   await click('team-delete');await submit('团队乙');
@@ -299,8 +342,10 @@ async function run(win,seedUsage){
       model.skills.arch={name:'架构设计',note:'',x:24,y:194};
       model.people.forEach((p,i)=>{p.skills=i===0?['arch']:[];p.status=i===1?'已离队':'在队'});
       const names=['立项申报','项目推进','结题验收','架构设计','模块开发','集成验收','输入接口','分析模块','结果校验'];
-      const progress=[100,0,0,100,0,0,100,60,20], owners=['a','b','','a','b','c','b','c','a'];
-      model.cards=names.map((name,i)=>({id:'c'+i,space:spaceId,name,progress:progress[i],person:owners[i],skills:i===3?['arch']:[],note:'',due:i===2?'2026-12-30':'',block:''}));
+      const status=['已完成','未开始','未开始','已完成','未开始','未开始','已完成','阻塞','推进中'];
+      const owners=[['a'],['a','c'],[],['a'],['c'],[],['a','c'],['a'],['c']];
+      model.cards=names.map((name,i)=>({id:'c'+i,space:spaceId,name,status:status[i],owners:owners[i],note:'',due:i===2?'2026-12-30':'',block:i===7?'等待接口确认':''}));
+      model.taskEdges=[{from:'c0',to:'c1',kind:'dependency',label:''},{from:'c1',to:'c2',kind:'dependency',label:''},{from:'c3',to:'c4',kind:'related',label:'接口交付'}];
       const main=current().main;
       model.chains=[{id:main,name:'主任务链',space:spaceId,parent:null,order:['c0','c1','c2']},
         {id:'delivery',name:'研发交付',space:spaceId,parent:'c1',order:['c3','c4','c5']},
@@ -313,8 +358,7 @@ async function run(win,seedUsage){
     await evaluate("open=new Set(['c1','c4']);render()");
     await capture('项目任务链');
     await click('tc-start');await click('tc-toggle','c1');await click('tc-focus','c1');
-    assert.equal(await evaluate("board.querySelectorAll('[data-task=c4] .task-progress>span').length"),3);
-    assert.ok(await evaluate("board.querySelector('[data-task=c4] .task-progress>.blocked')"));
+    assert.deepEqual(await evaluate("taskGraph.get('c4').counts"),{'未开始':0,'推进中':1,'阻塞':1,'已完成':1});
     await capture('项目聚焦');
     await click('people');await capture('成员管理');
     await click('usage');await evaluate("loadUsage('7d')");
@@ -355,6 +399,7 @@ async function run(win,seedUsage){
     await click('space',project);await expectTaskCanvas('国网 Agent 项目');
     assert.ok(await headingFits(),'Narrow project header');
   }
+  assert.deepEqual(await evaluate('window.smokeErrors'),[],'Renderer raised an uncaught error');
 }
 module.exports={run};
 

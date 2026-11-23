@@ -100,7 +100,7 @@ function manageDialog(act,id){
   }else if(act==='space-remove'){
     body='<p>删除「'+h(s.name)+'」会一并移除其中的卡片、子链和连线。</p>'+input('输入完整名称确认');
   }else if(act==='person-remove'){
-    body='<p>删除「'+h(p.name)+'」后，此人负责的卡片将标记为待分配。</p>'+input('输入姓名确认');
+    body='<p>删除「'+h(p.name)+'」后，将从该成员参与的任务中移除其分工。</p>'+input('输入姓名确认');
   }else if(act.startsWith('team-'))body=input('团队名称',act==='team-rename'?teamName():'');
   else if(act.startsWith('space-')){
     body=input('名称',s?.name)+field('项目截止日（选填）','<input type="date" name="due" value="'+h(s?.due)+'">');
@@ -132,7 +132,7 @@ function submitWorkspace(values){
   if(act==='person-remove'){
     if(model.people.find(p=>p.id===id).name!==name){fail('姓名不匹配。');return}
     model.people=model.people.filter(p=>p.id!==id);
-    for(const c of model.cards)if(c.person===id)c.person='';
+    for(const c of model.cards)c.owners=c.owners.filter(owner=>owner!==id);
   }
   if(act==='space-new'){
     const s={id:uid(),name,type:'project'};
@@ -146,6 +146,7 @@ function submitWorkspace(values){
   if(act==='space-remove'){
     if(model.spaces.find(s=>s.id===id).name!==name){fail('名称不匹配。');return}
     const removed=new Set(model.cards.filter(c=>c.space===id).map(c=>c.id));
+    model.taskEdges=model.taskEdges.filter(edge=>!removed.has(edge.from)&&!removed.has(edge.to));
     model.cards=model.cards.filter(c=>c.space!==id);model.chains=model.chains.filter(ch=>ch.space!==id);
     model.spaces=model.spaces.filter(s=>s.id!==id);
     enterProject(model.spaces[0]?.id||null);

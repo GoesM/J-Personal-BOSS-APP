@@ -1,0 +1,23 @@
+/* Task state and staffing are independent. Each leaf owns one equal-width segment. */
+.task-progress.task-states{height:9px;background:#e2e2eb}
+.task-states>span.pending{background:#ccd1dc}
+.task-states>span.active{background:#edc771}
+.task-states>span.done{background:#82b293}
+.task-states>span.blocked{background:repeating-linear-gradient(135deg,#cc776a 0 4px,#df998e 4px 8px)}
+.task-states>span.unassigned{box-shadow:inset 0 -3px 0 #c15a51}
+.task-owner-field{min-width:0;margin:7px 0;border:1px solid #dbd8e4;border-radius:7px;padding:4px 9px 7px}
+.task-owner-field legend{font-size:12px;padding:0 4px}
+.task-owner-field .skill-roster{max-height:145px;overflow:auto;margin:0}
+.task-owner-field input[type=checkbox]{width:auto;flex:none;accent-color:#6754ab}
+.task-block-field[hidden]{display:none}
+.task-state-note{font-size:12px;color:#716175;padding:4px 0}
+.task-cause-list{margin:0;padding-inline-start:18px;font-size:12px;color:#933c31}
+.task-conflicts{max-height:160px;overflow:auto;padding:9px 16px;background:#fff3e9;border-bottom:1px solid #e5bf9e;color:#763d25;font-size:12px;flex:none}
+.task-conflicts strong{font-size:13px}
+.task-conflicts ul{list-style:none;margin:3px 0 0;padding:0}
+.task-conflicts li{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:3px 0}
+.task-conflicts button{font-size:12px;color:#783d21;padding:2px 5px;background:#fff9f4;text-align:start}
+.tree .cell+.cell:before{content:none}
+.task-node .face{background:#f7f7fb}
+.task-node[data-block=true] .face{background:#fff1eb}
+.task-node .meta .missing{color:#ac4338}

@@ -1,0 +1,133 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {DatabaseSync}=require('node:sqlite');
+const {TaskGraph}=require('../src/task-graph.js');
+const {emptyTeam,Library,validate,filename}=require('../desktop/library.cjs');
+
+function fixture(){
+  const m=emptyTeam();
+  m.spaces.push({id:'p',name:'项目',type:'project',main:'main'});
+  m.people.push({id:'active',name:'甲',gender:'女',status:'在队',skills:[],info:{}},
+    {id:'left',name:'乙',gender:'男',status:'已离队',skills:[],info:{}});
+  const card=(id,status='未开始')=>({id,name:id,space:'p',owners:[],status,block:'',note:'',due:''});
+  m.cards.push(card('A','已完成'),card('B'),card('P'),card('Q'),card('C','已完成'),card('D'));
+  m.chains.push({id:'main',space:'p',name:'主链',parent:null,order:['A','P','B','Q']},
+    {id:'child',space:'p',name:'子链',parent:'P',order:['C','D']});
+  return m;
+}
+const dep=(from,to)=>({from,to,kind:'dependency',label:''});
+const related=(from,to)=>({from,to,kind:'related',label:'共用资料'});
+
+test('new tasks have independent readiness; assignment follows roster and unblocks after all explicit prerequisites complete',()=>{
+  const m=fixture();
+  m.taskEdges.push(dep('A','B'),dep('D','B'),related('Q','B'));
+  const b=m.cards.find(c=>c.id==='B');
+  b.owners=['left'];
+  let graph=new TaskGraph(m);
+  assert.deepEqual(graph.get('B').waiting,['D']);
+  assert.equal(graph.get('B').needsOwner,false);assert.equal(graph.get('Q').needsOwner,true);
+  m.cards.find(c=>c.id==='D').status='已完成';graph=new TaskGraph(m);
+  assert.equal(graph.get('B').needsOwner,true);assert.equal(graph.get('P').needsOwner,false);
+  b.owners.push('active');assert.equal(new TaskGraph(m).get('B').needsOwner,false);
+  assert.equal(graph.get('P').status,'已完成');
+});
+
+test('parents aggregate exact leaf counts, blocked reasons and inherited gates; editing edges preserves conflicting task states',()=>{
+  const m=fixture();m.taskEdges.push(dep('B','P'));
+  const d=m.cards.find(c=>c.id==='D');Object.assign(d,{status:'阻塞',block:'缺资料'});
+  const graph=new TaskGraph(m);
+  const parent=graph.get('P');assert.equal(parent.status,'阻塞');assert.deepEqual(parent.blocked,['D']);
+  assert.deepEqual(parent.leaves,['C','D']);assert.equal(parent.counts['已完成'],1);
+  assert.deepEqual(parent.waiting,['B']);assert.deepEqual(graph.get('D').waiting,['B']);
+  assert.equal(parent.needsOwner,false);assert.equal(graph.get('D').needsOwner,false);
+  assert.deepEqual(new Set(graph.conflicts),new Set(['P','C','D']));
+  validate(m);
+  m.taskEdges=[];const independent=new TaskGraph(m);
+  assert.deepEqual(independent.conflicts,[]);assert.equal(independent.get('D').status,'阻塞');
+  assert.equal(independent.get('P').needsOwner,true);
+  m.chains[1].order=['C'];assert.equal(new TaskGraph(m).get('P').status,'已完成');
+});
+
+test('cycles through descendants or ancestors and malformed or duplicate edges are rejected; related edges impose no order',()=>{
+  const m=fixture();
+  for(const pairs of [[dep('A','B'),dep('B','A')],[dep('P','C')],[dep('C','P')],[dep('P','B'),dep('B','D')]]){
+    m.taskEdges=pairs;assert.throws(()=>new TaskGraph(m),/循环/);
+  }
+  m.taskEdges=[dep('P','B'),related('B','D')];assert.doesNotThrow(()=>validate(m));
+  m.taskEdges.push(related('D','B'));assert.throws(()=>validate(m),/相同/);
+  m.taskEdges=[dep('B','B')];assert.throws(()=>validate(m),/自身/);
+  m.taskEdges=[dep('A','no-card')];assert.throws(()=>validate(m),/对应的任务/);
+  m.taskEdges=[dep('P','Q')];m.chains[1].parent='Q';assert.doesNotThrow(()=>validate(m));
+  m.cards.find(c=>c.id==='C').space='other';m.taskEdges=[dep('A','C')];
+  assert.throws(()=>new TaskGraph(m),/同一项目/);
+});
+
+test('v5 upgrades all teams with original layouts, ownership and blocking text; ordering never introduces dependency edges',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'leader-tasks-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const old=new Library(dir,true);
+  const first=old.update('create',{...old.state(),name:'甲'}).active;
+  const second=old.update('create',{...old.state(),name:'乙'}).active;
+  const legacy=fixture();delete legacy.taskEdges;
+  for(const [i,c] of legacy.cards.entries()){
+    delete c.status;delete c.owners;Object.assign(c,{skills:[],person:i===0?'active':'',progress:[0,5,100,100,0,0][i],block:i===3?' 等物料 ':'',note:'原备注'});
+  }
+  const json=JSON.stringify(legacy);
+  old.db.prepare('UPDATE teams SET model=?').run(json);old.db.exec('PRAGMA user_version=5');old.close();
+  const lib=new Library(dir);
+  try{
+    for(const id of [first,second]){
+      const state=lib.update('select',{...lib.state(),id});
+      assert.deepEqual(state.model.cards.map(c=>c.status),['未开始','推进中','已完成','阻塞','未开始','未开始']);
+      assert.deepEqual(state.model.cards[0].owners,['active']);assert.equal(state.model.cards[3].block,'等物料');
+      assert.deepEqual(state.model.chains,legacy.chains);assert.deepEqual(state.model.taskEdges,[]);
+      assert.ok(state.model.cards.every(c=>!('progress' in c)&&!('person' in c)&&!('skills' in c)));
+    }
+  }finally{lib.close()}
+  const backup=fs.readdirSync(dir).filter(f=>f.startsWith(filename+'.v5-'));assert.equal(backup.length,1);
+  const db=new DatabaseSync(path.join(dir,backup[0]));try{assert.equal(db.prepare('SELECT model FROM teams').get().model,json)}finally{db.close()}
+});
+
+test('saves require valid multi-owner membership, blocked reason and finite optional canvas position',()=>{
+  const m=fixture(),c=m.cards[0];c.owners=['active','left'];validate(m);
+  c.owners=['active','active'];assert.throws(()=>validate(m));
+  c.owners=['unknown'];assert.throws(()=>validate(m));
+  c.owners=[];c.status='阻塞';c.block=' ';assert.throws(()=>validate(m),/阻塞原因/);
+  c.block='等材料';validate(m);c.status='已完成';assert.throws(()=>validate(m),/只有阻塞/);
+  c.block='';c.canvasPosition={x:-5,y:26};validate(m);
+  c.canvasPosition.x=Infinity;assert.throws(()=>validate(m));
+});
+
+test('library preserves a newly conflicting state after an edge edit but rejects manual advances while gated',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'leader-conflicts-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const lib=new Library(dir,true);
+  try{
+    const state=lib.update('create',{...lib.state(),name:'测试'});
+    const m=state.model=fixture(),a=m.cards[0];
+    const save=()=>{state.revision=lib.update('save',state).revision};
+    save();m.taskEdges=[dep('B','A')];save();assert.equal(a.status,'已完成');
+    a.note='仍需确认';save();
+    a.status='推进中';assert.throws(save,/目前只能设为未开始/);
+    assert.equal(lib.state().model.cards[0].status,'已完成');
+    a.status='未开始';save();assert.deepEqual(new TaskGraph(lib.state().model).conflicts,[]);
+  }finally{lib.close()}
+});
+
+test('moving the last children out preserves a conflicting parent’s effective blocked state',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'leader-parent-leaf-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const lib=new Library(dir,true);
+  try{
+    const state=lib.update('create',{...lib.state(),name:'父子变更'});
+    const m=state.model=fixture();
+    const save=()=>{state.revision=lib.update('save',state).revision};
+    Object.assign(m.cards.find(c=>c.id==='D'),{status:'阻塞',block:'等验收材料'});
+    save();m.taskEdges.push(dep('B','P'));save();
+    const parent=m.cards.find(c=>c.id==='P');
+    assert.equal(parent.status,'未开始');assert.equal(new TaskGraph(m).get('P').status,'阻塞');
+    m.chains[0].order.push(...m.chains[1].order);m.chains[1].order=[];
+    Object.assign(parent,{status:'阻塞',block:'D · 等验收材料'});save();
+    const graph=new TaskGraph(lib.state().model);assert.deepEqual(graph.conflicts,['P']);assert.equal(graph.get('P').status,'阻塞');
+    parent.status='已完成';parent.block='';assert.throws(save,/目前只能设为未开始/);
+  }finally{lib.close()}
+});
