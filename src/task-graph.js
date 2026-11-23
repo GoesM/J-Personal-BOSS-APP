@@ -2,6 +2,14 @@
 
 const TASK_STATES=Object.freeze(['未开始','推进中','阻塞','已完成']);
 
+function emptyTaskCounts(){return {'未开始':0,'推进中':0,'阻塞':0,'已完成':0}}
+
+function aggregateTaskStatus(counts,total){
+  if(counts['未开始']===total)return '未开始';
+  if(counts['已完成']===total)return '已完成';
+  return counts['阻塞']?'阻塞':'推进中';
+}
+
 class TaskGraph {
   constructor(model){
     this.cards=new Map(model.cards.map(card=>[card.id,card]));
@@ -12,7 +20,7 @@ class TaskGraph {
       if(!TASK_STATES.includes(card.status))throw Error('任务「'+card.name+'」的状态无效。');
       this.nodes.set(card.id,{
         parent:null,children:[],status:card.status,waiting:[],conflict:false,needsOwner:false,
-        counts:{'未开始':0,'推进中':0,'阻塞':0,'已完成':0},start:0,end:0,
+        counts:emptyTaskCounts(),start:0,end:0,
         get leaves(){return leafOrder.slice(this.start,this.end)},
         get blocked(){return this.leaves.filter(id=>blockedLeaves.has(id))}
       });
@@ -51,8 +59,7 @@ class TaskGraph {
       }
       node.start=this.get(node.children[0]).start;
       node.end=this.get(node.children[node.children.length-1]).end;
-      const n=node.end-node.start;
-      node.status=node.counts['已完成']===n?'已完成':node.counts['阻塞']?'阻塞':node.counts['未开始']===n?'未开始':'推进中';
+      node.status=aggregateTaskStatus(node.counts,node.end-node.start);
     }
 
     const incoming=this.checkEdges(model.taskEdges);
@@ -68,6 +75,20 @@ class TaskGraph {
   }
 
   get(id){return this.nodes.get(id)}
+
+  projectSummary(spaceId){
+    const counts=emptyTaskCounts();
+    let cardCount=0,total=0;
+    for(const card of this.cards.values()){
+      if(card.space!==spaceId)continue;
+      cardCount++;
+      const node=this.get(card.id);
+      if(node.children.length)continue;
+      total++;
+      counts[node.status]++;
+    }
+    return {status:aggregateTaskStatus(counts,total),counts,total,cardCount};
+  }
 
   checkEdges(edges){
     if(!Array.isArray(edges))throw Error('缺少任务连线列表。');

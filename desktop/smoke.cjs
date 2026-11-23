@@ -18,6 +18,34 @@ async function run(win,seedUsage){
     assert.ok(await evaluate("!!board.querySelector('.tc-surface')&&!board.querySelector('[data-act=tc-start]')"),
       'Project should open directly on its task canvas');
   };
+  const headingFits=()=>evaluate(`(()=>{
+    const header=board.querySelector('header.page-heading');
+    const boxes=selector=>[...header.querySelectorAll(selector)].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
+    const text=boxes('h1,.project-progress'),controls=boxes('button,input,select');
+    return [...text,...controls].every(r=>r.left>=0&&r.right<=innerWidth+1)
+      &&text.every(line=>controls.every(r=>r.left>=line.right-1||r.right<=line.left+1||r.top>=line.bottom-1||r.bottom<=line.top+1));
+  })()`);
+  const expectProjectProgress=async(state,counts={})=>{
+    const progress=await evaluate(`(()=>{
+      const header=board.querySelector('header.page-heading .project-progress');
+      const track=header.querySelector('.project-progress-track[role=img]');
+      const widths=Object.fromEntries([...(track?.querySelectorAll('[data-state]')||[])].map(part=>[
+        part.dataset.state,part.getBoundingClientRect().width
+      ]));
+      return {state:header.dataset.state,copy:header.innerText,
+        count:header.querySelector('.project-progress-count')?.innerText,widths};
+    })()`);
+    assert.equal(progress.state,state);
+    const entries=Object.entries(counts),total=entries.reduce((sum,[,n])=>sum+n,0);
+    assert.deepEqual(Object.keys(progress.widths).sort(),entries.map(([name])=>name).sort());
+    if(!total){assert.ok(progress.copy.includes('暂无任务'));return}
+    assert.deepEqual(progress.count.match(/\d+/g).map(Number),[counts['已完成']||0,total]);
+    const width=Object.values(progress.widths).reduce((sum,part)=>sum+part,0);
+    assert.ok(width>0,'Project progress strip should be visible');
+    for(const [name,n] of entries){
+      assert.ok(Math.abs(progress.widths[name]-width*n/total)<2,'Unexpected project progress width for '+name);
+    }
+  };
   const submit=(name,extras={})=>evaluate(`{
     const f=dialog.querySelector('form');
     for(const [key,val] of Object.entries(${JSON.stringify({name,...extras})})) f.elements.namedItem(key).value=val;
@@ -104,6 +132,7 @@ async function run(win,seedUsage){
   await click('people');await click('person-new');await submit('成员乙',{gender:'男'});
   await click('space-new');await submit('项目甲',{due:'2026-12-30'});
   await expectTaskCanvas('项目甲');
+  await expectProjectProgress('empty');
   const main=await evaluate('current().main');
   await click('new',main);await submit('任务甲');
   await evaluate(`{const f=document.querySelector('form[data-card]');f.querySelector('[name=owner]').checked=true;f.elements.status.value='推进中';f.elements.status.dispatchEvent(new Event('change',{bubbles:true}));f.requestSubmit()}`);
@@ -182,6 +211,7 @@ async function run(win,seedUsage){
   await click('tc-owner',task);await evaluate("dialog.querySelectorAll('input[name=owner]').forEach(el=>el.checked=true);dialog.querySelector('form').requestSubmit()");
   assert.deepEqual(await evaluate('model.cards[0].owners.slice().sort()'),await evaluate('model.people.map(p=>p.id).sort()'));
   await click('tc-edit',task);await evaluate("dialog.querySelector('form[data-card]').requestSubmit()");assert.equal(await evaluate('dialog.open'),false);
+  await expectProjectProgress('推进中',{'推进中':1});
   await click('tc-list');await click('card',task);
   assert.equal(await evaluate("!!document.querySelector('form[data-card] [name=skill]')"),false);
   await evaluate("document.querySelector('form[data-card]').requestSubmit()");
@@ -211,6 +241,7 @@ async function run(win,seedUsage){
   await click('cancel');await click('tc-toggle',predecessor);await click('tc-edit',predecessor);await setStatus('阻塞');
   assert.ok(await evaluate("dialog.open && dialog.querySelector('[name=block]').required"));
   await evaluate("dialog.querySelector('[name=block]').value='等待反馈';dialog.querySelector('form').requestSubmit()");
+  await expectProjectProgress('阻塞',{'未开始':1,'阻塞':1});
   await click('tc-edit',predecessor);await setStatus('已完成');
   assert.ok(await evaluate("!taskGraph.get(model.cards[1].id).needsOwner && !taskGraph.get(model.cards[0].id).waiting.length"));
   assert.ok(await evaluate('taskGraph.get(model.cards[0].id).needsOwner'));
@@ -227,8 +258,23 @@ async function run(win,seedUsage){
   await evaluate("const input=board.querySelector('.task-search input');input.value='任务甲';input.dispatchEvent(new Event('input',{bubbles:true}));board.querySelector('[data-task-result]').click()");
   assert.equal(await evaluate("document.activeElement.closest('[data-task]').dataset.task"),task);
   await click('tc-focus',task);
+  await expectProjectProgress('推进中',{'已完成':1,'推进中':1});
   await click('space-new');await submit('项目乙');await expectTaskCanvas('项目乙');
   assert.equal(await evaluate("board.querySelectorAll('.tc-node').length"),0);
+  await expectProjectProgress('empty');
+  // A parent stops contributing its own status when it gains a child.
+  const otherMain=await evaluate('current().main');
+  await click('new',otherMain);await submit('交付物');await setStatus('已完成');
+  await expectProjectProgress('已完成',{'已完成':1});
+  const parentTask=await evaluate('localCards()[0].id');
+  await click('tc-toggle',parentTask);await click('child',parentTask);await submit('子项检查');await setStatus('推进中');
+  const childTask=await evaluate("localCards().find(card=>card.name==='子项检查').id");
+  await click('new',otherMain);await submit('独立任务');await setStatus('未开始');
+  await click('tc-focus',childTask);
+  await expectProjectProgress('推进中',{'推进中':1,'未开始':1});
+  await click('tc-edit',childTask);await setStatus('已完成');
+  await expectProjectProgress('推进中',{'已完成':1,'未开始':1});
+  await click('tc-list');await expectProjectProgress('推进中',{'已完成':1,'未开始':1});
   await click('people');
   await evaluate(`board.querySelector('[data-member=profile][data-key="${person}"]').click()`);
   await evaluate(`dialog.querySelector('[data-member=task-link][data-key="${task}"]').click()`);
@@ -312,6 +358,7 @@ async function run(win,seedUsage){
   const second=await evaluate('session.active');
   await click('team-select',first);
   await expectTaskCanvas('项目甲');
+  await expectProjectProgress('推进中',{'已完成':1,'推进中':1});
   assert.equal(await evaluate('model.spaces.length'),2);
   assert.equal(await evaluate('model.cards[0].status'),'推进中');
   assert.equal(await evaluate('model.taskEdges.length'),1);
@@ -327,6 +374,11 @@ async function run(win,seedUsage){
   assert.equal(await evaluate('session.active'),first);
   assert.equal(await evaluate('model.cards[0].name'),'任务甲');
   await expectTaskCanvas('项目甲');
+  const normalSize=win.getContentSize();
+  win.setContentSize(805,700);await waitFrame();
+  assert.ok(await headingFits(),'Narrow project header and progress strip');
+  await expectProjectProgress('推进中',{'已完成':1,'推进中':1});
+  win.setContentSize(...normalSize);await waitFrame();
   if(process.env.LEADER_PREVIEW_DIR){
     win.setContentSize(1350,1000);
     await evaluate("clearTimeout(messageTimer);document.getElementById('msg').textContent=''");
@@ -353,6 +405,7 @@ async function run(win,seedUsage){
       detail=null;render();
     })()`);
     await click('space',project);await expectTaskCanvas('国网 Agent 项目');
+    await expectProjectProgress('阻塞',{'已完成':3,'未开始':2,'阻塞':1,'推进中':1});
     await capture('项目任务画布');
     await click('tc-list');
     await evaluate("open=new Set(['c1','c4']);render()");
@@ -382,12 +435,6 @@ async function run(win,seedUsage){
     await click('skill-open','design');await click('skill-fit');await capture('嵌套技能框');
     win.setContentSize(805,700);await waitFrame();
     await click('skill-fit');
-    const headingFits=()=>evaluate(`(()=>{
-      const head=board.querySelector('header.page-heading'),title=head.querySelector('h1').getBoundingClientRect();
-      const controls=[...head.querySelectorAll('button,input,select')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
-      return [title,...controls].every(r=>r.left>=0&&r.right<=innerWidth+1)
-        &&controls.every(r=>r.left>=title.right-1||r.right<=title.left+1||r.top>=title.bottom-1||r.bottom<=title.top+1);
-    })()`);
     assert.ok(await headingFits(),'Narrow skill header');
     assert.ok(await evaluate(`(()=>{
       const viewport=board.querySelector('.skill-board').getBoundingClientRect();

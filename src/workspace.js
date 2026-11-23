@@ -60,7 +60,7 @@ function renderWorkspace(){
       '<section><h2>选择数据目录</h2><p>选择一个本地文件夹，存放团队、项目和成员档案。选择已有的数据目录即可继续工作。</p>'+
       (session.error?'<p class="danger">'+h(session.error)+'</p>':'')+button('choose-dir','选择数据目录','','primary')+'</section></main>';return;
   }
-  const s=current(), people=view==='people',teams=view==='teams',usage=view==='usage',canvas=view==='canvas'||view==='task-canvas',skills=view==='skills',project=Boolean(s);
+  const s=current(), people=view==='people',teams=view==='teams',usage=view==='usage',canvas=view==='canvas'||view==='task-canvas',skills=view==='skills';
   const nav=session.active?'<label class="team-label">当前团队<select id="team-picker">'+options(session.teams.map(t=>[t.id,t.name]),session.active)+'</select></label>'+
     navButton('people','成员管理','people','',people)+navButton('skills','团队技能树','domain','',skills)+navButton('usage','智能体用量','activity','',usage)+'<small>项目</small>'+
     model.spaces.map(item=>navButton('space',item.name,'project',item.id,canvas&&item.id===spaceId)).join('')+
@@ -76,9 +76,10 @@ function renderWorkspace(){
   }
   const title=teams?'团队管理':people?'成员管理':usage?'智能体用量':s?.name||'项目';
   const subtitle=teams?session.teams.length+' 个团队':people?model.people.length+' 位成员　·　'+model.memberFields.length+' 个自定义栏目':
-    usage?'当前团队的模型调用与费用记录':canvas&&project?projectSubtitle(s):'新建项目或添加成员档案';
+    usage?'当前团队的模型调用与费用记录':'新建项目或添加成员档案';
   const actions=canvas&&s?button('space-edit','编辑项目',s.id):usage?memberBtn('settings','API 设置'):'';
-  board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+pageHeading(title,subtitle,actions)+'<section class="sheet">'+
+  const heading=canvas&&s?projectHeading(s,actions):pageHeading(title,subtitle,actions);
+  board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+heading+'<section class="sheet">'+
     (teams?manager():people?directory():usage?usageView():s?projectView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>创建项目后，把要交付的工作拆成环节，再为环节添加并行子链。</p>'+button('space-new','新建项目','','primary')+'</div>')+'</section></main></div>';
 }
 const managementLabels={

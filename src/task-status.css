@@ -21,3 +21,21 @@
 .task-node .face{background:#f7f7fb}
 .task-node[data-block=true] .face{background:#fff1eb}
 .task-node .meta .missing{color:#ac4338}
+
+.project-heading .page-heading-copy{flex-basis:290px}
+.project-title-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px}
+.project-title-line p{margin:0;color:#6c6278}
+.project-progress,.project-progress-caption,.project-progress-measure{display:flex;align-items:center}
+.project-progress{flex-wrap:wrap;gap:5px 12px;margin-top:7px;line-height:1.5;font-size:12px;color:#51485f}
+.project-progress-caption,.project-progress-measure{gap:8px;max-width:100%}
+.project-progress-label{font-weight:600}
+.project-progress-state{display:inline-flex;align-items:center;gap:5px;font-weight:650;white-space:nowrap}
+.project-progress-state:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.project-progress-state.pending{color:#596074}.project-progress-state.active{color:#80560e}
+.project-progress-state.blocked{color:#953e36}.project-progress-state.done{color:#336547}
+.project-progress-track{display:flex;width:clamp(68px,8vw,124px);height:8px;overflow:hidden;border-radius:4px}
+.project-progress-track>span{flex-basis:0;min-width:0}
+.project-progress-track>span+span{box-shadow:inset 1px 0 #ffffffab}
+.project-progress-count{white-space:nowrap;font-variant-numeric:tabular-nums}
+.project-progress-count b{color:#40364f;font-weight:650}
+.project-progress[data-state=empty]{color:#686072}

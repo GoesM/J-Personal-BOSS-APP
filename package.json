@@ -1,7 +1,7 @@
 {
   "name": "j-team-leader",
   "productName": "J人团队 Leader",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "private": true,
   "description": "本地多团队任务链与研究方向管理",
   "main": "desktop/main.cjs",

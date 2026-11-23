@@ -20,6 +20,37 @@ function fixture(){
 const dep=(from,to)=>({from,to,kind:'dependency',label:''});
 const related=(from,to)=>({from,to,kind:'related',label:'共用资料'});
 
+test('a project counts each nested or unplaced leaf once and excludes tasks owned by other projects',()=>{
+  const m=fixture(),example=m.cards[0];
+  m.cards.push({...example,id:'E',status:'推进中'},{...example,id:'F',status:'阻塞',block:'等评审'},
+    {...example,id:'unplaced',status:'未开始'},{...example,id:'otherTask',space:'other'});
+  m.chains.push({id:'deep',space:'p',name:'孙链',parent:'D',order:['E','F']});
+  m.taskEdges.push(related('E','F'),dep('A','E'));
+  const graph=new TaskGraph(m),summary=graph.projectSummary('p');
+  assert.equal(summary.cardCount,9);
+  assert.equal(summary.total,7);
+  assert.deepEqual(summary.counts,{'未开始':3,'推进中':1,'阻塞':1,'已完成':2});
+  assert.equal(summary.status,'阻塞');
+  assert.equal(graph.projectSummary('other').total,1);
+  assert.equal(graph.projectSummary('other').status,'已完成');
+  m.chains[2].order=[];
+  const rearranged=new TaskGraph(m).projectSummary('p');
+  assert.equal(rearranged.total,8);
+  assert.deepEqual(rearranged.counts,{'未开始':4,'推进中':1,'阻塞':1,'已完成':2});
+});
+
+test('project status uses parent-card rules for empty, uniform and mixed workloads',()=>{
+  const m=fixture();
+  assert.deepEqual(new TaskGraph(m).projectSummary('empty'),{cardCount:0,total:0,status:'未开始',
+    counts:{'未开始':0,'推进中':0,'阻塞':0,'已完成':0}});
+  for(const card of m.cards)card.status='未开始';
+  assert.equal(new TaskGraph(m).projectSummary('p').status,'未开始');
+  m.cards[0].status='已完成';
+  assert.equal(new TaskGraph(m).projectSummary('p').status,'推进中');
+  for(const card of m.cards)card.status='已完成';
+  assert.equal(new TaskGraph(m).projectSummary('p').status,'已完成');
+});
+
 test('new tasks have independent readiness; assignment follows roster and unblocks after all explicit prerequisites complete',()=>{
   const m=fixture();
   m.taskEdges.push(dep('A','B'),dep('D','B'),related('Q','B'));

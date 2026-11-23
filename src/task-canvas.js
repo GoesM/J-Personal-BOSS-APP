@@ -47,7 +47,7 @@ function taskCanvasView(){
     (c?button('tc-back','← 返回'):'')+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
     '<button data-act="tc-minus" aria-label="缩小画布">−</button><output class="tc-scale"></output><button data-act="tc-plus" aria-label="放大画布">＋</button></div>'+
     button('tc-reset','视图复位');
-  const head=pageHeading(current().name,projectSubtitle(current()),actions);
+  const head=projectHeading(current(),actions);
   const focused=c?'<header class="tc-context"><strong>'+h(c.name)+'</strong>'+button('tc-owner',h(taskOwnerText(c)),c.id)+taskCardTools(c)+
     (c.due?'<time>截止 '+h(c.due)+'</time>':'')+'<span>'+h(taskStatusText(c))+'</span></header>':'';
   const leaf=c&&!branches.length?'<section class="tc-focus-detail">'+progressStrip(summarize([c.id]))+'<p>'+h(c.note||'暂无备注')+'</p></section>':'';
