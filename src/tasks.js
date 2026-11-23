@@ -103,7 +103,7 @@ function lane(ch){
 }
 function projectView(){
   const waiting=localCards().filter(c=>!locationOf(c.id));
-  return '<div class="bar"><strong>项目任务链</strong><div class="legend"><span><i style="background:#a5cfaa"></i>完成</span><span><i style="background:#f2da89"></i>待完成</span><span><i style="background:#dc8c82"></i>关键阻塞</span></div>'+'<div class="tools">'+button('tc-start','打开任务画布','','primary')+button('new','＋ 待编排卡片')+'</div>'+'</div><div class="surface" tabindex="0"><div class="tree">'+lane(findChain(current().main))+'</div></div>'+
+  return '<div class="bar"><strong>项目任务链</strong><div class="legend"><span><i style="background:#a5cfaa"></i>完成</span><span><i style="background:#f2da89"></i>待完成</span><span><i style="background:#dc8c82"></i>关键阻塞</span></div>'+'<div class="tools">'+button('tc-start','返回画布','','primary')+button('new','＋ 待编排卡片')+'</div>'+'</div><div class="surface" tabindex="0"><div class="tree">'+lane(findChain(current().main))+'</div></div>'+
     '<section class="tray" data-dest=""><div class="tools">'+button('tray',(trayOpen?'▾ ':'▸ ')+'待编排 · '+waiting.length)+'</div>'+(trayOpen?'<div class="card-row">'+(waiting.map(idCard=>cell(idCard.id)).join('')||'<span class="empty">先记录卡片，再拖入合适的链。</span>')+'</div>':'')+(trayOpen?waiting.filter(c=>open.has(c.id)).flatMap(c=>children(c.id).map(lane)).join(''):'')+'</section>';
 }
 function drawLines(){
@@ -190,7 +190,13 @@ document.addEventListener('submit',e=>{
       }else if(id)findChain(id).order.push(c.id);else trayOpen=true;
       detail=c.id;
     }
-    dialog.close();save();render();if(detail)reveal(detail);return;
+    dialog.close();save();
+    if(view==='task-canvas'&&detail){
+      const created=detail;detail=null;
+      if(type==='child')taskOpen.add(id);
+      render();locateTask(created);handleTaskCanvas('tc-edit',created);return;
+    }
+    render();if(detail)reveal(detail);return;
   }
   const c=findCard(f.dataset.card);if(!c)return;
   const name=values.get('name').trim();if(!name)return;
@@ -204,14 +210,14 @@ document.addEventListener('click',e=>{
   if(handleTaskCanvas(act,id)||handleSkillClick(act,id,e)||handleWorkspaceClick(act,id))return;
   if(act==='cancel'){dialog.close();return}
   if(['move','new','sub','child','remove'].includes(act)){openDialog(act,id);return}
-  if(act==='space'){if(!discardDraft())return;spaceId=id;view='canvas';detail=null;source=null;linking=false}
+  if(act==='space'){if(!discardDraft())return;enterProject(id)}
   if(act==='people'){if(!discardDraft())return;view='people';detail=null}
-  if(act==='jump'){const c=findCard(id);spaceId=c.space;view='canvas';detail=id;linking=false;source=null;openAncestors(c)}
+  if(act==='jump'){if(discardDraft())openProjectTask(id);return}
   if(act==='branch'){if(open.has(id))open.delete(id);else open.add(id)}
   if(act==='tray')trayOpen=!trayOpen;
   if(act==='card')detail=detail===id?null:id;
   if(act==='close')detail=null;
-  render();if(act==='jump')reveal(id);
+  render();
 });
 document.addEventListener('pointerdown',e=>{
   const grip=e.target.closest('.grip');

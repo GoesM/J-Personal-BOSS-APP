@@ -78,11 +78,14 @@ function filterRoster(){
 }
 function skillTreeView(){
   const entries=levelItems();
-  const crumbs='<h1 class="skill-title">团队技能树</h1>'+(!skillLevel?'':'<nav class="skill-path" aria-label="技能路径">'+(skillLevel?button('skill-back','← 返回'):'')+button('skill-level','团队技能树')+skillPath(skillLevel).map(key=>' › '+button('skill-level',h(model.skills[key].name),key)) .join('')+'</nav>');
-  const bar='<div class="bar skill-toolbar">'+crumbs+'<input type="search" id="skill-search" maxlength="80" aria-label="查找技能" placeholder="查找技能名称" value="'+h(skillSearch)+'"><div class="tools">'+
-    (entries.length?'<div class="scale-tools"><button data-act="skill-minus" aria-label="缩小画布">−</button><output>'+Math.round(skillZoom*100)+'%</output><button data-act="skill-plus" aria-label="放大画布">＋</button>'+button('skill-fit','全览')+'</div>':'')+button('skill-reset','视图复位')+button('skill-add','＋ 新建技能','','primary')+'</div></div>';
-
-
+  const crumbs=skillLevel?'<nav class="skill-path" aria-label="技能路径">'+button('skill-back','← 返回')+button('skill-level','团队技能树')+
+    skillPath(skillLevel).map(key=>' › '+button('skill-level',h(model.skills[key].name),key)).join('')+'</nav>':'';
+  const actions='<input type="search" id="skill-search" maxlength="80" aria-label="查找技能" placeholder="查找技能名称" value="'+h(skillSearch)+'">'+
+    (entries.length?'<div class="scale-tools" role="group" aria-label="技能画布缩放"><button data-act="skill-minus" aria-label="缩小画布">−</button><output>'+
+      Math.round(skillZoom*100)+'%</output><button data-act="skill-plus" aria-label="放大画布">＋</button>'+button('skill-fit','全览')+'</div>':'')+
+    button('skill-reset','视图复位')+button('skill-add','＋ 新建技能','','primary');
+  const gaps=entries.filter(([id])=>skillIndex.stats.get(id).gaps).length;
+  const bar=pageHeading('团队技能树',entries.length+' 项本层技能　·　'+gaps+' 项存在空缺',actions)+crumbs;
   const focusInfo=skillLevel?'<details class="focus-info" '+(!entries.length?'open':'')+'><summary>'+h(model.skills[skillLevel].name)+' · 技能详情</summary><div class="focus-holders holders">'+(activeRoleNames(skillIndex.stats.get(skillLevel))||'暂无在队负责人')+'</div>'+skillDetails(skillLevel)+'</details>':'';
   return bar+'<div id="skill-results"></div>'+focusInfo+'<div class="skill-layout"><div class="skill-board">'+(source?'<div class="link-instruction">从「'+h(model.skills[source].name)+'」连到哪项技能？'+button('skill-stop','取消连线')+'</div>':'')+
     '<div class="surface skill-surface" tabindex="0" aria-label="技能画布"><div class="network skill-network" style="transform:translate('+cameraX+'px,'+cameraY+'px) scale('+skillZoom+')">'+skillScene(entries.map(([id])=>id))+'<svg class="skill-wires cross-wires" aria-hidden="true"></svg></div>'+(!entries.length?'<div class="empty-level">'+button('skill-add',skillLevel?'＋ 添加第一项子技能':'＋ 添加第一项技能')+'</div>':'')+'</div>'+

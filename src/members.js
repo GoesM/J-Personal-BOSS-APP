@@ -207,7 +207,7 @@ async function perform(action,id){
   if(action==='import'){showImport();return}
   if(action==='export'){showExport();return}
   const p=panel;if(!p||!validPanel(p)||p.busy)return;
-  if(action==='task-link'){dialog.close();panel=null;const c=findCard(id);spaceId=c.space;view='canvas';detail=id;linking=false;source=null;openAncestors(c);render();reveal(id);return}
+  if(action==='task-link'){dialog.close();panel=null;openProjectTask(id);return}
   if(action==='field-edit'||action==='field-delete'){editField(id,action==='field-delete');return}
   if(action==='field-remove'){
     model.memberFields=model.memberFields.filter(f=>f.id!==p.field);for(const m of model.people)delete m.info[p.field];finish('栏目已删除');return;

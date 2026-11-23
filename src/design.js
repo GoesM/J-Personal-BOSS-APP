@@ -15,4 +15,12 @@ function navButton(act,label,icon,id,selected){
   return button(act,uiIcon(icon)+'<span>'+h(label)+'</span>',id||'','nav-item'+(selected?' active':''));
 }
 function brandMark(){return '<span class="brandmark" aria-hidden="true"><i></i><i></i><i></i></span>'}
-function heroArt(){return '<svg class="hero-art" viewBox="0 0 310 120" aria-hidden="true" fill="none"><g stroke="currentColor" stroke-width="1.4"><path d="M0 58h61q9 0 18-10l24-24q8-8 19-8h188M0 69h68q10 0 20-9l24-25q8-8 19-8h179M0 80h74q14 0 25-11l21-22q9-9 21-9h169M0 91h83q15 0 27-12l21-21q8-9 21-9h162M0 102h90q16 0 29-13l21-21q9-9 22-9h152"/><path d="M120 47l33 34q6 6 16 6h140M128 39l34 35q6 6 16 6h130"/></g></svg>'}
+function pageHeading(title,subtitle,actions=''){
+  return '<header class="page-heading"><div class="page-heading-copy"><h1 title="'+h(title)+'">'+h(title)+'</h1>'+
+    (subtitle?'<p>'+h(subtitle)+'</p>':'')+'</div>'+
+    (actions?'<div class="page-actions">'+actions+'</div>':'')+'</header>';
+}
+function projectSubtitle(space){
+  const progress=summarize(findChain(space.main).order).pct;
+  return ['主链进度 '+progress+'%',localCards().length+' 张任务卡',space.due?'截止 '+space.due:''].filter(Boolean).join('　·　');
+}

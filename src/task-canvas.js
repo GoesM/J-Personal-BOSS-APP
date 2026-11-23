@@ -1,5 +1,27 @@
 'use strict';
 let taskLevel=null, taskOpen=new Set(), taskTrail=[], taskCamera={x:24,y:24,zoom:1};
+function enterProject(id){
+  spaceId=id;view=id?'task-canvas':'canvas';
+  taskLevel=null;taskTrail=[];taskOpen.clear();taskPan=null;taskCamera={x:24,y:24,zoom:1};
+  detail=null;drag=null;linking=false;source=null;trayOpen=false;open.clear();
+}
+function locateTask(id){
+  const el=board.querySelector('[data-task="'+CSS.escape(id)+'"] .tc-face');
+  const surface=board.querySelector('.tc-surface');
+  if(!el||!surface)return;
+  const card=el.getBoundingClientRect(),frame=surface.getBoundingClientRect(),pad=20;
+  if(card.left<frame.left+pad||card.right>frame.right-pad)taskCamera.x+=frame.left+pad-card.left;
+  if(card.top<frame.top+pad||card.bottom>frame.bottom-pad)taskCamera.y+=frame.top+pad-card.top;
+  applyTaskCamera();el.focus({preventScroll:true});
+}
+function openProjectTask(id){
+  const task=findCard(id);if(!task)return;
+  enterProject(task.space);
+  taskOpen.add(id);
+  let chain=locationOf(id);
+  while(chain?.parent){taskOpen.add(chain.parent);chain=locationOf(chain.parent)}
+  render();locateTask(id);
+}
 function taskCanvasNode(c){
   const expanded=taskOpen.has(c.id),branches=children(c.id),stats=summarize([c.id]);
   const owner=model.people.find(p=>p.id===c.person);
@@ -10,19 +32,21 @@ function taskCanvasNode(c){
     '<div class="tc-heading"><button class="tc-face" data-act="tc-toggle" data-id="'+h(c.id)+'" aria-expanded="'+expanded+'"><small>'+stats.pct+'% · '+h(flag)+'</small><strong>'+h(c.name)+'</strong></button>'+
     '<button type="button" class="tc-focus" data-act="tc-focus" data-id="'+h(c.id)+'" title="聚焦此任务" aria-label="聚焦'+h(c.name)+'">⛶</button>'+'</div>'+progressStrip(stats)+
     '<div class="tc-meta">'+'<button type="button" class="tc-person" data-act="tc-owner" data-id="'+h(c.id)+'" title="分配负责人">'+uiIcon('person')+h(ownerText)+'</button>'+(c.due?'<time>截止 '+h(c.due)+'</time>':'')+'</div>'+
-    (expanded?'<div class="tc-details"><p>'+h(c.note||'暂无备注')+'</p>'+tags(c.skills)+button('tc-edit','编辑任务',c.id)+'</div>'+branches.map(taskCanvasLane).join(''):'')+'</article>';
+    (expanded?'<div class="tc-details"><p>'+h(c.note||'暂无备注')+'</p>'+tags(c.skills)+button('tc-edit','编辑任务',c.id)+' '+button('child','＋ 子任务',c.id)+'</div>'+branches.map(taskCanvasLane).join(''):'')+'</article>';
 }
 function taskCanvasLane(ch){
-  return '<section class="tc-lane"><div class="tc-lane-name">'+h(ch.name)+'</div><div class="tc-row">'+
+  return '<section class="tc-lane"><div class="tc-lane-name">'+h(ch.name)+'　'+button('new','＋ 任务',ch.id)+'</div><div class="tc-row">'+
     (ch.order.map(id=>taskCanvasNode(findCard(id))).join('<span class="tc-arrow" aria-hidden="true">→</span>')||'<small>暂无任务</small>')+'</div></section>';
 }
 function taskCanvasView(){
   const c=taskLevel?findCard(taskLevel):null,branches=c?children(c.id):[findChain(current().main)];
   const waiting=c?[]:localCards().filter(card=>!locationOf(card.id));
-  const head='<header class="bar skill-toolbar"><h1 class="skill-title">'+h(current().name)+'</h1>'+button('tc-list','编排任务链')+
-    '<div class="tools tc-nav">'+(c?button('tc-back','← 返回'):'')+
-    button('tc-minus','−')+'<output class="tc-scale"></output>'+button('tc-plus','＋')+button('tc-reset','视图复位')+'</div></header>';
-  const focused=c?'<header class="tc-context"><strong>'+h(c.name)+'</strong>'+button('tc-owner',h(nameOf(c.person)),c.id)+button('tc-edit','编辑任务',c.id)+
+  const actions=button('tc-list','编排任务链')+button('space-edit','编辑项目',spaceId)+
+    (c?button('tc-back','← 返回'):'')+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
+    '<button data-act="tc-minus" aria-label="缩小画布">−</button><output class="tc-scale"></output><button data-act="tc-plus" aria-label="放大画布">＋</button></div>'+
+    button('tc-reset','视图复位');
+  const head=pageHeading(current().name,projectSubtitle(current()),actions);
+  const focused=c?'<header class="tc-context"><strong>'+h(c.name)+'</strong>'+button('tc-owner',h(nameOf(c.person)),c.id)+button('tc-edit','编辑任务',c.id)+button('child','＋ 子任务',c.id)+
     (c.due?'<time>截止 '+h(c.due)+'</time>':'')+'<span>'+summarize([c.id]).pct+'% · '+h(taskIssue(c)||'已分配')+'</span></header>':'';
   const leaf=c&&!branches.length?'<section class="tc-focus-detail">'+progressStrip(summarize([c.id]))+'<p>'+h(c.note||'暂无备注')+'</p>'+tags(c.skills)+'</section>':'';
   return head+focused+'<div class="tc-surface" tabindex="0" aria-label="任务链无限画布"><div class="tc-world">'+leaf+branches.map(taskCanvasLane).join('')+
@@ -50,7 +74,7 @@ function handleTaskCanvas(act,id){
   if(!act.startsWith('tc-'))return false;
   if(act==='tc-start'){
     if(!discardDraft())return true;
-    taskLevel=null;taskOpen=new Set();taskTrail=[];taskCamera={x:24,y:24,zoom:1};detail=null;view='task-canvas';
+    enterProject(spaceId);
   }else if(act==='tc-list'){view='canvas';detail=null}
   else if(act==='tc-toggle'){if(!taskOpen.delete(id))taskOpen.add(id)}
   else if(act==='tc-focus'){

@@ -9,6 +9,15 @@ async function run(win,seedUsage){
     }
   };
   const click=(act,id)=>evaluate(`document.querySelector('[data-act="${act}"]${id?'[data-id="'+id+'"]':''}').click()`);
+  const expectHeading=async title=>{
+    const titles=await evaluate("Array.from(board.querySelectorAll('main header.page-heading h1'),el=>el.textContent)");
+    assert.deepEqual(titles,[title]);
+  };
+  const expectTaskCanvas=async title=>{
+    await expectHeading(title);
+    assert.ok(await evaluate("!!board.querySelector('.tc-surface')&&!board.querySelector('[data-act=tc-start]')"),
+      'Project should open directly on its task canvas');
+  };
   const submit=(name,extras={})=>evaluate(`{
     const f=dialog.querySelector('form');
     for(const [key,val] of Object.entries(${JSON.stringify({name,...extras})})) f.elements.namedItem(key).value=val;
@@ -19,12 +28,13 @@ async function run(win,seedUsage){
   assert.ok(await evaluate('session.dir'));
   await click('team-create');await submit('验收甲');
   const first=await evaluate('session.active');
-  await click('people');await click('person-new');
+  await click('people');await expectHeading('成员管理');await click('person-new');
   await submit('成员甲');
   assert.equal(await evaluate("dialog.open && model.people.length===0"),true);
   await submit('成员甲',{gender:'女'});
   await click('usage');
   await evaluate("loadUsage('24h')");
+  await expectHeading('智能体用量');
   assert.ok(await evaluate("board.textContent.includes('这段时间还没有调用')"));
   seedUsage();
   await evaluate("loadUsage('7d')");
@@ -91,10 +101,11 @@ async function run(win,seedUsage){
   assert.equal(exported,true);
   assert.ok(require('node:fs').existsSync(require('node:path').join(await evaluate('session.dir'),'filled.docx')));
   await click('space-new');await submit('项目甲',{due:'2026-12-30'});
+  await expectTaskCanvas('项目甲');
   const main=await evaluate('current().main');
   await click('new',main);await submit('任务甲');
   await evaluate(`{const f=document.querySelector('form[data-card]');f.elements.person.value=model.people[0].id;f.elements.progress.value='30';f.requestSubmit()}`);
-  await click('skills');await click('skill-add');await submit('项目评审',{note:'评估里程碑与交付质量'});
+  await click('skills');await expectHeading('团队技能树');await click('skill-add');await submit('项目评审',{note:'评估里程碑与交付质量'});
   const skill=await evaluate('Object.keys(model.skills)[0]'),person=await evaluate('model.people[0].id');
   assert.ok(await evaluate("board.querySelector('.skill-vertex.vacant').textContent.includes('暂无在队负责人')"));
 
@@ -161,7 +172,7 @@ async function run(win,seedUsage){
   await evaluate("dialog.querySelector('[name=label]').value='包含';dialog.querySelector('form').requestSubmit()");
   assert.equal(await evaluate("board.querySelector('.skill-wires text').textContent"),'包含');
   const project=await evaluate('model.spaces[0].id'),task=await evaluate('model.cards[0].id');
-  await click('space',project);await click('tc-start');await click('tc-toggle',task);
+  await click('space',project);await expectTaskCanvas('项目甲');await click('tc-toggle',task);
   await click('tc-plus');const taskView=await evaluate('JSON.stringify(taskCamera)');
   await click('tc-focus',task);await click('tc-back');assert.equal(await evaluate('JSON.stringify(taskCamera)'),taskView);
   await click('tc-owner',task);await evaluate("dialog.querySelector('.roster-row input').click();dialog.querySelector('form').requestSubmit()");
@@ -172,6 +183,15 @@ async function run(win,seedUsage){
   await click('tc-list');await click('card',task);
   await evaluate("document.querySelectorAll('form[data-card] [name=skill]')[1].click();document.querySelector('form[data-card]').requestSubmit()");
   assert.equal(await evaluate('model.cards[0].skills[0]'),otherSkill);
+  await click('tc-start');await expectTaskCanvas('项目甲');
+  await click('tc-focus',task);
+  await click('space-new');await submit('项目乙');await expectTaskCanvas('项目乙');
+  assert.equal(await evaluate("board.querySelectorAll('.tc-node').length"),0);
+  await click('people');
+  await evaluate(`board.querySelector('[data-member=profile][data-key="${person}"]').click()`);
+  await evaluate(`dialog.querySelector('[data-member=task-link][data-key="${task}"]').click()`);
+  await expectTaskCanvas('项目甲');
+  assert.ok(await evaluate(`board.querySelector('[data-task="${task}"] [data-act=tc-toggle]').getAttribute('aria-expanded')==='true'&&!dialog.open`));
   await click('skills');
   await evaluate("const search=board.querySelector('#skill-search');search.value='报告';search.dispatchEvent(new Event('input',{bubbles:true}))");
   assert.equal(await evaluate("board.querySelectorAll('[data-act=skill-find]').length"),1);
@@ -237,7 +257,7 @@ async function run(win,seedUsage){
   await evaluate("dialog.querySelector('[name=dest]').value='';dialog.querySelector('form').requestSubmit()");
   assert.equal(await evaluate('skillLevel'),null);
   assert.equal(await evaluate('model.skills[selectedSkill].parent'),null);
-  await click('manage-teams');await click('team-create');await submit('验收乙');
+  await click('manage-teams');await expectHeading('团队管理');await click('team-create');await submit('验收乙');
   await click('people');
   assert.equal(await evaluate('model.people.length+model.cards.length+model.spaces.length'),0);
   await click('usage');await evaluate("loadUsage('30d')");
@@ -249,7 +269,8 @@ async function run(win,seedUsage){
   await click('manage-teams');await click('team-rename');await submit('团队乙');
   const second=await evaluate('session.active');
   await click('team-select',first);
-  assert.equal(await evaluate('model.spaces.length'),1);
+  await expectTaskCanvas('项目甲');
+  assert.equal(await evaluate('model.spaces.length'),2);
   assert.equal(await evaluate('model.cards[0].progress'),30);
   assert.ok(!(await evaluate("board.textContent.includes('知识卡乙')")));
   await click('manage-teams');await click('team-select',second);await click('manage-teams');
@@ -262,6 +283,7 @@ async function run(win,seedUsage){
   await evaluate('chooseDirectory()');
   assert.equal(await evaluate('session.active'),first);
   assert.equal(await evaluate('model.cards[0].name'),'任务甲');
+  await expectTaskCanvas('项目甲');
   if(process.env.LEADER_PREVIEW_DIR){
     win.setContentSize(1350,1000);
     await evaluate("clearTimeout(messageTimer);document.getElementById('msg').textContent=''");
@@ -283,13 +305,18 @@ async function run(win,seedUsage){
       model.chains=[{id:main,name:'主任务链',space:spaceId,parent:null,order:['c0','c1','c2']},
         {id:'delivery',name:'研发交付',space:spaceId,parent:'c1',order:['c3','c4','c5']},
         {id:'modules',name:'模块实现',space:spaceId,parent:'c4',order:['c6','c7','c8']}];
-      open=new Set(['c1','c4']);view='canvas';detail=null;render();
+      detail=null;render();
     })()`);
+    await click('space',project);await expectTaskCanvas('国网 Agent 项目');
+    await capture('项目任务画布');
+    await click('tc-list');
+    await evaluate("open=new Set(['c1','c4']);render()");
     await capture('项目任务链');
     await click('tc-start');await click('tc-toggle','c1');await click('tc-focus','c1');
     assert.equal(await evaluate("board.querySelectorAll('[data-task=c4] .task-progress>span').length"),3);
     assert.ok(await evaluate("board.querySelector('[data-task=c4] .task-progress>.blocked')"));
-    await capture('项目任务画布');
+    await capture('项目聚焦');
+    await click('people');await capture('成员管理');
     await click('usage');await evaluate("loadUsage('7d')");
     await capture('智能体用量');
     await evaluate(`(()=>{
@@ -311,6 +338,13 @@ async function run(win,seedUsage){
     await click('skill-open','design');await click('skill-fit');await capture('嵌套技能框');
     win.setContentSize(805,700);await waitFrame();
     await click('skill-fit');
+    const headingFits=()=>evaluate(`(()=>{
+      const head=board.querySelector('header.page-heading'),title=head.querySelector('h1').getBoundingClientRect();
+      const controls=[...head.querySelectorAll('button,input,select')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
+      return [title,...controls].every(r=>r.left>=0&&r.right<=innerWidth+1)
+        &&controls.every(r=>r.left>=title.right-1||r.right<=title.left+1||r.top>=title.bottom-1||r.bottom<=title.top+1);
+    })()`);
+    assert.ok(await headingFits(),'Narrow skill header');
     assert.ok(await evaluate(`(()=>{
       const viewport=board.querySelector('.skill-board').getBoundingClientRect();
       return [...board.querySelectorAll('[data-vertex]')].every(el=>{
@@ -318,6 +352,8 @@ async function run(win,seedUsage){
         return r.left>=viewport.left-1&&r.right<=viewport.right+1&&r.bottom<=viewport.bottom+1
       })
     })()`));
+    await click('space',project);await expectTaskCanvas('国网 Agent 项目');
+    assert.ok(await headingFits(),'Narrow project header');
   }
 }
 module.exports={run};
