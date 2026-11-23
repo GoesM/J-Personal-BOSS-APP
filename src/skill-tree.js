@@ -2,7 +2,7 @@
 let rosterField='skills',skillSearch='', selectedSkill=null, memberQuery='', skillZoom=1;
 function resetSkillCanvas(){
   rosterField='skills';skillSearch='';selectedSkill=null;memberQuery='';skillZoom=1;
-  source=null;linking=false;skillLevel=null;cameraX=0;cameraY=0;levelViews.clear();expandedSkills=new Set();focusHistory.length=0;
+  source=null;skillLevel=null;cameraX=0;cameraY=0;levelViews.clear();expandedSkills=new Set();focusHistory.length=0;
 }
 const skillStateLabels={mastered:'已掌握',exploring:'探索中',vacant:'空缺'};
 function skillCoverage(s,isParent){
@@ -33,12 +33,12 @@ function skillNode([id,s]){
     '<button type="button" class="skill-port" data-act="skill-port" data-id="'+h(id)+'" title="连接到另一项技能" aria-label="从'+h(s.name)+'连线">↗</button></article>';
 }
 function skillScene(ids){
-  return '<svg class="skill-wires" aria-hidden="true"></svg>'+ids.map(id=>skillNode([id,model.skills[id]])).join('');
+  return '<svg class="skill-wires" role="group" aria-label="技能连线"></svg>'+ids.map(id=>skillNode([id,model.skills[id]])).join('');
 }
 function skillDetails(id){
   const s=model.skills[id],stat=skillIndex.stats.get(id);
   return '<section class="frame-detail"><p>'+h(s.note||'尚未填写备注')+'</p><div class="frame-tools">'+
-    button('skill-members','成员详情',id)+button('skill-edit','编辑',id)+button('skill-relations','关系',id)+
+    button('skill-members','成员详情',id)+button('skill-edit','编辑',id)+
     '<details class="frame-more"><summary>更多</summary><div>'+button('skill-move','调整归属',id)+button('skill-remove','删除',id,'danger')+'</div></details></div>'+
     '<small>'+h(skillCoverage(stat,skillIndex.children.get(id).length))+'</small></section>';
 }
@@ -61,15 +61,6 @@ function showRoster(id){
     '<input type="search" id="holder-search" aria-label="查找团队成员" placeholder="查找成员" value="'+h(memberQuery)+'"><div class="skill-roster">'+members('在队')+members('已离队')+'<small class="no-holders" hidden>没有匹配的成员</small></div></section><footer>'+button('cancel','完成')+'</footer>';
   filterRoster();if(!dialog.open)dialog.showModal();
 }
-function showRelations(id){
-  const edges=model.skillEdges.map((e,i)=>{
-    if(e.from!==id && e.to!==id)return '';
-    const other=e.from===id?e.to:e.from;
-    return '<div class="edge-row">'+button('skill-find',(e.undirected?'↔ ':e.from===id?'→ ':'← ')+h(model.skills[other].name),other)+button('skill-edge-edit',h(e.label||'编辑关系'),String(i))+'</div>';
-  }).join('');
-  dialog.innerHTML='<h2>'+h(model.skills[id].name)+' · 关联技能</h2>'+(edges||'<p>暂无关联技能</p>')+'<footer>'+button('skill-port','连接另一项技能',id)+button('cancel','关闭')+'</footer>';
-  if(!dialog.open)dialog.showModal();
-}
 function filterRoster(){
   const rows=dialog.querySelectorAll('[data-roster]');
   let shown=0;
@@ -88,40 +79,40 @@ function skillTreeView(){
   const bar=pageHeading('团队技能树',entries.length+' 项本层技能　·　'+gaps+' 项存在空缺',actions)+crumbs;
   const focusInfo=skillLevel?'<details class="focus-info" '+(!entries.length?'open':'')+'><summary>'+h(model.skills[skillLevel].name)+' · 技能详情</summary><div class="focus-holders holders">'+(activeRoleNames(skillIndex.stats.get(skillLevel))||'暂无在队负责人')+'</div>'+skillDetails(skillLevel)+'</details>':'';
   return bar+'<div id="skill-results"></div>'+focusInfo+'<div class="skill-layout"><div class="skill-board">'+(source?'<div class="link-instruction">从「'+h(model.skills[source].name)+'」连到哪项技能？'+button('skill-stop','取消连线')+'</div>':'')+
-    '<div class="surface skill-surface" tabindex="0" aria-label="技能画布"><div class="network skill-network" style="transform:translate('+cameraX+'px,'+cameraY+'px) scale('+skillZoom+')">'+skillScene(entries.map(([id])=>id))+'<svg class="skill-wires cross-wires" aria-hidden="true"></svg></div>'+(!entries.length?'<div class="empty-level">'+button('skill-add',skillLevel?'＋ 添加第一项子技能':'＋ 添加第一项技能')+'</div>':'')+'</div>'+
+    '<div class="surface skill-surface" tabindex="0" aria-label="技能画布"><div class="network skill-network" style="transform:translate('+cameraX+'px,'+cameraY+'px) scale('+skillZoom+')">'+skillScene(entries.map(([id])=>id))+'<svg class="skill-wires cross-wires" role="group" aria-label="跨层技能连线"></svg></div>'+(!entries.length?'<p class="empty-level">暂无'+(skillLevel?'子技能':'技能')+'</p>':'')+'</div>'+
     '<div class="canvas-hint"><span class="legend-mastered">已掌握</span><span class="legend-exploring">探索中</span><span class="legend-vacant">空缺</span>　·　滚轮缩放　·　单击展开　·　⛶ 聚焦</div></div></div>';
 }
 function drawSkillLines(){
   const net=document.querySelector('.skill-network');if(!net)return;
   applyCamera();
-  for(const scene of [net,...net.querySelectorAll('.frame-children')])drawSceneLines(scene);
-  drawSceneLines(net,true);
-}
-function drawSceneLines(net,cross=false){
-  const nodes=new Map([...net.querySelectorAll(cross?'[data-vertex]':':scope > [data-vertex]')].map(el=>[el.dataset.vertex,el]));
-  const arrow=cross?'skill-cross-arrow':'skill-arrow-'+(net.closest('[data-vertex]')?.dataset.vertex||'root');
-  const directions=new Set(model.skillEdges.map(e=>e.from+'|'+e.to));
-  const rows=model.skillEdges.map((e,index)=>{
-    const a=nodes.get(e.from),b=nodes.get(e.to);
-    if(!a||!b||(cross&&a.parentElement===b.parentElement))return '';
-    // Between different frames project each endpoint into root world coordinates.
-    const center=el=>{
-      if(!cross)return [el.offsetLeft+el.offsetWidth/2,el.offsetTop+el.offsetHeight/2];
-      const origin=net.getBoundingClientRect(),rect=el.getBoundingClientRect();
-      return [(rect.left+rect.width/2-origin.left)/skillZoom,(rect.top+rect.height/2-origin.top)/skillZoom];
-    };
-    const ac=center(a),bc=center(b);
-    const dx=bc[0]-ac[0],dy=bc[1]-ac[1];if(!dx&&!dy)return '';
-    const edge=(el)=>Math.min(el.offsetWidth/(2*Math.abs(dx)),el.offsetHeight/(2*Math.abs(dy)));
-    const start=edge(a),end=edge(b);
-    const x1=ac[0]+dx*start,y1=ac[1]+dy*start,x2=bc[0]-dx*end,y2=bc[1]-dy*end;
-    const bend=directions.has(e.to+'|'+e.from)?24:0,len=Math.hypot(dx,dy);
-    const cx=(x1+x2)/2-dy*bend/len,cy=(y1+y2)/2+dx*bend/len;
-    const curve='M '+x1+' '+y1+' Q '+cx+' '+cy+' '+x2+' '+y2;
-    return '<g data-act="skill-edge-edit" data-id="'+index+'"><path class="edge-hit" d="'+curve+'"/><path class="relation" d="'+curve+'" '+(e.undirected?'':'marker-end="url(#'+h(arrow)+')"')+'/>'+
-      (e.label?'<text x="'+((x1+x2+2*cx)/4)+'" y="'+((y1+y2+2*cy)/4-5)+'" text-anchor="middle">'+h(e.label)+'</text>':'')+'</g>';
-  }).join('');
-  net.querySelector(cross?':scope > .cross-wires':':scope > .skill-wires').innerHTML='<defs><marker id="'+h(arrow)+'" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="#827b9f"/></marker></defs>'+rows;
+  const origin=net.getBoundingClientRect();
+  const nodes=new Map(Array.from(net.querySelectorAll('[data-vertex]'),el=>[el.dataset.vertex,el]));
+  const records=measureWireNodes(nodes,origin,skillZoom,'skill-group',':scope>.frame-head');
+  const parentOf=id=>model.skills[id].parent??null;
+  const rows=[];
+  model.skillEdges.forEach((edge,index)=>{
+    const from=visibleWireEndpoint(edge.from,nodes,parentOf),to=visibleWireEndpoint(edge.to,nodes,parentOf);
+    if(from!=null&&to!=null&&from!==to)rows.push({from,to,edge,index});
+  });
+  groupWireLanes(rows,records);
+  const channels=[];
+  const layers=new Map(Array.from(net.querySelectorAll('.skill-wires'),layer=>[layer,[]]));
+  for(const row of rows){
+    const a=nodes.get(row.from),b=nodes.get(row.to),layer=a.parentElement===b.parentElement?
+      a.parentElement.querySelector(':scope>.skill-wires'):net.querySelector(':scope>.cross-wires');
+    layers.get(layer).push(row);
+  }
+  for(const [layer,items] of layers){
+    const frame=wireRect(layer.parentElement,origin,skillZoom),shift='translate('+(-frame.x)+' '+(-frame.y)+')';
+    const paths=items.map(row=>{
+      const {edge,index}=row,g=routeVisibleWire(row,records,channels);
+      const title=model.skills[edge.from].name+(edge.undirected?' — ':' → ')+model.skills[edge.to].name+(edge.label?' · '+edge.label:'');
+      return '<g data-act="skill-edge-edit" data-id="'+index+'" data-projected="'+(row.from!==edge.from||row.to!==edge.to)+'" tabindex="0" role="button" aria-label="'+h('编辑关系：'+title)+'" transform="'+shift+'"><title>'+h(title)+'</title><path class="edge-hit" d="'+g.d+'"/><path class="relation" d="'+g.d+'" '+(edge.undirected?'':'marker-end="url(#skill-end-arrow)"')+'/>'+
+        (edge.label?'<text x="'+g.label.x+'" y="'+(g.label.y-5)+'" text-anchor="middle">'+h(edge.label.length>22?edge.label.slice(0,21)+'…':edge.label)+'</text>':'')+'</g>';
+    }).join('');
+    const arrow=layer===net.firstElementChild?'<defs><marker id="skill-end-arrow" viewBox="0 0 9 9" refX="8" refY="4.5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#827b9f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>':'';
+    layer.innerHTML=arrow+paths;
+  }
 }
 function showSkillResults(){
   const area=document.querySelector('#skill-results');if(!area)return;
@@ -150,7 +141,7 @@ function editSkill(id){
 function editEdge(index,from,to){
   const e=model.skillEdges[index];
   from=e?.from||from;to=e?.to||to;
-  const opts=Object.entries(model.skills).map(([id,s])=>[id,s.name]);
+  const opts=Object.keys(model.skills).map(id=>[id,pathName(id)]);
   skillDialog('skill-edge','技能关系','<input type="hidden" name="index" value="'+index+'">'+field('起点','<select name="from">'+options(opts,from)+'</select>')+
     field('终点','<select name="to">'+options(opts,to)+'</select>')+field('关系名称（选填）','<input name="label" maxlength="80" placeholder="例如：包含、前置" value="'+h(e?.label)+'">')+
     field('方向','<select name="direction">'+options([['directed','从起点指向终点'],['both','无方向关联']],e?.undirected?'both':'directed')+'</select>'),
@@ -166,7 +157,7 @@ function focusSkill(id){
 }
 function selectSkill(id){
   if(id && !board.querySelector('[data-vertex="'+CSS.escape(id)+'"]'))navigateLevel(model.skills[id].parent);
-  selectedSkill=id;source=null;linking=false;skillSearch='';
+  selectedSkill=id;source=null;skillSearch='';
   if(id)expandedSkills.add(id);
   render();if(id)focusSkill(id);
 }
@@ -178,7 +169,7 @@ function toggleFrame(id){
 }
 function startSkillLink(id){
   if(Object.keys(model.skills).length<2){notify('先添加另一项技能，再连接两张卡片');return}
-  source=id;linking=true;render();focusSkill(id);
+  source=id;render();focusSkill(id);
 }
 function connectSkills(from,to){
   if(from===to){notify('请选择另一项技能');return}
@@ -191,7 +182,7 @@ function handleSkillClick(act,id,event){
   if(act==='skills'||act==='skill-profile'){
     if(!discardDraft())return true;
     if(dialog.open)dialog.close();
-    view='skills';detail=null;resetSkillCanvas();
+    view='skills';resetSkillCanvas();
     render();if(act==='skill-profile')selectSkill(id);
     return true;
   }
@@ -208,21 +199,20 @@ function handleSkillClick(act,id,event){
   }
   if(act==='skill-default-size'){delete model.skills[id].cardSize;save();dialog.close();render()}
   if(act==='skill-members'){rosterField='skills';memberQuery='';showRoster(id)}
-  if(act==='skill-relations')showRelations(id);
   if(act==='skill-move'){
     const blocked=new Set(skillIndex.subtree(id));
     const dest=[['','团队根画布'],...Object.keys(model.skills).filter(k=>!blocked.has(k)).map(k=>[k,pathName(k)])];
     skillDialog('skill-reparent','调整「'+model.skills[id].name+'」的归属','<input type="hidden" name="skillId" value="'+h(id)+'">'+field('移入画布','<select name="dest">'+options(dest,model.skills[id].parent||'')+'</select>')+'<p>子树及连线一起移动。若目标原本有掌握人或探索人，会用一张子卡保留其原名单。</p>','');
   }
-  if(act==='skill-add'){source=null;linking=false;render();editSkill('')}
+  if(act==='skill-add'){source=null;render();editSkill('')}
   if(act==='skill-role'&&skillRoles.some(r=>r.field===id)){rosterField=id;memberQuery='';showRoster(rosterSkill)}
   if(act==='skill-edit')editSkill(id);
-  if(act==='skill-stop'){const prev=source;source=null;linking=false;render();if(prev)focusSkill(prev)}
+  if(act==='skill-stop'){const prev=source;source=null;render();if(prev)focusSkill(prev)}
   if(act==='skill-port'){if(dialog.open)dialog.close();startSkillLink(id)}
   if(act==='skill-open')toggleFrame(id);
   if(act==='skill-find'){if(dialog.open)dialog.close();if(source)connectSkills(source,id);else selectSkill(id)}
   if(['skill-minus','skill-plus','skill-fit'].includes(act))scaleSkillCanvas(act);
-  if(act==='skill-edge-edit'){source=null;linking=false;render();editEdge(Number(id))}
+  if(act==='skill-edge-edit'){source=null;render();editEdge(Number(id))}
   if(act==='skill-edge-remove'){model.skillEdges.splice(Number(id),1);save();dialog.close();render()}
   if(act==='skill-remove'){
     const keys=new Set(skillIndex.subtree(id));
@@ -238,7 +228,7 @@ function submitSkillForm(form,values){
     save();dialog.close();render();return;
   }
   if(form.id==='skill-delete'){
-    selectedSkill=null;source=null;linking=false;
+    selectedSkill=null;source=null;
     if(skillLevel && skillIndex.subtree(id).includes(skillLevel))navigateLevel(model.skills[id].parent);
     removeSubtree(id);
   }else if(form.id==='skill-reparent'){

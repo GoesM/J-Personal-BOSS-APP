@@ -1,20 +1,6 @@
 'use strict';
 let taskLinkStart=null;
 
-function taskLinksPanel(id){
-  if(taskLinkStart){taskLinkStart=null;render()}
-  const cards=localCards(),local=new Set(cards.map(c=>c.id));
-  const rows=model.taskEdges.flatMap((edge,index)=>{
-    if(!local.has(edge.from)||id&&edge.from!==id&&edge.to!==id)return [];
-    const from=findCard(edge.from),to=findCard(edge.to);
-    const label=edge.label|| (edge.kind==='dependency'?'前置依赖':'相关');
-    return '<li>'+button('tc-edge-edit',h(from.name)+' '+(edge.kind==='dependency'?'→':'—')+' '+h(to.name)+'<small>'+h(label)+'</small>',String(index))+'</li>';
-  });
-  dialog.innerHTML='<h2>'+h(id?findCard(id).name+' · 关系':'项目任务关系')+'</h2>'+
-    (rows.length?'<ul class="tc-edge-list">'+rows.join('')+'</ul>':'<p>暂无关系。</p>')+
-    '<footer>'+button('cancel','关闭')+(cards.length>=2?button('tc-edge-new','新建关系',id,'primary'):'')+'</footer>';
-  if(!dialog.open)dialog.showModal();
-}
 function taskPathLabel(c){
   const names=[c.name];
   for(let chain=locationOf(c.id);chain?.parent;chain=locationOf(chain.parent))names.unshift(findCard(chain.parent).name);
@@ -66,8 +52,6 @@ function pickTaskPort(id){
 function handleTaskLinkAction(act,id){
   if(act==='tc-port'){pickTaskPort(id);return true}
   if(act==='tc-link-stop'){taskLinkStart=null;render();return true}
-  if(act==='tc-links'){taskLinksPanel(id);return true}
-  if(act==='tc-edge-new'){taskLinkEditor(-1,id);return true}
   if(act==='tc-edge-edit'){taskLinkEditor(Number(id));return true}
   if(act==='tc-edge-delete'){
     model.taskEdges.splice(Number(id),1);save();dialog.close();render();return true;
@@ -75,60 +59,67 @@ function handleTaskLinkAction(act,id){
   return false;
 }
 
-// Local row coordinates separate hand-placed cards from the order of their group.
-// Only a deliberate drag writes canvasPosition. Expanded cards use their measured size.
+// Positions are local to a chain. Expanding a frame or resizing a card displaces
+// its neighbours in the DOM only; collapsing restores their saved coordinates.
 function layoutTaskCards(world){
+  const foldedWidth=parseFloat(getComputedStyle(world).getPropertyValue('--task-card-width'));
   const rows=Array.from(world.querySelectorAll('.tc-row')).reverse();
   for(const row of rows){
     let cursor=0;
-    const boxes=Array.from(row.children).filter(card=>card.matches('[data-task]')).map(card=>{
-      const saved=findCard(card.dataset.task).canvasPosition;
-      const x=saved?.x??cursor,y=saved?.y??0,w=card.offsetWidth,height=card.offsetHeight;
-      cursor=Math.max(cursor,x+w+54);
-      return {card,x,y,w,height};
+    const boxes=Array.from(row.children).filter(el=>el.matches('[data-task]')).map(el=>{
+      const card=findCard(el.dataset.task),saved=card.canvasPosition;
+      const expanded=taskOpen.has(card.id),x=saved?.x??cursor,y=saved?.y??0;
+      const w=el.offsetWidth,height=el.offsetHeight;
+      // The default position of a neighbour starts at the folded width.
+      cursor=Math.max(cursor,x+(expanded?(card.cardSize?.width||foldedWidth):w)+64);
+      return {el,x,y,w,height,expanded};
     });
     if(!boxes.length)continue;
+    const placed=[];
+    const gap=22;
+    for(const box of [...boxes].sort((a,b)=>Number(b.expanded)-Number(a.expanded))){
+      const overlaps=(x,y,p)=>x<p.x+p.w+gap&&x+box.w+gap>p.x&&y<p.y+p.height+gap&&y+box.height+gap>p.y;
+      if(placed.some(p=>overlaps(box.x,box.y,p))){
+        // Prefer the nearest free point to the right or below, keeping horizontal
+        // chains readable and never pushing a default card outside the viewport.
+        const candidates=placed.flatMap(p=>[[p.x+p.w+gap,box.y],[box.x,p.y+p.height+gap]])
+          .filter(([x,y])=>placed.every(p=>!overlaps(x,y,p)));
+        const cost=([x,y])=>Math.hypot(x-box.x,(y-box.y)*1.6);
+        candidates.sort((a,b)=>cost(a)-cost(b));
+        [box.x,box.y]=candidates[0];
+      }
+      placed.push(box);
+    }
     const nested=!!row.closest('[data-task]');
     const insetX=nested?-Math.min(0,...boxes.map(box=>box.x)):0;
     const insetY=nested?-Math.min(0,...boxes.map(box=>box.y)):0;
-    for(const {card,x,y} of boxes){
-      card.dataset.localX=x;card.dataset.localY=y;
-      card.style.left=(x+insetX)+'px';card.style.top=(y+insetY)+'px';
+    for(const {el,x,y} of boxes){
+      el.dataset.localX=x;el.dataset.localY=y;
+      el.style.left=(x+insetX)+'px';el.style.top=(y+insetY)+'px';
     }
     row.style.width=Math.max(0,...boxes.map(box=>insetX+box.x+box.w))+'px';
     row.style.height=Math.max(0,...boxes.map(box=>insetY+box.y+box.height))+'px';
   }
 }
-function taskEdgeGeometry(a,b,origin,zoom,offset){
-  const measure=n=>{
-    const rect=(n.classList.contains('tc-group')?n.querySelector(':scope>.tc-heading'):n).getBoundingClientRect();
-    return {x:(rect.left+rect.width/2-origin.left)/zoom,y:(rect.top+rect.height/2-origin.top)/zoom,w:rect.width/zoom,h:rect.height/zoom};
-  };
-  const p=measure(a),q=measure(b);
-  const dx=q.x-p.x,dy=q.y-p.y;
-  if(!dx&&!dy)return null;
-  const horizontal=Math.abs(dx)/(p.w+q.w)>=Math.abs(dy)/(p.h+q.h);
-  const direction=Math.sign(horizontal?dx:dy);
-  const sx=p.x+(horizontal?direction*p.w/2:offset),sy=p.y+(horizontal?offset:direction*p.h/2);
-  const tx=q.x-(horizontal?direction*q.w/2:-offset),ty=q.y-(horizontal?-offset:direction*q.h/2);
-  const curve=Math.max(22,Math.min(90,(horizontal?Math.abs(tx-sx):Math.abs(ty-sy))/2))*direction;
-  return {d:'M '+sx+' '+sy+' C '+(sx+(horizontal?curve:0))+' '+(sy+(horizontal?0:curve))+' '+(tx-(horizontal?curve:0))+' '+(ty-(horizontal?0:curve))+' '+tx+' '+ty,
-    x:(sx+tx)/2,y:(sy+ty)/2-6};
-}
 function drawTaskEdges(world){
-  const svg=world.querySelector(':scope>.tc-wires'),origin=world.getBoundingClientRect();
+  const svg=world.querySelector(':scope>.tc-wires');
   const nodes=new Map(Array.from(world.querySelectorAll('[data-task]'),el=>[el.dataset.task,el]));
-  const pairs=new Set(model.taskEdges.filter(e=>e.kind==='dependency').map(e=>JSON.stringify([e.from,e.to])));
-  const lines=model.taskEdges.map((edge,index)=>{
-    const a=nodes.get(edge.from),b=nodes.get(edge.to);if(!a||!b)return '';
-    const related=edge.kind==='related';
-    const parallel=pairs.has(JSON.stringify([edge.from,edge.to]))||pairs.has(JSON.stringify([edge.to,edge.from]));
-    const g=taskEdgeGeometry(a,b,origin,taskCamera.zoom,related&&parallel?15:0);
-    if(!g)return '';
-    const label=a.querySelector('.tc-face strong').textContent+(related?' — ':' → ')+b.querySelector('.tc-face strong').textContent;
-    return '<g data-act="tc-edge-edit" data-id="'+index+'" class="'+(related?'related':'dependency')+'"><title>'+h(label+(edge.label?' · '+edge.label:''))+'</title><path class="tc-edge-hit" d="'+g.d+'"/>'+
-      '<path class="tc-edge-line" d="'+g.d+'" '+(related?'':'marker-end="url(#tc-arrowhead)"')+'/>'+
-      (edge.label?'<text x="'+g.x+'" y="'+g.y+'" text-anchor="middle">'+h(edge.label)+'</text>':'')+'</g>';
+  const records=measureWireNodes(nodes,world.getBoundingClientRect(),taskCamera.zoom,'tc-group',':scope>.tc-heading');
+  const parentOf=id=>taskGraph.get(id)?.parent;
+  const rows=[];
+  model.taskEdges.forEach((edge,index)=>{
+    const from=visibleWireEndpoint(edge.from,nodes,parentOf),to=visibleWireEndpoint(edge.to,nodes,parentOf);
+    if(from!=null&&to!=null&&from!==to)rows.push({from,to,edge,index});
+  });
+  groupWireLanes(rows,records);
+  const channels=[];
+  const lines=rows.map(row=>{
+    const {edge,index}=row,related=edge.kind==='related',g=routeVisibleWire(row,records,channels);
+    const projected=edge.from!==row.from||edge.to!==row.to;
+    const title=findCard(edge.from).name+(related?' — ':' → ')+findCard(edge.to).name+(edge.label?' · '+edge.label:'');
+    return '<g data-act="tc-edge-edit" data-id="'+index+'" data-projected="'+projected+'" class="'+(related?'related':'dependency')+'" tabindex="0" role="button" aria-label="'+h('编辑关系：'+title)+'"><title>'+h(title)+'</title>'+
+      '<path class="tc-edge-hit" d="'+g.d+'"/><path class="tc-edge-line" d="'+g.d+'" '+(related?'':'marker-end="url(#tc-arrowhead)"')+'/>'+
+      (edge.label?'<text x="'+g.label.x+'" y="'+(g.label.y-6)+'" text-anchor="middle">'+h(edge.label.length>22?edge.label.slice(0,21)+'…':edge.label)+'</text>':'')+'</g>';
   }).join('');
-  svg.innerHTML='<defs><marker id="tc-arrowhead" viewBox="0 0 9 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 9 5 L 0 10 z" fill="#635a98"/></marker></defs>'+lines;
+  svg.innerHTML='<defs><marker id="tc-arrowhead" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#75669a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'+lines;
 }

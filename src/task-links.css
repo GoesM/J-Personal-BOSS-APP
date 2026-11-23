@@ -1,8 +1,12 @@
 .tc-world>.tc-wires{position:absolute;top:0;left:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:2}
-.tc-edge-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
-.tc-edge-line,.tc-wire-preview{fill:none;stroke:#635a98;stroke-width:2;pointer-events:none}
+.tc-edge-hit{fill:none;stroke:transparent;stroke-width:13;vector-effect:non-scaling-stroke;pointer-events:stroke;cursor:pointer}
+.tc-edge-line,.tc-wire-preview{fill:none;stroke:#82759b;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .tc-wires .related .tc-edge-line{stroke:#727988;stroke-dasharray:5 4}
-.tc-wires g:hover .tc-edge-line{stroke:#5944ad;stroke-width:3}
+.tc-wires g:hover .tc-edge-line,.tc-wires g:focus-visible .tc-edge-line,.skill-wires g:focus-visible .relation{stroke:#604ca2;stroke-width:2.8}
+.tc-wires g:focus,.skill-wires g:focus{outline:none}
+.skill-wires .relation{pointer-events:none}
+.skill-wires .edge-hit{vector-effect:non-scaling-stroke}
+.skill-wires g:focus-visible text,.tc-wires g:focus-visible text{fill:#483570}
 .tc-wires text{fill:#504867;stroke:#faf9fd;stroke-width:4px;paint-order:stroke;font-size:12px;pointer-events:auto;cursor:pointer}
 .tc-wire-preview{stroke:#856bc7;stroke-dasharray:4 4}
 .tc-row{position:relative;min-height:25px;min-width:180px}
@@ -14,9 +18,6 @@
 .tc-moving>.tc-heading>.tc-face{cursor:grabbing}
 .tc-port{border:0;background:transparent;width:23px;padding:2px 0;cursor:crosshair;color:#6b5c95;touch-action:none}
 .tc-detail-actions{display:flex;flex-wrap:wrap;gap:4px}
-.tc-edge-list{list-style:none;padding:0;max-height:50vh;overflow:auto}
-.tc-edge-list button{width:100%;text-align:left;margin:3px 0;font-size:14px}
-.tc-edge-list small{display:block;color:#645f72;font-size:12px}
 .tc-edge-guide,.tc-edge-error{margin:8px 0;color:#625a74;font-size:13px}.tc-edge-error{color:#a23835}
 .tc-link-hint{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:5;display:flex;gap:8px;align-items:center;background:#352e48;color:white;padding:5px 10px;border-radius:8px;max-width:90%;font-size:12px}
 .tc-link-hint button{padding:2px 6px}

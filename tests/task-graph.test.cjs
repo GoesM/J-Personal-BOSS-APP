@@ -127,7 +127,12 @@ test('saves require valid multi-owner membership, blocked reason and finite opti
   c.owners=[];c.status='阻塞';c.block=' ';assert.throws(()=>validate(m),/阻塞原因/);
   c.block='等材料';validate(m);c.status='已完成';assert.throws(()=>validate(m),/只有阻塞/);
   c.block='';c.canvasPosition={x:-5,y:26};validate(m);
-  c.canvasPosition.x=Infinity;assert.throws(()=>validate(m));
+  c.canvasPosition.x=Infinity;assert.throws(()=>validate(m));delete c.canvasPosition;
+  c.cardSize={width:180,height:64};validate(m);
+  c.cardSize={width:900,height:640};validate(m);
+  for(const size of [null,{width:179,height:80},{width:380,height:64.5},{width:901,height:640},{width:220,height:641}]){
+    c.cardSize=size;assert.throws(()=>validate(m));
+  }
 });
 
 test('library preserves a newly conflicting state after an edge edit but rejects manual advances while gated',t=>{

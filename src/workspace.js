@@ -3,9 +3,10 @@ let session={teams:[],dir:null,active:null}, management=null, teamQuery='', draf
 const identity=()=>({token:session.token,active:session.active,revision:session.revision});
 const teamName=()=>session.teams.find(t=>t.id===session.active)?.name||'';
 function discardDraft(){
-  if(draftDirty && document.querySelector('form[data-card]') && !window.confirm('离开将放弃卡片中尚未保存的编辑，继续吗？'))return false;
+  if(draftDirty && dialog.open && dialog.querySelector('form[data-card]') && !window.confirm('离开将放弃卡片中尚未保存的编辑，继续吗？'))return false;
   draftDirty=false;return true;
 }
+dialog.addEventListener('close',()=>{if(!dialog.open)draftDirty=false});
 document.addEventListener('input',e=>{
   if(e.target.closest('form[data-card]'))draftDirty=true;
   if(e.target.id==='team-search'){
@@ -67,7 +68,7 @@ function renderWorkspace(){
     navButton('space-new','新建项目','add'):'';
   const sidebar='<aside class="side"><div class="brand">'+brandMark()+'团队 Leader</div>'+nav+
     '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside>';
-  if(view==='task-canvas'&&s){
+  if(canvas&&s){
     board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+taskCanvasView()+'</main></div>';return;
   }
   if(skills){
@@ -77,10 +78,10 @@ function renderWorkspace(){
   const title=teams?'团队管理':people?'成员管理':usage?'智能体用量':s?.name||'项目';
   const subtitle=teams?session.teams.length+' 个团队':people?model.people.length+' 位成员　·　'+model.memberFields.length+' 个自定义栏目':
     usage?'当前团队的模型调用与费用记录':'新建项目或添加成员档案';
-  const actions=canvas&&s?button('space-edit','编辑项目',s.id):usage?memberBtn('settings','API 设置'):'';
-  const heading=canvas&&s?projectHeading(s,actions):pageHeading(title,subtitle,actions);
+  const actions=usage?memberBtn('settings','API 设置'):'';
+  const heading=pageHeading(title,subtitle,actions);
   board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+heading+'<section class="sheet">'+
-    (teams?manager():people?directory():usage?usageView():s?projectView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>创建项目后，把要交付的工作拆成环节，再为环节添加并行子链。</p>'+button('space-new','新建项目','','primary')+'</div>')+'</section></main></div>';
+    (teams?manager():people?directory():usage?usageView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>创建项目后，把要交付的工作拆成环节，再为环节添加并行子链。</p>'+button('space-new','新建项目','','primary')+'</div>')+'</section></main></div>';
 }
 const managementLabels={
   'team-create':'新建团队','team-rename':'修改团队名称','team-delete':'删除团队',
@@ -157,11 +158,11 @@ function submitWorkspace(values){
 function handleWorkspaceClick(act,id){
   if(act==='usage' || act==='usage-range'){
     if(!discardDraft())return true;
-    detail=null;view='usage';loadUsage(act==='usage-range'?id:usageRange);return true;
+    view='usage';loadUsage(act==='usage-range'?id:usageRange);return true;
   }
   if(act==='usage-metric'){usageMetric=id;render();return true}
   if(act==='choose-dir'){chooseDirectory();return true}
-  if(act==='manage-teams'){if(discardDraft()){detail=null;view='teams';teamQuery='';render()}return true}
+  if(act==='manage-teams'){if(discardDraft()){view='teams';teamQuery='';render()}return true}
   if(act==='team-select'){if(discardDraft())mutate('select',{id});return true}
   if(Object.hasOwn(managementLabels,act)){if(discardDraft())manageDialog(act,id);return true}
   return false;

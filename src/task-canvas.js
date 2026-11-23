@@ -1,9 +1,39 @@
 'use strict';
-let taskLevel=null, taskOpen=new Set(), taskTrail=[], taskCamera={x:24,y:24,zoom:1};
+const defaultTaskCamera=()=>({x:24,y:24,zoom:1});
+let taskLevel=null,taskOpen=new Set(),taskCamera=defaultTaskCamera(),taskTrail=[],taskAncestry=[];
+const taskViews=new Map();
+
 function enterProject(id){
   spaceId=id;view=id?'task-canvas':'canvas';
-  taskLevel=null;taskTrail=[];taskOpen.clear();taskPan=null;taskLinkStart=null;taskCamera={x:24,y:24,zoom:1};
-  detail=null;drag=null;linking=false;source=null;trayOpen=false;open.clear();
+  taskLevel=null;taskTrail=[];taskAncestry=[];taskViews.clear();taskOpen=new Set();taskCamera=defaultTaskCamera();
+  taskPan=null;taskLinkStart=null;source=null;
+}
+function restoreTaskView(level){
+  const previous=taskViews.get(level);
+  taskLevel=level;taskOpen=previous?.open??new Set();taskCamera=previous?.camera??defaultTaskCamera();taskLinkStart=null;
+}
+function navigateTask(level,remember){
+  level=level||null;
+  if(level===taskLevel)return;
+  taskViews.set(taskLevel,{open:taskOpen,camera:{...taskCamera}});
+  if(remember)taskTrail.push(taskLevel);
+  else{
+    const index=taskTrail.lastIndexOf(level);
+    taskTrail.splice(Math.max(index,0));
+  }
+  restoreTaskView(level);
+}
+function reconcileTaskNavigation(){
+  const live=new Set(localCards().map(card=>card.id));
+  for(const id of taskViews.keys())if(id!==null&&!live.has(id))taskViews.delete(id);
+  for(const state of [taskOpen,...Array.from(taskViews.values(),v=>v.open)])
+    for(const id of state)if(!live.has(id))state.delete(id);
+  taskTrail=taskTrail.filter(id=>id===null||live.has(id));
+  if(taskLevel&&!live.has(taskLevel)){
+    const parent=taskAncestry.findLast(id=>live.has(id))??null;
+    navigateTask(parent,false);taskViews.delete(taskAncestry.at(-1));
+  }
+  if(taskLinkStart&&!live.has(taskLinkStart))taskLinkStart=null;
 }
 function locateTask(id){
   const el=board.querySelector('[data-task="'+CSS.escape(id)+'"] .tc-face');
@@ -22,38 +52,66 @@ function openProjectTask(id){
   while(chain?.parent){taskOpen.add(chain.parent);chain=locationOf(chain.parent)}
   render();locateTask(id);
 }
+function taskOwnerButton(c){
+  return '<button type="button" class="tc-person" data-act="tc-owner" data-id="'+h(c.id)+'" title="分配负责人">'+uiIcon('person')+'<span>'+h(taskOwnerText(c))+'</span></button>';
+}
+function taskDetails(c,focused=false){
+  const row=taskGraph.get(c.id);
+  const blocked=row.status==='阻塞'?row.blocked.map(id=>{const card=findCard(id);return (id===c.id?'':card.name+' · ')+card.block}):[];
+  const note=c.note?'<div class="tc-note"><small>备注</small><p>'+h(c.note)+'</p></div>':'';
+  const explanation=blocked.length?'<div class="tc-note tc-cause"><small>阻塞原因</small><p>'+h(blocked.join('\n'))+'</p></div>':'';
+  return '<div class="tc-details">'+note+explanation+'<div class="tc-detail-actions">'+
+    button('tc-edit','编辑任务',c.id)+(focused?'':button('child','添加子任务',c.id))+'</div></div>';
+}
 function taskCanvasNode(c){
-  const expanded=taskOpen.has(c.id),branches=children(c.id),stats=summarize([c.id]);
-  const issue=taskIssue(c),flag=taskStatusText(c),ownerText=taskOwnerText(c);
-  return '<article class="tc-node '+(expanded&&branches.length?'tc-group ':'')+(issue?'tc-blocked':'')+(taskLinkStart===c.id?' tc-link-origin':'')+'" data-task="'+h(c.id)+'">'+
-    '<div class="tc-heading"><button class="tc-face" data-act="tc-toggle" data-id="'+h(c.id)+'" aria-expanded="'+expanded+'"><small>'+h(flag)+'</small><strong>'+h(c.name)+'</strong></button>'+
-    '<button type="button" class="tc-port" data-act="tc-port" data-id="'+h(c.id)+'" title="连线：拖到另一张卡，或依次点击两张卡" aria-label="从'+h(c.name)+'连线">↗</button>'+
-    '<button type="button" class="tc-focus" data-act="tc-focus" data-id="'+h(c.id)+'" title="聚焦此任务" aria-label="聚焦'+h(c.name)+'">⛶</button>'+'</div>'+progressStrip(stats)+
-    '<div class="tc-meta">'+'<button type="button" class="tc-person" data-act="tc-owner" data-id="'+h(c.id)+'" title="分配负责人">'+uiIcon('person')+h(ownerText)+'</button>'+(c.due?'<time>截止 '+h(c.due)+'</time>':'')+'</div>'+
-    (expanded?'<div class="tc-details"><p>'+h(c.note||'暂无备注')+'</p><div class="tc-detail-actions">'+taskCardTools(c)+'</div></div>'+branches.map(taskCanvasLane).join(''):'')+'</article>';
+  const expanded=taskOpen.has(c.id),branches=children(c.id),kids=taskGraph.get(c.id).children.length;
+  const flag=taskStatusText(c),issue=taskIssue(c),state=taskGraph.get(c.id).status;
+  const size=!expanded&&c.cardSize?' style="width:'+c.cardSize.width+'px;min-height:'+c.cardSize.height+'px"':'';
+  const name=h(c.name),id=h(c.id),toggle=expanded?'收起':'展开';
+  return '<article class="tc-node '+(expanded?'tc-expanded ':'')+(expanded&&kids?'tc-group ':'')+(issue?'tc-blocked ':'')+
+    (taskLinkStart===c.id?'tc-link-origin':'')+'" data-task="'+id+'"'+size+'>'+
+    '<div class="tc-heading"><button type="button" class="tc-face" data-act="tc-toggle" data-id="'+id+
+    '" aria-expanded="'+expanded+'" aria-label="'+(expanded?'收起':'原位展开')+name+'" title="'+(expanded?'收起为卡片':'原位展开')+'">'+
+    '<span class="tc-face-top"><small class="tc-state '+taskStateStyles[state]+'">'+h(flag)+'</small><span class="tc-disclosure">'+
+    '<i aria-hidden="true"></i>'+toggle+(kids?' · '+kids:'')+'</span></span><strong>'+name+'</strong></button>'+
+    '<button type="button" class="tc-focus" data-act="tc-focus" data-id="'+id+'" title="聚焦此任务" aria-label="聚焦'+name+'">'+
+    '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button></div>'+
+    progressStrip(summarize([c.id]))+'<div class="tc-meta">'+taskOwnerButton(c)+(c.due?'<time>'+uiIcon('calendar')+h(c.due)+'</time>':'')+'</div>'+
+    (expanded?taskDetails(c)+branches.map(taskCanvasLane).join(''):
+      '<button type="button" class="tc-resize" data-act="tc-size" data-id="'+id+'" aria-label="调整卡片尺寸" title="拖动调整尺寸，点击输入尺寸"></button>')+
+    '<button type="button" class="tc-port" data-act="tc-port" data-id="'+id+'" title="拖到或点选另一张卡以连线" aria-label="从'+name+'连线"><i aria-hidden="true"></i></button></article>';
 }
-function taskCardTools(c){
-  return button('tc-edit','编辑任务',c.id)+button('child','＋ 子任务',c.id)+button('tc-links','任务关系',c.id)+
-    button('move','调整归属',c.id)+button('remove','删除',c.id,'danger');
+function taskCanvasLane(chain){
+  if(!chain.order.length)return '';
+  const name=chain.parent&&chain.name!=='子任务'?'<div class="tc-lane-name">'+h(chain.name)+'</div>':'';
+  return '<section class="tc-lane">'+name+'<div class="tc-row">'+chain.order.map(id=>taskCanvasNode(findCard(id))).join('')+'</div></section>';
 }
-function taskCanvasLane(ch){
-  return '<section class="tc-lane"><div class="tc-lane-name">'+h(ch.name)+'　'+button('new','＋ 任务',ch.id)+'</div><div class="tc-row">'+
-    (ch.order.map(id=>taskCanvasNode(findCard(id))).join('')||'<small>暂无任务</small>')+'</div></section>';
+function taskBreadcrumb(c){
+  taskAncestry=[];
+  for(let id=c?.id;id;id=taskGraph.get(id).parent)taskAncestry.unshift(id);
+  if(!c)return '';
+  const ancestors=[button('tc-path',h(current().name)),...taskAncestry.slice(0,-1).map(id=>button('tc-path',h(findCard(id).name),id))];
+  return '<nav class="tc-path" aria-label="任务路径">'+button('tc-back','← 返回')+'<span class="tc-path-divider"></span>'+
+    ancestors.map(crumb=>crumb+'<span aria-hidden="true">›</span>').join('')+'<strong aria-current="page">'+h(c.name)+'</strong></nav>';
 }
 function taskCanvasView(){
   const c=taskLevel?findCard(taskLevel):null,branches=c?children(c.id):[findChain(current().main)];
   const waiting=c?[]:localCards().filter(card=>!locationOf(card.id));
-  const actions=taskSearchControl()+button('tc-list','编排任务链')+button('tc-links','项目关系')+button('space-edit','编辑项目',spaceId)+
-    (c?button('tc-back','← 返回'):'')+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
+  const actions=taskSearchControl()+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
     '<button data-act="tc-minus" aria-label="缩小画布">−</button><output class="tc-scale"></output><button data-act="tc-plus" aria-label="放大画布">＋</button></div>'+
-    button('tc-reset','视图复位');
-  const head=projectHeading(current(),actions);
-  const focused=c?'<header class="tc-context"><strong>'+h(c.name)+'</strong>'+button('tc-owner',h(taskOwnerText(c)),c.id)+taskCardTools(c)+
-    (c.due?'<time>截止 '+h(c.due)+'</time>':'')+'<span>'+h(taskStatusText(c))+'</span></header>':'';
-  const leaf=c&&!branches.length?'<section class="tc-focus-detail">'+progressStrip(summarize([c.id]))+'<p>'+h(c.note||'暂无备注')+'</p></section>':'';
-  const linkMode=taskLinkStart?'<div class="tc-link-hint">从「'+h(findCard(taskLinkStart)?.name)+'」连到哪张卡？'+button('tc-link-stop','取消')+'</div>':'';
-  return head+focused+taskConflictBanner()+'<div class="tc-surface" tabindex="0" aria-label="任务链无限画布">'+linkMode+'<div class="tc-world"><svg class="tc-wires" aria-hidden="true"></svg>'+leaf+branches.map(taskCanvasLane).join('')+
-    (waiting.length?'<section class="tc-lane"><div class="tc-lane-name">待编排</div><div class="tc-row">'+waiting.map(taskCanvasNode).join('')+'</div></section>':'')+'</div><div class="canvas-hint"><span class="legend-idle">未开始</span><span class="legend-exploring">推进中</span><span class="legend-vacant">阻塞</span><span class="legend-mastered">已完成</span></div></div>';
+    button('tc-reset','视图复位')+button('space-edit','编辑项目',spaceId)+
+    (c?button('child','＋ 新建子任务',c.id,'primary'):button('new','＋ 新建任务',current().main,'primary'));
+  const focused=c?'<details class="tc-focus-info" '+(!taskGraph.get(c.id).children.length?'open':'')+'><summary>任务详情 <span>'+
+    h(taskStatusText(c))+'</span></summary><div class="tc-focus-content"><div class="tc-meta">'+taskOwnerButton(c)+
+    (c.due?'<time>'+uiIcon('calendar')+h(c.due)+'</time>':'')+'</div>'+taskDetails(c,true)+'</div></details>':'';
+  const links=taskLinkStart?'<div class="tc-link-hint">从「'+h(findCard(taskLinkStart)?.name)+'」连到哪张卡？可点击卡片或查找任务。'+button('tc-link-stop','取消')+'</div>':'';
+  const staging=waiting.length?'<section class="tc-lane"><div class="tc-lane-name">待编排</div><div class="tc-row">'+waiting.map(taskCanvasNode).join('')+'</div></section>':'';
+  const empty=!waiting.length&&!branches.some(ch=>ch.order.length);
+  return projectHeading(current(),actions)+taskBreadcrumb(c)+focused+taskConflictBanner()+
+    '<div class="tc-surface" tabindex="0" aria-label="任务链无限画布">'+links+'<div class="tc-world">'+
+    '<svg class="tc-wires" role="group" aria-label="任务连线"></svg>'+branches.map(taskCanvasLane).join('')+staging+'</div>'+
+    (empty?'<div class="tc-empty">'+(c?'暂无子任务':'暂无任务，点击上方「新建任务」开始')+'</div>':
+    '<div class="canvas-hint"><span class="legend-idle">未开始</span><span class="legend-exploring">推进中</span><span class="legend-vacant">阻塞</span><span class="legend-mastered">已完成</span></div>')+'</div>';
 }
 function applyTaskCamera(){
   const world=board.querySelector('.tc-world');if(!world)return;
@@ -73,28 +131,61 @@ function chooseTaskOwner(id){
     '<input type="search" placeholder="查找成员" aria-label="查找成员" class="tc-query"><div class="skill-roster">'+taskOwnerChoices(c)+'</div>'+
     '<footer>'+button('cancel','取消')+'<button class="primary">保存</button></footer></form>';dialog.showModal();
 }
+function showTaskSize(id){
+  const card=board.querySelector('[data-task="'+CSS.escape(id)+'"]');
+  if(!card||taskOpen.has(id))return;
+  const size=findCard(id).cardSize??{width:card.offsetWidth,height:Math.min(640,card.offsetHeight)};
+  dialog.innerHTML='<form id="tc-size-form" data-id="'+h(id)+'"><h2>卡片尺寸</h2>'+
+    field('宽度（像素）','<input name="width" type="number" min="180" max="900" step="1" required value="'+size.width+'">')+
+    field('最小高度（像素）','<input name="height" type="number" min="64" max="640" step="1" required value="'+size.height+'">')+
+    '<footer>'+button('tc-size-reset','恢复自动尺寸',id)+button('cancel','取消')+'<button class="primary">保存</button></footer></form>';
+  dialog.showModal();
+}
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='tc-size-form')return;
+  e.preventDefault();const form=e.target,card=findCard(form.dataset.id);
+  if(!card||!form.reportValidity())return;
+  card.cardSize={width:form.elements.width.valueAsNumber,height:form.elements.height.valueAsNumber};
+  save();dialog.close();render();
+});
+function toggleTaskCard(id){
+  if(taskLinkStart){pickTaskPort(id);return}
+  const selector='[data-task="'+CSS.escape(id)+'"] > .tc-heading .tc-face';
+  const anchor=board.querySelector(selector)?.getBoundingClientRect();
+  if(!taskOpen.delete(id))taskOpen.add(id);
+  render();
+  const face=board.querySelector(selector);
+  if(!face||!anchor)return;
+  const next=face.getBoundingClientRect();
+  taskCamera.x+=anchor.left-next.left;taskCamera.y+=anchor.top-next.top;
+  applyTaskCamera();face.focus({preventScroll:true});
+}
 function handleTaskCanvas(act,id){
   if(handleTaskLinkAction(act,id))return true;
   if(!act.startsWith('tc-'))return false;
-  if(act==='tc-start'){
-    if(!discardDraft())return true;
-    enterProject(spaceId);
-  }else if(act==='tc-list'){taskLinkStart=null;view='canvas';detail=null}
-  else if(act==='tc-toggle'){if(taskLinkStart){pickTaskPort(id);return true}if(!taskOpen.delete(id))taskOpen.add(id)}
-  else if(act==='tc-focus'){
-    taskLinkStart=null;
-    taskTrail.push({level:taskLevel,open:taskOpen,camera:{...taskCamera}});
-    taskLevel=id;taskOpen=new Set();taskCamera={x:24,y:24,zoom:1};
-  }else if(act==='tc-back'){taskLinkStart=null;const before=taskTrail.pop();if(before){taskLevel=before.level;taskOpen=before.open;taskCamera=before.camera}}
-  else if(act==='tc-reset'){taskCamera={x:24,y:24,zoom:1};applyTaskCamera();return true}
-  else if(act==='tc-minus'||act==='tc-plus'){const surface=board.querySelector('.tc-surface');zoomTask(act==='tc-minus'?1/1.2:1.2,surface.clientWidth/2,surface.clientHeight/2);return true}
-  else if(act==='tc-owner'){chooseTaskOwner(id);return true}
+  if(act==='tc-toggle'){toggleTaskCard(id);return true}
+  if(act==='tc-focus')navigateTask(id,true);
+  else if(act==='tc-path')navigateTask(id,false);
+  else if(act==='tc-back'&&taskLevel){
+    const before=taskTrail.length?taskTrail.pop():taskGraph.get(taskLevel).parent;
+    taskViews.set(taskLevel,{open:taskOpen,camera:{...taskCamera}});
+    restoreTaskView(before);
+  }else if(act==='tc-reset'){
+    const first=board.querySelector('.tc-world > .tc-lane .tc-node');
+    taskCamera=defaultTaskCamera();applyTaskCamera();
+    if(first){
+      const origin=board.querySelector('.tc-world').getBoundingClientRect(),rect=first.getBoundingClientRect();
+      taskCamera.x-=rect.left-origin.left;taskCamera.y-=rect.top-origin.top;applyTaskCamera();
+    }
+    return true;
+  }else if(act==='tc-minus'||act==='tc-plus'){
+    const surface=board.querySelector('.tc-surface');
+    zoomTask(act==='tc-minus'?1/1.2:1.2,surface.clientWidth/2,surface.clientHeight/2);return true;
+  }else if(act==='tc-owner'){chooseTaskOwner(id);return true}
+  else if(act==='tc-size'){showTaskSize(id);return true}
+  else if(act==='tc-size-reset'){delete findCard(id).cardSize;save();dialog.close()}
   else if(act==='tc-edit'){
-    const c=findCard(id);
-    dialog.innerHTML='<h2>'+h(c.name)+'</h2>'+editor(c);
-    const form=dialog.querySelector('form');form.insertAdjacentHTML('beforeend',button('cancel','取消'));
-    dialog.querySelector('.inside>.tools')?.remove();dialog.querySelectorAll('.inside>.jump').forEach(el=>el.remove());
-    dialog.showModal();return true;
+    const c=findCard(id);dialog.innerHTML='<h2>'+h(c.name)+'</h2>'+editor(c);dialog.showModal();return true;
   }
   render();return true;
 }
@@ -111,15 +202,21 @@ document.addEventListener('wheel',e=>{
 },{passive:false});
 
 let taskPan=null,suppressTaskClick=null;
+function plainTaskFace(target){
+  if(target.closest('button,input,select,a,[data-act]'))return null;
+  const card=target.closest('[data-task]');
+  return card&&!card.classList.contains('tc-expanded')?card:null;
+}
 document.addEventListener('pointerdown',e=>{
   const surface=e.target.closest('.tc-surface');
   if(!surface||e.button!==0||!e.isPrimary||taskPan)return;
   suppressTaskClick=null;
-  const port=e.target.closest('.tc-port'),face=e.target.closest('.tc-face');
-  if(!port&&!face&&e.target.closest('button,input,[data-act]'))return;
+  const port=e.target.closest('.tc-port'),face=e.target.closest('.tc-face'),resize=e.target.closest('.tc-resize');
+  if(!port&&!face&&!resize&&e.target.closest('button,input,[data-act]'))return;
   if(face&&taskLinkStart)return;
-  const target=port||face||surface,card=target.closest('[data-task]');
-  taskPan={surface,target,card,id:e.pointerId,kind:port?'wire':face?'move':'pan',moved:false,
+  const cardFace=face||plainTaskFace(e.target);
+  const target=resize||port||cardFace||surface,card=target.closest('[data-task]');
+  taskPan={surface,target,card,id:e.pointerId,kind:resize?'resize':port?'wire':cardFace?'move':'pan',moved:false,width:card?.offsetWidth,height:card?.offsetHeight,
     x:e.clientX,y:e.clientY,left:card?.offsetLeft,top:card?.offsetTop,world:surface.querySelector('.tc-world'),camera:{...taskCamera}};
   target.setPointerCapture(e.pointerId);
 });
@@ -131,6 +228,12 @@ document.addEventListener('pointermove',e=>{
   if(g.kind==='pan'){
     taskCamera.x=g.camera.x+dx;taskCamera.y=g.camera.y+dy;applyTaskCamera();return;
   }
+  if(g.kind==='resize'){
+    const width=Math.max(180,Math.min(900,Math.round(g.width+dx/taskCamera.zoom)));
+    const height=Math.max(64,Math.min(640,Math.round(g.height+dy/taskCamera.zoom)));
+    g.size={width,height};g.card.style.width=width+'px';g.card.style.minHeight=height+'px';
+    layoutTaskCards(g.world);drawTaskEdges(g.world);return;
+  }
   if(g.kind==='move'){
     g.card.classList.add('tc-moving');
     g.card.style.left=(g.left+dx/taskCamera.zoom)+'px';g.card.style.top=(g.top+dy/taskCamera.zoom)+'px';
@@ -140,7 +243,8 @@ document.addEventListener('pointermove',e=>{
   let preview=layers.querySelector('.tc-wire-preview');
   if(!preview){preview=document.createElementNS('http://www.w3.org/2000/svg','path');preview.setAttribute('class','tc-wire-preview');layers.append(preview)}
   const rect=g.world.getBoundingClientRect(),z=taskCamera.zoom;
-  preview.setAttribute('d','M '+(g.x-rect.left)/z+' '+(g.y-rect.top)/z+' L '+(e.clientX-rect.left)/z+' '+(e.clientY-rect.top)/z);
+  const port=g.target.getBoundingClientRect();
+  preview.setAttribute('d',taskWirePreview((port.left+port.width/2-rect.left)/z,(port.top+port.height/2-rect.top)/z,(e.clientX-rect.left)/z,(e.clientY-rect.top)/z));
   const hovered=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el.matches('[data-task]'));
   const next=hovered&&hovered!==g.card?hovered:null;
   if(next!==g.over){g.over?.classList.remove('tc-link-target');next?.classList.add('tc-link-target');g.over=next}
@@ -153,6 +257,10 @@ function finishTaskGesture(e){
   if(!g.moved||!g.world.isConnected)return;
   suppressTaskClick=g.id;
   const cancelled=e.type!=='pointerup';
+  if(g.kind==='resize'){
+    if(!cancelled){findCard(g.card.dataset.task).cardSize=g.size;save()}
+    render();return;
+  }
   if(g.kind==='move'){
     if(!cancelled){
       const x=Number(g.card.dataset.localX)+parseFloat(g.card.style.left)-g.left;
@@ -171,8 +279,12 @@ document.addEventListener('click',e=>{
     suppressTaskClick=null;e.preventDefault();e.stopImmediatePropagation();
   }
 },true);
+document.addEventListener('click',e=>{
+  const card=plainTaskFace(e.target);
+  if(card)toggleTaskCard(card.dataset.task);
+});
 document.addEventListener('keydown',e=>{
   if(view!=='task-canvas'||e.key!=='Escape'||dialog.open)return;
   if(taskPan){finishTaskGesture({type:'pointercancel',pointerId:taskPan.id});return}
-  if(taskLinkStart){taskLinkStart=null;render()}else if(taskTrail.length)handleTaskCanvas('tc-back');
+  if(taskLinkStart){taskLinkStart=null;render()}else if(taskLevel)handleTaskCanvas('tc-back');
 });

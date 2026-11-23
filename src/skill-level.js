@@ -23,7 +23,7 @@ function navigateLevel(id,remember=false){
   const old=levelViews.get(id);
   skillLevel=id;cameraX=old?.x??0;cameraY=old?.y??0;skillZoom=old?.zoom??1;
   expandedSkills=old?.expanded??new Set();selectedSkill=old?.selected??null;
-  source=null;linking=false;memberQuery='';skillSearch='';render();
+  source=null;memberQuery='';skillSearch='';render();
 }
 function returnLevel(){
   if(!skillLevel)return;
@@ -91,7 +91,8 @@ function layoutSkillFrames(){
   for(const scene of [...scenes,network]){
     const boxes=Array.from(scene.children).filter(el=>el.hasAttribute('data-vertex')).map(el=>{
       const id=el.dataset.vertex,{x,y}=model.skills[id];
-      return {el,id,x,y,w:el.offsetWidth,h:el.offsetHeight,shifted:false,open:expandedSkills.has(id)};
+      const reserved=expandedSkills.has(id)||!!model.skills[id].cardSize||skillGesture?.kind==='resize'&&skillGesture.id===id;
+      return {el,id,x,y,w:el.offsetWidth,h:el.offsetHeight,shifted:false,reserved};
     });
     // An open frame has first claim on its anchor; its siblings only move on collision.
     const slots=new Map(Array.from(expandedSkills,(id,index)=>[id,index]));
@@ -99,7 +100,7 @@ function layoutSkillFrames(){
     const placed=[];
     for(const box of boxes){
       const overlaps=(x,y,p)=>x<p.x+p.w+16&&x+box.w+16>p.x&&y<p.y+p.h+16&&y+box.h+16>p.y;
-      if(placed.some(p=>(box.open||p.open||p.shifted)&&overlaps(box.x,box.y,p))){
+      if(placed.some(p=>(box.reserved||p.reserved||p.shifted)&&overlaps(box.x,box.y,p))){
         const candidates=placed.flatMap(p=>[
           [p.x+p.w+16,box.y],[box.x,p.y+p.h+16],
           [p.x-box.w-16,box.y],[box.x,p.y-box.h-16]

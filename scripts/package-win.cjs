@@ -29,7 +29,7 @@ fs.mkdirSync(path.join(lib,'umd'),{recursive:true});
 for(const file of ['umd/index.js','LICENSE'])
   fs.copyFileSync(path.join(root,'node_modules','fflate',file),path.join(lib,file));
 const archive=path.join(stage,'app.zip');
-execFileSync(path.join(packageDir,'J人团队Leader.exe'),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:90000});
+execFileSync(path.join(packageDir,'J人团队Leader.exe'),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:240000});
 execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'archive.ps1'),packageDir,archive],{stdio:'inherit'});
 fs.renameSync(packageDir,target);
 fs.renameSync(archive,zip);

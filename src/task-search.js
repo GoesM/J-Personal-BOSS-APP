@@ -24,7 +24,9 @@ document.addEventListener('pointerdown',e=>{
   const box=document.querySelector('.task-search');if(box&&!box.contains(e.target))box.lastElementChild.hidden=true;
 });
 document.addEventListener('click',e=>{
-  const button=e.target.closest('[data-task-result]');if(button)openProjectTask(button.dataset.taskResult);
+  const result=e.target.closest('[data-task-result]');if(!result)return;
+  if(taskLinkStart)pickTaskPort(result.dataset.taskResult);
+  else openProjectTask(result.dataset.taskResult);
 });
 document.addEventListener('keydown',e=>{
   const box=e.target.closest?.('.task-search');if(!box)return;

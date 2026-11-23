@@ -15,6 +15,11 @@ function cleanName(value) {
 }
 function validate(model) {
   function check(ok){if(!ok)throw Error('团队数据结构或关联不完整。')}
+  function checkCardSize(size){
+    if(size===undefined)return;
+    check(size&&Number.isInteger(size.width)&&size.width>=180&&size.width<=900&&
+      Number.isInteger(size.height)&&size.height>=64&&size.height<=640);
+  }
   function byId(rows){
     check(Array.isArray(rows));
     const result=new Map();
@@ -30,10 +35,7 @@ function validate(model) {
   check(model.skills && typeof model.skills==='object' && !Array.isArray(model.skills));
   for(const [id,skill] of Object.entries(model.skills)){
     check(/^[\w-]+$/.test(id)&&skill&&typeof skill.note==='string');
-    if(skill.cardSize!==undefined){
-      const size=skill.cardSize;
-      check(size&&Number.isInteger(size.width)&&size.width>=180&&size.width<=900&&Number.isInteger(size.height)&&size.height>=64&&size.height<=640);
-    }
+    checkCardSize(skill.cardSize);
     cleanName(skill.name);check([skill.x,skill.y].every(v=>Number.isFinite(v)));
   }
   check(Array.isArray(model.skillEdges));
@@ -56,6 +58,7 @@ function validate(model) {
     check(TASK_STATES.includes(c.status)&&typeof c.block==='string');
     if(c.status==='阻塞'&&!c.block.trim())throw Error('请填写「'+c.name+'」的阻塞原因。');
     if(c.status!=='阻塞'&&c.block)throw Error('只有阻塞任务可以填写阻塞原因。');
+    checkCardSize(c.cardSize);
     if(c.canvasPosition!==undefined)check(c.canvasPosition&&Number.isFinite(c.canvasPosition.x)&&Number.isFinite(c.canvasPosition.y));
   }
   for(const s of spaces.values()){

@@ -39,3 +39,8 @@
 .project-progress-count{white-space:nowrap;font-variant-numeric:tabular-nums}
 .project-progress-count b{color:#40364f;font-weight:650}
 .project-progress[data-state=empty]{color:#686072}
+
+.formbox .task-branch-name[hidden]{display:none}
+.task-edit-more{margin:14px 0 6px;padding:8px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.task-edit-more summary{cursor:pointer;width:fit-content}
+.task-edit-more div{display:flex;gap:8px;padding:8px 0}
