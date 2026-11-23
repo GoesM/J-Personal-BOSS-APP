@@ -58,7 +58,7 @@ function renderWorkspace(){
     board.innerHTML='<main class="welcome">'+heroArt()+brandMark()+'<h1>团队 Leader</h1><p>选择一个本地文件夹，存放团队、项目和成员档案。选择已有的数据目录即可继续工作。</p>'+
       (session.error?'<p class="danger">'+h(session.error)+'</p>':'')+button('choose-dir','选择数据目录','','primary')+'</main>';return;
   }
-  const s=current(), people=view==='people',teams=view==='teams',usage=view==='usage',canvas=view==='canvas',skills=view==='skills',project=Boolean(s);
+  const s=current(), people=view==='people',teams=view==='teams',usage=view==='usage',canvas=view==='canvas'||view==='task-canvas',skills=view==='skills',project=Boolean(s);
   const title=skills?'团队技能树':teams?'团队管理':people?'成员管理':usage?'智能体用量':s?.name||'项目';
   const summary=canvas&&project?summarize(findChain(s.main).order):null;
   const category=skills?'团队技能树':teams?'本地工作空间':people?'成员档案':usage?'成员信息智能体':s?'项目任务链':'团队工作区';
@@ -70,6 +70,9 @@ function renderWorkspace(){
     navButton('space-new','新建项目','add'):'';
   const sidebar='<aside class="side"><div class="brand">'+brandMark()+'团队 Leader</div>'+nav+
     '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside>';
+  if(view==='task-canvas'&&s){
+    board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+taskCanvasView()+'</main></div>';return;
+  }
   if(skills){
     board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace" aria-label="团队技能树">'+skillTreeView()+'</main></div>';
     return;

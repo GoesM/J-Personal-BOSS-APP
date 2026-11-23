@@ -4,6 +4,13 @@ function scaleSkillCanvas(action){
   const surface=board.querySelector('.skill-surface'),net=surface?.querySelector('.skill-network');
   if(!net)return;
   const nodes=[...net.querySelectorAll(':scope > [data-vertex]')];
+  if(action==='skill-reset'){
+    // Restore a readable scale even when one distant card makes fit-to-all tiny.
+    const anchor=nodes.find(el=>el.dataset.vertex===selectedSkill)||nodes[0];
+    skillZoom=1;
+    cameraX=anchor?24-anchor.offsetLeft:0;cameraY=anchor?24-anchor.offsetTop:0;
+    applyCamera();return;
+  }
   if(action==='skill-fit'&&nodes.length){
     const left=Math.min(...nodes.map(el=>el.offsetLeft))-20,top=Math.min(...nodes.map(el=>el.offsetTop))-20;
     const width=Math.max(...nodes.map(el=>el.offsetLeft+el.offsetWidth))+20-left;
@@ -46,6 +53,10 @@ function endGesture(cancel){
     return;
   }
   suppressSkillClick=g.pointer;
+  if(g.kind==='resize'){
+    if(!cancel){model.skills[g.id].cardSize=g.size;save()}
+    render();return;
+  }
   if(g.kind==='move'){
     if(!cancel){
       const skill=model.skills[g.id];
@@ -61,13 +72,14 @@ document.addEventListener('pointerdown',e=>{
   if(e.target.closest('.frame-control,.frame-detail,.empty-level'))return;
   if(!surface||e.button!==0||!e.isPrimary||skillGesture)return;
   const port=e.target.closest('.skill-port'),face=e.target.closest('.skill-face');
-  const card=(port||face)?.closest('[data-vertex]');
+  const resize=e.target.closest('.skill-resize');
+  const card=(resize||port||face)?.closest('[data-vertex]');
   if((card&&source&&!port)||e.target.closest('.skill-wires [data-act]'))return;
-  const net=surface.querySelector('.skill-network'),el=port||e.target.closest('.skill-face')||surface;
-  const kind=port?'wire':card?'move':'pan';
+  const net=surface.querySelector('.skill-network'),el=resize||port||face||surface;
+  const kind=resize?'resize':port?'wire':card?'move':'pan';
   skillGesture={kind,card,net,surface,el,id:card?.dataset.vertex,pointer:e.pointerId,
     x:e.clientX,y:e.clientY,cameraX,cameraY,
-    left:card?.offsetLeft,top:card?.offsetTop,moved:false,target:null};
+    width:card?.offsetWidth,height:card?.offsetHeight,left:card?.offsetLeft,top:card?.offsetTop,moved:false,target:null};
   el.setPointerCapture(e.pointerId);
 });
 document.addEventListener('pointermove',e=>{
@@ -77,6 +89,12 @@ document.addEventListener('pointermove',e=>{
   if(!g.moved&&Math.hypot(dx,dy)<6)return;
   g.moved=true;e.preventDefault();
   if(g.kind==='pan'){g.net.classList.add('panning');cameraX=g.cameraX+dx;cameraY=g.cameraY+dy;applyCamera();return}
+  if(g.kind==='resize'){
+    const width=Math.min(900,Math.max(180,Math.round(g.width+dx/skillZoom)));
+    const height=Math.min(640,Math.max(64,Math.round(g.height+dy/skillZoom)));
+    g.size={width,height};g.card.style.width=width+'px';g.card.style.minHeight=height+'px';
+    layoutSkillFrames();drawSkillLines();return;
+  }
   const box=g.surface.getBoundingClientRect();
   const scrollStep=(v,lo,hi)=>v<lo+20?-14:v>hi-20?14:0;
   cameraX-=scrollStep(e.clientX,box.left,box.right);cameraY-=scrollStep(e.clientY,box.top,box.bottom);applyCamera();

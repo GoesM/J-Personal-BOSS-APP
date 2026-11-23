@@ -29,6 +29,10 @@ function validate(model) {
   check(model.skills && typeof model.skills==='object' && !Array.isArray(model.skills));
   for(const [id,skill] of Object.entries(model.skills)){
     check(/^[\w-]+$/.test(id)&&skill&&typeof skill.note==='string');
+    if(skill.cardSize!==undefined){
+      const size=skill.cardSize;
+      check(size&&Number.isInteger(size.width)&&size.width>=180&&size.width<=900&&Number.isInteger(size.height)&&size.height>=64&&size.height<=640);
+    }
     cleanName(skill.name);check([skill.x,skill.y].every(v=>Number.isFinite(v)));
   }
   check(Array.isArray(model.skillEdges));

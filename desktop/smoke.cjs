@@ -131,6 +131,16 @@ async function run(win,seedUsage){
   }
   await evaluate('selectedSkill=null');
   const face=id=>'[data-vertex="'+id+'"] .skill-face';
+  const grip=await point('[data-vertex="'+skill+'"] .skill-resize');
+  await gesture(grip,{x:grip.x+28,y:grip.y+18});
+  const savedSize=await evaluate('window.leader.state().value.model.skills['+JSON.stringify(skill)+'].cardSize');
+  assert.equal(savedSize.width,263);assert.ok(savedSize.height>=80);
+  await click('skill-open',skill);await click('skill-open',skill);
+  assert.equal(await evaluate('board.querySelector('+JSON.stringify('[data-vertex="'+skill+'"]')+').offsetWidth'),263);
+  await evaluate('cameraX=-12000;cameraY=6800;skillZoom=0.006;applyCamera()');
+  await click('skill-reset');assert.equal(await evaluate('skillZoom'),1);
+  await click('skill-size',skill);await click('skill-default-size',skill);
+  assert.equal(await evaluate('model.skills['+JSON.stringify(skill)+'].cardSize'),undefined);
   const pos=await point(face(skill)),oldX=await evaluate(`model.skills[${JSON.stringify(skill)}].x`);
   await gesture(pos,{x:pos.x+38,y:pos.y+20});
   assert.equal(await evaluate(`model.skills[${JSON.stringify(skill)}].x`),oldX+38);
@@ -151,7 +161,15 @@ async function run(win,seedUsage){
   await evaluate("dialog.querySelector('[name=label]').value='包含';dialog.querySelector('form').requestSubmit()");
   assert.equal(await evaluate("board.querySelector('.skill-wires text').textContent"),'包含');
   const project=await evaluate('model.spaces[0].id'),task=await evaluate('model.cards[0].id');
-  await click('space',project);await click('card',task);
+  await click('space',project);await click('tc-start');await click('tc-toggle',task);
+  await click('tc-plus');const taskView=await evaluate('JSON.stringify(taskCamera)');
+  await click('tc-focus',task);await click('tc-back');assert.equal(await evaluate('JSON.stringify(taskCamera)'),taskView);
+  await click('tc-owner',task);await evaluate("dialog.querySelector('.roster-row input').click();dialog.querySelector('form').requestSubmit()");
+  assert.ok(await evaluate("board.querySelector('.tc-blocked .task-progress .blocked')"));
+  await click('tc-owner',task);await evaluate("dialog.querySelector('.roster-row:last-child input').click();dialog.querySelector('form').requestSubmit()");
+  assert.equal(await evaluate('model.cards[0].person'),person);
+  await click('tc-edit',task);await evaluate("dialog.querySelector('form[data-card]').requestSubmit()");assert.equal(await evaluate('dialog.open'),false);
+  await click('tc-list');await click('card',task);
   await evaluate("document.querySelectorAll('form[data-card] [name=skill]')[1].click();document.querySelector('form[data-card]').requestSubmit()");
   assert.equal(await evaluate('model.cards[0].skills[0]'),otherSkill);
   await click('skills');
@@ -268,6 +286,10 @@ async function run(win,seedUsage){
       open=new Set(['c1','c4']);view='canvas';detail=null;render();
     })()`);
     await capture('项目任务链');
+    await click('tc-start');await click('tc-toggle','c1');await click('tc-focus','c1');
+    assert.equal(await evaluate("board.querySelectorAll('[data-task=c4] .task-progress>span').length"),3);
+    assert.ok(await evaluate("board.querySelector('[data-task=c4] .task-progress>.blocked')"));
+    await capture('项目任务画布');
     await click('usage');await evaluate("loadUsage('7d')");
     await capture('智能体用量');
     await evaluate(`(()=>{

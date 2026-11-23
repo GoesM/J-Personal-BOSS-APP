@@ -15,15 +15,32 @@ const uid=()=>crypto.randomUUID();
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function button(act,label,id='',cls=''){return '<button type="button" class="'+cls+'" data-act="'+act+'" data-id="'+h(id)+'">'+label+'</button>'}
 function notify(message){const el=document.getElementById('msg');el.textContent=message;clearTimeout(messageTimer);messageTimer=setTimeout(()=>el.textContent='',2800)}
+function taskIssue(c){
+  const person=model.people.find(p=>p.id===c.person);
+  return [!person?'未分配负责人':person.status==='已离队'?'负责人已离队':'',c.block].filter(Boolean).join(' · ');
+}
 function summarize(ids){
-  let count=0,total=0,blocked=0;
-  for(const id of ids){
-    const c=findCard(id), sub=children(id).flatMap(ch=>ch.order);
-    if(sub.length){const part=summarize(sub);count+=part.count;total+=part.total;blocked+=part.blocked}
-    else{count++;total+=c.progress||0}
-    if(c.block)blocked++;
+  const leaves=[],issues=[];
+  function visit(id){
+    const c=findCard(id),reason=taskIssue(c);
+    if(reason)issues.push({id,name:c.name,reason});
+    const subs=children(id).flatMap(ch=>ch.order);
+    if(subs.length){
+      const start=leaves.length;
+      for(const child of subs)visit(child);
+      if(reason)leaves[start].markers.push(c.name+' · '+reason);
+    }else leaves.push({id,name:c.name,pct:c.progress||0,reason,markers:[]});
   }
-  return {count,total,blocked,pct:count?Math.round(total/count):0};
+  for(const id of ids)visit(id);
+  const total=leaves.reduce((sum,l)=>sum+l.pct,0),count=leaves.length;
+  return {count,total,leaves,issues,blocked:issues.length,pct:count?Math.round(total/count):0};
+}
+function progressStrip(summary){
+  return '<div class="task-progress" aria-label="按任务顺序显示进度">'+summary.leaves.map(leaf=>{
+    const reason=leaf.reason?' · '+leaf.reason:'';
+    const label=h([leaf.name+' · '+leaf.pct+'%'+reason,...leaf.markers].join(' / '));
+    return '<span class="'+(reason?'blocked':'')+(leaf.markers.length?' has-marker':'')+'" style="--done:'+leaf.pct+'%" title="'+label+'" aria-label="'+label+'"></span>';
+  }).join('')+'</div>';
 }
 function options(pairs,selected){return pairs.map(([v,n])=>'<option value="'+h(v)+'" '+(v===selected?'selected':'')+'>'+h(n)+'</option>').join('')}
 function field(label,html){return '<label class="field">'+label+html+'</label>'}
@@ -49,7 +66,7 @@ function moveCard(id,destination,before){
   openAncestors(c);save();render();notify('已调整任务位置');
 }
 function blockers(c){
-  return [c,...children(c.id).flatMap(ch=>ch.order.flatMap(id=>blockers(findCard(id))))].filter(c=>c.block);
+  return [c,...children(c.id).flatMap(ch=>ch.order.flatMap(id=>blockers(findCard(id))))].filter(c=>taskIssue(c));
 }
 function editor(c){
   const project=projectCard(c), aggregate=children(c.id).some(ch=>ch.order.length);
@@ -62,18 +79,18 @@ function editor(c){
   }
   form+=field('备注','<textarea name="note" rows="2">'+h(c.note)+'</textarea>');
   const issues=project&&aggregate?blockers(c).filter(b=>b.id!==c.id):[];
-  const problems=issues.map(b=>button('jump','↳ '+h(b.name)+' · '+h(b.block),b.id,'jump')).join('');
+  const problems=issues.map(b=>button('jump','↳ '+h(b.name)+' · '+h(taskIssue(b)),b.id,'jump')).join('');
   return '<div class="inside">'+problems+'<form data-card="'+h(c.id)+'">'+form+'<button class="primary">保存详情</button></form>' +
     '<div class="tools">'+(project?button('child','＋ 子任务',c.id)+button('sub','＋ 子链',c.id)+button('move','调整位置',c.id):'')+button('remove','删除',c.id)+button('close','收起')+'</div></div>';
 }
 function node(c){
   const project=projectCard(c),s=project?summarize([c.id]):null;
-  const pct=s?.pct||0, fill=c.block?'#f0b9b1':pct===100?'#b8ddbe':pct===0?'#f7e7aa':'linear-gradient(90deg,#b8ddbe '+Math.max(0,pct-3)+'%,#f7e7aa '+Math.min(100,pct+3)+'%)';
-  const flag=c.block?'关键阻塞':s?.blocked?'含 '+s.blocked+' 处阻塞':pct===100?'已完成':pct?'进行中':'待开始';
+  const pct=s?.pct||0, fill=taskIssue(c)?'#f0b9b1':pct===100?'#b8ddbe':pct===0?'#f7e7aa':'linear-gradient(90deg,#b8ddbe '+Math.max(0,pct-3)+'%,#f7e7aa '+Math.min(100,pct+3)+'%)';
+  const flag=taskIssue(c)?'关键阻塞':s?.blocked?'含 '+s.blocked+' 处阻塞':pct===100?'已完成':pct?'进行中':'待开始';
   const head=project?'<span class="metric">'+pct+'%</span><span class="flag" >'+flag+'</span>':'';
   const facts='<span class="meta"><span class="'+(c.person?'':'missing')+'">'+uiIcon('person')+h(nameOf(c.person))+'</span>'+(c.due?' <span>'+uiIcon('calendar')+h(c.due.slice(5).replace('-','/'))+'</span>':'')+tags(c.skills)+'</span>';
   const branches=children(c.id);
-  return '<article data-node="'+h(c.id)+'" class="node '+(detail===c.id?'expanded':'')+'" data-block="'+!!c.block+'">'+(!linking&&detail!==c.id?'<span class="grip" title="拖动卡片" aria-hidden="true">⠿</span>':'')+'<button type="button" data-act="card" data-id="'+h(c.id)+'" class="face" aria-expanded="'+(detail===c.id)+'" style="--fill:'+(project?fill:'#e2ede1')+'">'+head+'<strong>'+h(c.name)+'</strong>'+facts+'</button>'+
+  return '<article data-node="'+h(c.id)+'" class="node '+(detail===c.id?'expanded':'')+'" data-block="'+!!taskIssue(c)+'">'+(!linking&&detail!==c.id?'<span class="grip" title="拖动卡片" aria-hidden="true">⠿</span>':'')+'<button type="button" data-act="card" data-id="'+h(c.id)+'" class="face" aria-expanded="'+(detail===c.id)+'" style="--fill:'+(project?fill:'#e2ede1')+'">'+head+'<strong>'+h(c.name)+'</strong>'+facts+'</button>'+ (s?progressStrip(s):'')+
     (branches.length?button('branch',(open.has(c.id)?'▾ ':'▸ ')+branches.length+' 条子链',c.id,'branch-toggle'):'')+
     (detail===c.id?editor(c):'')+'</article>';
 }
@@ -86,7 +103,7 @@ function lane(ch){
 }
 function projectView(){
   const waiting=localCards().filter(c=>!locationOf(c.id));
-  return '<div class="bar"><strong>项目任务链</strong><div class="legend"><span><i style="background:#a5cfaa"></i>完成</span><span><i style="background:#f2da89"></i>待完成</span><span><i style="background:#dc8c82"></i>关键阻塞</span></div>'+button('new','＋ 待编排卡片')+'</div><div class="surface" tabindex="0"><div class="tree">'+lane(findChain(current().main))+'</div></div>'+
+  return '<div class="bar"><strong>项目任务链</strong><div class="legend"><span><i style="background:#a5cfaa"></i>完成</span><span><i style="background:#f2da89"></i>待完成</span><span><i style="background:#dc8c82"></i>关键阻塞</span></div>'+'<div class="tools">'+button('tc-start','打开任务画布','','primary')+button('new','＋ 待编排卡片')+'</div>'+'</div><div class="surface" tabindex="0"><div class="tree">'+lane(findChain(current().main))+'</div></div>'+
     '<section class="tray" data-dest=""><div class="tools">'+button('tray',(trayOpen?'▾ ':'▸ ')+'待编排 · '+waiting.length)+'</div>'+(trayOpen?'<div class="card-row">'+(waiting.map(idCard=>cell(idCard.id)).join('')||'<span class="empty">先记录卡片，再拖入合适的链。</span>')+'</div>':'')+(trayOpen?waiting.filter(c=>open.has(c.id)).flatMap(c=>children(c.id).map(lane)).join(''):'')+'</section>';
 }
 function drawLines(){
@@ -108,6 +125,7 @@ function render(){
   if(view==='skills')skillIndex=new SkillHierarchy(model);
   renderWorkspace();
   if(view==='skills'){showSkillResults();layoutSkillFrames()}
+  if(view==='task-canvas')applyTaskCamera();
   const surf=document.querySelector('.surface');
   if(surf){surf.dataset.space=surfaceId;surf.scrollTo(...offset)}
   drawLines();
@@ -143,6 +161,11 @@ document.addEventListener('change',e=>{if(e.target.name==='dest')refreshPosition
 document.addEventListener('submit',e=>{
   e.preventDefault();
   const f=e.target,values=new FormData(f);
+  if(f.id==='tc-assignment'){
+    const c=findCard(values.get('task')),owner=values.get('owner');
+    if(!c||owner===null||owner&&!model.people.some(p=>p.id===owner&&(p.status==='在队'||p.id===c.person)))return;
+    c.person=owner;save();dialog.close();render();return;
+  }
   if(f.id.startsWith('skill-')){submitSkillForm(f,values);return}
   if(f.id==="workspace-form"){submitWorkspace(values);return}
   if(f.id==='dialogform'){
@@ -173,12 +196,12 @@ document.addEventListener('submit',e=>{
   const name=values.get('name').trim();if(!name)return;
   Object.assign(c,{name,person:values.get('person'),skills:values.getAll('skill'),note:values.get('note')});
   if(projectCard(c)){c.due=values.get('due');c.block=values.get('block').trim();if(values.has('progress'))c.progress=Number(values.get('progress'))}
-  save();draftDirty=false;detail=null;render();notify('卡片已保存');
+  save();draftDirty=false;detail=null;if(dialog.contains(f))dialog.close();render();notify('卡片已保存');
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const {act,id}=b.dataset;
-  if(handleSkillClick(act,id,e)||handleWorkspaceClick(act,id))return;
+  if(handleTaskCanvas(act,id)||handleSkillClick(act,id,e)||handleWorkspaceClick(act,id))return;
   if(act==='cancel'){dialog.close();return}
   if(['move','new','sub','child','remove'].includes(act)){openDialog(act,id);return}
   if(act==='space'){if(!discardDraft())return;spaceId=id;view='canvas';detail=null;source=null;linking=false}
