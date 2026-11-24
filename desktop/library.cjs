@@ -89,13 +89,13 @@ class Library {
           CREATE TABLE library_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
           PRAGMA application_id=1247030340;
           ${avatarTable};
-          PRAGMA user_version=7;
+          PRAGMA user_version=8;
           COMMIT;`);
       }
       if(this.db.prepare('PRAGMA application_id').get().application_id!==1247030340)throw Error('此文件的数据格式不受当前版本支持。');
       const version=this.db.prepare('PRAGMA user_version').get().user_version;
-      if([1,2,3,4,5,6].includes(version))this.upgrade(file,version);
-      else if(version!==7)throw Error('此文件的数据格式不受当前版本支持。');
+      if([1,2,3,4,5,6,7].includes(version))this.upgrade(file,version);
+      else if(version!==8)throw Error('此文件的数据格式不受当前版本支持。');
       this.token=randomUUID();
       require('./usage.cjs').initializeUsage(this.db);
       const last=this.db.prepare("SELECT value FROM library_settings WHERE key='active'").get()?.value;
@@ -108,10 +108,18 @@ class Library {
     this.db.prepare('VACUUM INTO ?').run(file+'.v'+version+'-'+randomUUID()+'.bak');
     this.transact(()=>{
       const current=this.db.prepare('PRAGMA user_version').get().user_version;
-      if(current===7)return;
+      if(current===8)return;
       if(current<6)this.upgradeTasks(current);
+      if(current>=6){
+        for(const row of this.db.prepare('SELECT id,model FROM teams').all()){
+          const team=JSON.parse(row.model),edges=team.taskEdges.filter(edge=>edge.kind!=='related');
+          if(edges.length===team.taskEdges.length)continue;
+          team.taskEdges=edges;validate(team);
+          this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify(team),row.id);
+        }
+      }
       this.db.exec(avatarTable);
-      this.db.exec('PRAGMA user_version=7');
+      this.db.exec('PRAGMA user_version=8');
     });
   }
   upgradeTasks(version){

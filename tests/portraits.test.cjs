@@ -97,7 +97,7 @@ test('upgrading v6 creates an empty portrait store and backs up the original wit
   try{
     assert.deepEqual(upgraded.row(a.active),original);
     assert.equal(upgraded.state().model.people[0].avatarVersion,undefined);
-    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,7);
+    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,8);
   }finally{upgraded.close()}
   const backups=fs.readdirSync(dir).filter(name=>name.startsWith(filename+'.v6-'));
   assert.equal(backups.length,1);

@@ -15,3 +15,15 @@
 .canvas-person-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0}
 .skill-face .holders,.focus-holders.holders{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .tc-heading>.frame-actions{margin:0;flex:none}
+
+.canvas-picked{outline:2px solid #7860b8;outline-offset:2px}
+.skill-title-block,.tc-title-block{flex:1;min-width:0}
+.skill-title-block .skill-face,.skill-vertex:not(.unfolded)>.frame-head .skill-title-block .skill-face{min-height:0;padding:10px 3px 4px 12px}
+.skill-title-block .holders{display:grid;justify-items:start;gap:1px;padding:0 3px 9px 9px}
+.quick-role,.tc-state{max-width:100%;text-align:left;border:1px solid transparent;border-radius:5px;background:transparent}
+.quick-role{padding:2px 3px;color:#565264;font-size:12px}
+.quick-role:hover,.tc-state:hover{border-color:#a99cc4;background:#ffffffa8}
+.tc-state{padding:1px 3px;color:#625f70;font-size:11px;line-height:1.35}
+.tc-state.done{color:#397455}.tc-state.active{color:#825d15}.tc-state.blocked{color:#a5483c}
+.tc-title-block .tc-face{width:100%}.tc-child-count{font-size:10px;color:#777082}
+#quick-progress>button{display:block;margin:4px 0}

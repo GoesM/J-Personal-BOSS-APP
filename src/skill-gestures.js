@@ -69,7 +69,7 @@ function endGesture(cancel){
 document.addEventListener('pointerdown',e=>{
   suppressSkillClick=null;
   const surface=e.target.closest('.skill-surface');
-  if(e.target.closest('.frame-control,.frame-detail,.empty-level'))return;
+  if(e.target.closest('.quick-role,.frame-control,.frame-detail,.empty-level'))return;
   if(!surface||e.button!==0||!e.isPrimary||skillGesture)return;
   const port=e.target.closest('.skill-port'),face=e.target.closest('.skill-face');
   const resize=e.target.closest('.skill-resize');

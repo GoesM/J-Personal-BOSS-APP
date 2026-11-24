@@ -109,16 +109,14 @@ class TaskGraph {
       if(!e||!this.cards.has(e.from)||!this.cards.has(e.to))throw Error('连线的一端没有对应的任务。');
       if(e.from===e.to)throw Error('任务不能连接自身。');
       if(this.cards.get(e.from).space!==this.cards.get(e.to).space)throw Error('只能连接同一项目内的任务。');
-      if(!['related','dependency'].includes(e.kind)||typeof e.label!=='string'||e.label.length>80)throw Error('请使用有效的关系类型，并将关系名称控制在 80 字以内。');
-      const pair=e.kind==='related'?[e.from,e.to].sort():[e.from,e.to];
-      const key=JSON.stringify([e.kind,...pair]);
+      if(e.kind!=='dependency')throw Error('任务连线只支持前置依赖。');
+      if(typeof e.label!=='string'||e.label.length>80)throw Error('依赖名称须在 80 字以内。');
+      const key=JSON.stringify([e.from,e.to]);
       if(seen.has(key))throw Error('这两项任务已有相同连线。');
       seen.add(key);
-      if(e.kind==='dependency'){
-        arcs[indices.get(e.from)+1].push(indices.get(e.to));
-        if(!incoming.has(e.to))incoming.set(e.to,[]);
-        incoming.get(e.to).push(e.from);
-      }
+      arcs[indices.get(e.from)+1].push(indices.get(e.to));
+      if(!incoming.has(e.to))incoming.set(e.to,[]);
+      incoming.get(e.to).push(e.from);
     }
     if(incoming.size)this.rejectCycles(arcs,ids);
     return incoming;

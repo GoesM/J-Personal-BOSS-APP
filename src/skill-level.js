@@ -20,7 +20,8 @@ function navigateLevel(id,remember=false){
     if(index<0)focusHistory.length=0;
     else focusHistory.splice(index);
   }
-  const old=levelViews.get(id);
+  const saved=readCanvasView('skill',id);
+  const old=levelViews.get(id)??(saved&&{...saved.camera,expanded:new Set(saved.open)});
   skillLevel=id;cameraX=old?.x??0;cameraY=old?.y??0;skillZoom=old?.zoom??1;
   expandedSkills=old?.expanded??new Set();selectedSkill=old?.selected??null;
   source=null;memberQuery='';skillSearch='';render();
@@ -33,6 +34,7 @@ function returnLevel(){
 function applyCamera(){
   const net=board.querySelector('.skill-network');if(!net)return;
   net.style.transform='translate('+cameraX+'px,'+cameraY+'px) scale('+skillZoom+')';
+  rememberCanvasView('skill',skillLevel,{x:cameraX,y:cameraY,zoom:skillZoom},expandedSkills);
   const output=board.querySelector('.scale-tools output');if(output)output.textContent=Math.round(skillZoom*100)+'%';
 }
 function zoomAt(next,x,y){
@@ -66,16 +68,19 @@ function removeSubtree(id){
   }
   for(let i=focusHistory.length-1;i>=0;i--)if(remove.has(focusHistory[i]))focusHistory.splice(i,1);
 }
-function moveSkill(id,parent){
-  const s=model.skills[id],old=s.parent??null;
-  if(old===parent)return;
-  if(parent && skillIndex.subtree(id).includes(parent))throw Error('技能不能移入自身或自己的子项。');
+function preserveSkillLeafRoster(parent){
   // Keep explicit knowledge if a previously registered leaf becomes a group.
   if(parent && !skillIndex.children.get(parent).length && skillRoles.some(r=>skillIndex.stats.get(parent)[r.set].size)){
     const key=uid();
     model.skills[key]={parent,name:'原有人员记录',note:'从「'+model.skills[parent].name+'」保留的掌握与探索记录。',x:24,y:24};
     for(const p of model.people)for(const r of skillRoles)if(p[r.field])p[r.field]=p[r.field].map(v=>v===parent?key:v);
   }
+}
+function moveSkill(id,parent){
+  const s=model.skills[id],old=s.parent??null;
+  if(old===parent)return;
+  if(parent && skillIndex.subtree(id).includes(parent))throw Error('技能不能移入自身或自己的子项。');
+  preserveSkillLeafRoster(parent);
   if(old&&skillIndex.children.get(old).length===1){
     for(const p of model.people)for(const r of skillRoles)if(skillIndex.stats.get(old)[r.set].has(p.id))p[r.field].push(old);
   }

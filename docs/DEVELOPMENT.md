@@ -21,6 +21,7 @@
 | `src/task-graph.js` | 前后端共用的依赖校验、状态约束、父项汇总和待分配判断 |
 | `src/tasks.js`、`src/task-canvas.js` | 任务表单、层级与排序、画布导航、卡片布局及尺寸交互 |
 | `src/canvas-wires.js`、`src/task-links.js` | 任务与技能的连线路由及折叠端点定位，项目内关系的创建与编辑 |
+| `src/canvas-actions.js` | 选卡与快捷键、子树副本、按范围保存视图以及任务进度快捷编辑 |
 | `src/workspace.js` | 团队管理、项目和人员维护、工作区状态切换 |
 | `desktop/main.cjs`、`desktop/preload.cjs` | 原生目录选择、上次目录设置、限定来源的窗口接口 |
 | `desktop/library.cjs` | SQLite 格式校验、团队行隔离、事务和修订号检查 |

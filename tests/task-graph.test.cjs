@@ -25,7 +25,7 @@ test('a project counts each nested or unplaced leaf once and excludes tasks owne
   m.cards.push({...example,id:'E',status:'推进中'},{...example,id:'F',status:'阻塞',block:'等评审'},
     {...example,id:'unplaced',status:'未开始'},{...example,id:'otherTask',space:'other'});
   m.chains.push({id:'deep',space:'p',name:'孙链',parent:'D',order:['E','F']});
-  m.taskEdges.push(related('E','F'),dep('A','E'));
+  m.taskEdges.push(dep('A','E'));
   const graph=new TaskGraph(m),summary=graph.projectSummary('p');
   assert.equal(summary.cardCount,9);
   assert.equal(summary.total,7);
@@ -53,7 +53,7 @@ test('project status uses parent-card rules for empty, uniform and mixed workloa
 
 test('new tasks have independent readiness; assignment follows roster and unblocks after all explicit prerequisites complete',()=>{
   const m=fixture();
-  m.taskEdges.push(dep('A','B'),dep('D','B'),related('Q','B'));
+  m.taskEdges.push(dep('A','B'),dep('D','B'));
   const b=m.cards.find(c=>c.id==='B');
   b.owners=['left'];
   let graph=new TaskGraph(m);
@@ -81,13 +81,13 @@ test('parents aggregate exact leaf counts, blocked reasons and inherited gates; 
   m.chains[1].order=['C'];assert.equal(new TaskGraph(m).get('P').status,'已完成');
 });
 
-test('cycles through descendants or ancestors and malformed or duplicate edges are rejected; related edges impose no order',()=>{
+test('cycles through descendants or ancestors and malformed or duplicate edges are rejected; related edges are rejected',()=>{
   const m=fixture();
   for(const pairs of [[dep('A','B'),dep('B','A')],[dep('P','C')],[dep('C','P')],[dep('P','B'),dep('B','D')]]){
     m.taskEdges=pairs;assert.throws(()=>new TaskGraph(m),/循环/);
   }
-  m.taskEdges=[dep('P','B'),related('B','D')];assert.doesNotThrow(()=>validate(m));
-  m.taskEdges.push(related('D','B'));assert.throws(()=>validate(m),/相同/);
+  m.taskEdges=[dep('P','B'),related('B','D')];assert.throws(()=>validate(m));
+  m.taskEdges=[dep('P','B'),dep('P','B')];assert.throws(()=>validate(m),/相同/);
   m.taskEdges=[dep('B','B')];assert.throws(()=>validate(m),/自身/);
   m.taskEdges=[dep('A','no-card')];assert.throws(()=>validate(m),/对应的任务/);
   m.taskEdges=[dep('P','Q')];m.chains[1].parent='Q';assert.doesNotThrow(()=>validate(m));
@@ -166,4 +166,19 @@ test('moving the last children out preserves a conflicting parent’s effective 
     const graph=new TaskGraph(lib.state().model);assert.deepEqual(graph.conflicts,['P']);assert.equal(graph.get('P').status,'阻塞');
     parent.status='已完成';parent.block='';assert.throws(save,/目前只能设为未开始/);
   }finally{lib.close()}
+});
+
+test('v7 backup retains related edges while v8 retains only task dependencies',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'leader-edges-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const old=new Library(dir,true),m=fixture();
+  old.update('create',{...old.state(),name:'升级测试'});
+  m.taskEdges=[dep('A','B'),related('P','Q')];
+  const snapshot=JSON.stringify(m);
+  old.db.prepare('UPDATE teams SET model=?').run(snapshot);old.db.exec('PRAGMA user_version=7');old.close();
+  const lib=new Library(dir);
+  try{assert.deepEqual(lib.state().model.taskEdges,[dep('A','B')])}finally{lib.close()}
+  const backup=fs.readdirSync(dir).find(f=>f.startsWith(filename+'.v7-'));
+  const db=new DatabaseSync(path.join(dir,backup));
+  try{assert.equal(db.prepare('SELECT model FROM teams').get().model,snapshot)}finally{db.close()}
 });

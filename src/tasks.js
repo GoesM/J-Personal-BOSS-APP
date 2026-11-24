@@ -105,6 +105,12 @@ function moveCard(id,destination,before){
   }
   notify('已移动任务');
 }
+function taskStateFields(c,row){
+    return field('状态','<select name="status">'+Object.keys(taskStateStyles).map(state=>
+      '<option value="'+state+'" '+(row.status===state?'selected ':'')+(row.waiting.length&&state!=='未开始'?'disabled':'')+'>'+state+'</option>'
+    ).join('')+'</select>')+
+    '<label class="field task-block-field" '+(row.status==='阻塞'?'':'hidden')+'>关键阻塞原因<input name="block" maxlength="160" '+(row.status==='阻塞'?'required':'disabled')+' value="'+h(c.block)+'"></label>';
+}
 function taskFields(c,row){
   let form=field('任务名称','<input name="name" required maxlength="80" value="'+h(c.name)+'">')+
     '<fieldset class="task-owner-field"><legend>负责人</legend><div class="skill-roster">'+taskOwnerChoices(c)+'</div></fieldset>';
@@ -112,10 +118,7 @@ function taskFields(c,row){
     form+='<p class="task-state-note">子任务汇总 · '+h(row.status)+'</p>';
     if(row.blocked.length)form+='<ul class="task-cause-list">'+row.blocked.map(id=>'<li>'+h(findCard(id).name+' · '+findCard(id).block)+'</li>').join('')+'</ul>';
   }else{
-    form+=field('状态','<select name="status">'+Object.keys(taskStateStyles).map(state=>
-      '<option value="'+state+'" '+(row.status===state?'selected ':'')+(row.waiting.length&&state!=='未开始'?'disabled':'')+'>'+state+'</option>'
-    ).join('')+'</select>');
-    form+='<label class="field task-block-field" '+(row.status==='阻塞'?'':'hidden')+'>关键阻塞原因<input name="block" maxlength="160" '+(row.status==='阻塞'?'required':'disabled')+' value="'+h(c.block)+'"></label>';
+    form+=taskStateFields(c,row);
   }
   if(row.waiting.length)form+='<p class="task-state-note">'+h('前置未完成：'+taskNames(row.waiting)+(row.children.length?'':row.conflict?'。修改状态时请选择「未开始」；也可以保留现状并编辑其他信息。':'。当前仅可设为「未开始」。'))+'</p>';
   form+=field('截止日期（选填）','<input type="date" name="due" value="'+h(c.due)+'">')+
@@ -139,6 +142,7 @@ function render(){
   const surf=document.querySelector('.surface');
   if(surf){surf.dataset.space=surfaceId;surf.scrollTo(...offset)}
   if(view==='skills')drawSkillLines();
+  paintCardSelection();
 }
 function taskSubtree(id){
   const ids=new Set([id]);
@@ -198,7 +202,7 @@ document.addEventListener('change',e=>{
     const input=e.target.form.elements.branchName,newBranch=e.target.value==='$new';
     input.closest('label').hidden=!newBranch;input.disabled=!newBranch;input.required=newBranch;
   }
-  if(e.target.matches('form[data-card] select[name=status], .task-create select[name=status]')){
+  if(e.target.matches('form[data-card] select[name=status], .task-create select[name=status], #quick-progress select[name=status]')){
     const block=e.target.form.elements.block,required=e.target.value==='阻塞';
     block.disabled=!required;block.required=required;block.closest('label').hidden=!required;
     block.setCustomValidity('');

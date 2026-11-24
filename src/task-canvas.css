@@ -8,10 +8,10 @@
 .tc-face{padding:2px 2px 1px;min-width:0;max-width:none;gap:5px;line-height:1.3;border-radius:4px}
 .tc-face:hover{background:transparent;border-color:transparent}
 .tc-face-top{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;justify-content:space-between}
-.tc-face .tc-state{font-size:11px;line-height:1.35;color:#625f70}
-.tc-face .tc-state.done{color:#397455}.tc-face .tc-state.active{color:#825d15}
-.tc-blocked>.tc-heading .tc-state,.tc-face .tc-state.blocked{color:#a5483c}
-.tc-face .tc-child-count{font-size:10px;font-weight:400;color:#777082}
+.tc-title-block .tc-state{font-size:11px;line-height:1.35;color:#625f70}
+.tc-title-block .tc-state.done{color:#397455}.tc-title-block .tc-state.active{color:#825d15}
+.tc-blocked>.tc-heading .tc-state,.tc-title-block .tc-state.blocked{color:#a5483c}
+.tc-title-block .tc-child-count{font-size:10px;font-weight:400;color:#777082}
 .tc-face strong{font-size:16px;font-weight:650;line-height:1.35}
 .tc-node>.task-progress{flex:none;height:6px;margin:4px 12px 5px}
 .tc-meta{padding:2px 18px 8px 11px;gap:4px 10px;align-items:center}

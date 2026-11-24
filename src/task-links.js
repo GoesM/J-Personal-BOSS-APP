@@ -12,11 +12,10 @@ function taskLinkEditor(index=-1,from='',to=''){
   const pairs=cards.map(c=>[c.id,taskPathLabel(c)]);
   from=existing?.from||from||cards[0].id;
   to=existing?.to||to||cards.find(c=>c.id!==from).id;
-  dialog.innerHTML='<form id="tc-edge-form" data-index="'+index+'"><h2>'+ (existing?'编辑任务关系':'新建任务关系')+'</h2>'+
-    field('关系类型','<select name="kind">'+options([['dependency','前置依赖 →'],['related','相关关系 —']],existing?.kind||'dependency')+'</select>')+
+  dialog.innerHTML='<form id="tc-edge-form" data-index="'+index+'"><h2>'+ (existing?'编辑前置依赖':'新建前置依赖')+'</h2>'+
     field('起点','<select name="from">'+options(pairs,from)+'</select>')+
     field('终点','<select name="to">'+options(pairs,to)+'</select>')+
-    field('关系名称（选填）','<input name="label" maxlength="80" value="'+h(existing?.label)+'" placeholder="例如：共用验收标准">')+
+    field('关系名称（选填）','<input name="label" maxlength="80" value="'+h(existing?.label)+'" placeholder="例如：验收通过后交付">')+
     '<p class="tc-edge-guide"></p><p class="tc-edge-error" role="alert"></p><footer>'+
     (existing?button('tc-edge-delete','删除关系',String(index),'danger'):'')+button('cancel','取消')+'<button class="primary">保存</button></footer></form>';
   describeTaskLink();
@@ -25,17 +24,17 @@ function taskLinkEditor(index=-1,from='',to=''){
 function describeTaskLink(){
   const form=dialog.querySelector('#tc-edge-form');
   if(!form)return;
-  const {kind,from,to}=form.elements;
+  const {from,to}=form.elements;
   const a=findCard(from.value),b=findCard(to.value);
-  form.querySelector('.tc-edge-guide').textContent=kind.value==='dependency'?'「'+a.name+'」完成后，「'+b.name+'」才可以开始。':'此关系用于说明两项任务的关联，双方均可独立推进。';
+  form.querySelector('.tc-edge-guide').textContent='「'+a.name+'」完成后，「'+b.name+'」才可以开始。';
   form.querySelector('.tc-edge-error').textContent='';
 }
 document.addEventListener('change',e=>{if(e.target.closest('#tc-edge-form'))describeTaskLink()});
 document.addEventListener('submit',e=>{
   if(e.target.id!=='tc-edge-form')return;
   e.preventDefault();
-  const form=e.target,{from,to,kind,label}=form.elements,index=Number(form.dataset.index);
-  const edge={from:from.value,to:to.value,kind:kind.value,label:label.value.trim()};
+  const form=e.target,{from,to,label}=form.elements,index=Number(form.dataset.index);
+  const edge={from:from.value,to:to.value,kind:'dependency',label:label.value.trim()};
   const proposed=[...model.taskEdges];
   if(index<0)proposed.push(edge);else proposed[index]=edge;
   try{new TaskGraph({...model,taskEdges:proposed})}
@@ -114,11 +113,11 @@ function drawTaskEdges(world){
   groupWireLanes(rows,records);
   const channels=[];
   const lines=rows.map(row=>{
-    const {edge,index}=row,related=edge.kind==='related',g=routeVisibleWire(row,records,channels);
+    const {edge,index}=row,g=routeVisibleWire(row,records,channels);
     const projected=edge.from!==row.from||edge.to!==row.to;
-    const title=findCard(edge.from).name+(related?' — ':' → ')+findCard(edge.to).name+(edge.label?' · '+edge.label:'');
-    return '<g data-act="tc-edge-edit" data-id="'+index+'" data-projected="'+projected+'" class="'+(related?'related':'dependency')+'" tabindex="0" role="button" aria-label="'+h('编辑关系：'+title)+'"><title>'+h(title)+'</title>'+
-      '<path class="tc-edge-hit" d="'+g.d+'"/><path class="tc-edge-line" d="'+g.d+'" '+(related?'':'marker-end="url(#tc-arrowhead)"')+'/>'+
+    const title=findCard(edge.from).name+' → '+findCard(edge.to).name+(edge.label?' · '+edge.label:'');
+    return '<g data-act="tc-edge-edit" data-id="'+index+'" data-projected="'+projected+'" class="dependency" tabindex="0" role="button" aria-label="'+h('编辑关系：'+title)+'"><title>'+h(title)+'</title>'+
+      '<path class="tc-edge-hit" d="'+g.d+'"/><path class="tc-edge-line" d="'+g.d+'" marker-end="url(#tc-arrowhead)"/>'+
       (edge.label?'<text x="'+g.label.x+'" y="'+(g.label.y-6)+'" text-anchor="middle">'+h(edge.label.length>22?edge.label.slice(0,21)+'…':edge.label)+'</text>':'')+'</g>';
   }).join('');
   svg.innerHTML='<defs><marker id="tc-arrowhead" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#75669a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'+lines;
