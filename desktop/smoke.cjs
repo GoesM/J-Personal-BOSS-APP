@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 async function run(win,seedUsage){
   const evaluate=async code=>{
+    if(process.env.LEADER_SMOKE_TRACE)console.log(code.trim().slice(0,95));
     try{return await win.webContents.executeJavaScript(code)}
     catch(err){
       const page=await win.webContents.executeJavaScript('document.body.innerText.slice(0,600)');
@@ -76,7 +77,7 @@ async function run(win,seedUsage){
     for(const [key,val] of Object.entries(${JSON.stringify({name,...extras})})) f.elements.namedItem(key).value=val;
     f.requestSubmit();
   }`);
-  await evaluate("window.smokeErrors=[];window.addEventListener('error',e=>smokeErrors.push(e.error?.stack||e.message))");
+  await evaluate("window.alert=message=>{throw Error('Unexpected dialog: '+message)};window.smokeErrors=[];window.addEventListener('error',e=>smokeErrors.push(e.error?.stack||e.message))");
   await click('choose-dir');
   for(let i=0;i<100 && !(await evaluate('Boolean(session.dir)'));i++)await new Promise(r=>setTimeout(r,50));
   assert.ok(await evaluate('session.dir'));
@@ -189,8 +190,23 @@ async function run(win,seedUsage){
       await click('tc-toggle',id);
     assert.equal(await evaluate('board.querySelector('+JSON.stringify(selector)+').getAttribute("aria-expanded")'),String(on));
   }
+  await click('appearance');
+  assert.equal(await evaluate("dialog.querySelectorAll('[data-persona]').length"),16);
+  await evaluate("dialog.querySelector('[data-persona=ENFP]').click()");
+  assert.equal(await evaluate("window.leader.appearance().value.selected"),'ENFP');
+  async function rightClickNew(selector){
+    await evaluate("(()=>{const surface=board.querySelector("+JSON.stringify(selector)+"),r=surface.getBoundingClientRect();surface.dispatchEvent(new MouseEvent('contextmenu',{clientX:r.left+112,clientY:r.top+88,bubbles:true,cancelable:true}));document.querySelector('.canvas-menu [value=create]').click()})()");
+  }
+  await rightClickNew('.tc-surface');
+  await evaluate("const fp=dialog.querySelector('form'),rp=fp.querySelector('.roster-picker');if(rp.open)throw Error('名单应默认收起');const heading=rp.querySelector('summary');for(const dy of [100,-100,100]){heading.dispatchEvent(new WheelEvent('wheel',{deltaY:dy,bubbles:true,cancelable:true}));if(rp.open!==(dy>0))throw Error('滚轮收展失败')}const query=rp.querySelector('[type=search]');query.value='成员甲';query.dispatchEvent(new Event('input',{bubbles:true}));rp.querySelector('.roster-row:not([hidden]) input').click();query.value='成员乙';query.dispatchEvent(new Event('input',{bubbles:true}));rp.querySelector('.roster-row:not([hidden]) input').click();fp.elements.name.value='右键测试';fp.requestSubmit()");
+  assert.equal(await evaluate("localCards()[0].owners.length"),2);
+  const placed=await evaluate("localCards()[0].canvasPosition");assert.ok(Math.abs(placed.x-88)<=1&&Math.abs(placed.y-64)<=1);
+  const rightId=await evaluate('localCards()[0].id');await click('tc-name',rightId);
+  await evaluate("const rename=board.querySelector('.tc-rename');rename.value='已改名';rename.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
+  assert.equal(await evaluate('window.leader.state().value.model.cards[0].name'),'已改名');
+  await shortcut(tcFace(rightId),'Delete');await evaluate("dialog.querySelector('#dialogform').requestSubmit()");
   await createTask('new',main,'任务甲','推进中',true);
-  await click('skills');await expectHeading('团队技能树');await click('skill-add');await submit('项目评审',{note:'评估里程碑与交付质量'});
+  await click('skills');await expectHeading('团队技能树');await rightClickNew('.skill-surface');await submit('项目评审',{note:'评估里程碑与交付质量'});
   const skill=await evaluate('Object.keys(model.skills)[0]'),person=await evaluate('model.people[0].id');
   assert.ok(await evaluate("board.querySelector('.skill-vertex.vacant').textContent.includes('掌握 · 待分配')"));
 
@@ -222,7 +238,7 @@ async function run(win,seedUsage){
   await evaluate(`board.querySelector('${toggleSelector}').click()`);
   assert.equal(await evaluate(`board.querySelector('${toggleSelector}').textContent.trim()`),'−');
   await setPeopleMode('compact');
-  assert.equal(await evaluate("board.querySelector('.tc-face').getAttribute('aria-expanded')"),'true');
+  assert.equal(await evaluate("board.querySelector('[data-act=tc-toggle]').getAttribute('aria-expanded')"),'true');
   assert.equal(await evaluate("!!board.querySelector('.tc-person .member-avatar')"),false);
   await evaluate(`board.querySelector('${toggleSelector}').click()`);
   await setPeopleMode('avatars');
@@ -281,10 +297,15 @@ async function run(win,seedUsage){
   await click('skill-open',skill);
   await click('skill-port',skill);await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
   assert.equal(await evaluate('source'),null);
+  await click('skill-fit');
   const port=await point('[data-vertex="'+skill+'"] .skill-port'),target=await point(face(otherSkill));
   await gesture(port,target);
   assert.equal(await evaluate('model.skillEdges.length'),1);
-  await clickDrawnEdge('.skill-wires [data-act=skill-edge-edit]');
+  await clickDrawnEdge('.skill-wires [data-act=skill-wire]');
+  assert.ok(await evaluate("!!board.querySelector('.skill-wires .wire-selected')&&!dialog.open"));
+  await shortcut('.skill-wires .wire-selected','Delete');assert.equal(await evaluate('model.skillEdges.length'),0);
+  await click('skill-port',skill);await click('skill-open',otherSkill);
+  await evaluate("board.querySelector('[data-act=skill-wire]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
   assert.equal(await evaluate("dialog.querySelector('form')?.id"),'skill-edge');
   await evaluate("dialog.querySelector('[name=label]').value='包含';dialog.querySelector('form').requestSubmit()");
   assert.equal(await evaluate("board.querySelector('.skill-wires text').textContent"),'包含');
@@ -341,7 +362,7 @@ async function run(win,seedUsage){
   const original=await point(tcFace(predecessor));await gesture(original,{x:original.x+15,y:original.y+35});
   assert.ok(await evaluate('Number.isFinite(model.cards[1].canvasPosition.y)'));
   await gesture(await point('[data-task="'+predecessor+'"] .tc-port'),await point(tcFace(task)));
-  await evaluate("dialog.querySelector('#tc-edge-form').requestSubmit()");
+  assert.ok(await evaluate("!dialog.open&&model.taskEdges[0].from===model.cards[1].id&&model.taskEdges[0].to===model.cards[0].id"));
   assert.equal(await evaluate('model.cards[0].status'),'推进中');
   assert.ok(await evaluate("board.querySelector('.task-conflicts').textContent.includes('前置任务')"));
   await click('task-fix',task);
@@ -364,11 +385,9 @@ async function run(win,seedUsage){
   await click('tc-owner',task);await evaluate("dialog.querySelectorAll('input[name=owner]').forEach(el=>el.checked=true);dialog.querySelector('form').requestSubmit()");
   await click('tc-edit',task);await setStatus('推进中');
   await click('tc-port',task);await click('tc-port',predecessor);
-  await evaluate("dialog.querySelector('#tc-edge-form').requestSubmit()");
-  assert.ok(await evaluate("dialog.open && dialog.querySelector('.tc-edge-error').textContent.includes('循环')"));
-  await click('cancel');await clickDrawnEdge('.tc-wires .dependency');
-  await evaluate("const ef=dialog.querySelector('#tc-edge-form');ef.elements.label.value='交付前置';ef.requestSubmit()");
-  assert.equal(await evaluate("board.querySelector('.tc-wires .dependency text').textContent"),'交付前置');
+  assert.ok(await evaluate("!dialog.open && document.querySelector('#msg').textContent.includes('循环')"));
+  await clickDrawnEdge('.tc-wires .dependency');
+  assert.ok(await evaluate("!!board.querySelector('.tc-wires .wire-selected')&&!board.querySelector('.tc-wires text')&&!dialog.open"));
   assert.equal(await evaluate('model.taskEdges.length'),1);
   await evaluate("const input=board.querySelector('.task-search input');input.value='任务甲';input.dispatchEvent(new Event('input',{bubbles:true}));board.querySelector('[data-task-result]').click()");
   assert.equal(await evaluate("document.activeElement.closest('[data-task]').dataset.task"),task);
@@ -410,11 +429,10 @@ async function run(win,seedUsage){
   await expandTask(parentTask,false);
   await click('tc-port',standalone);
   await evaluate(`{const input=board.querySelector('.task-search input');input.value='子项检查';input.dispatchEvent(new Event('input',{bubbles:true}));board.querySelector('[data-task-result="${childTask}"]').click()}`);
-  assert.deepEqual(await evaluate("Array.from(dialog.querySelectorAll('select[name=from],select[name=to]'),s=>s.value)"),[standalone,childTask]);
-  await evaluate("const rel=dialog.querySelector('#tc-edge-form');rel.requestSubmit()");
+  assert.deepEqual(await evaluate("model.taskEdges.slice(-1).map(e=>[e.from,e.to])[0]"),[standalone,childTask]);
   await clickDrawnEdge('.tc-wires [data-projected=true]');
-  assert.equal(await evaluate("dialog.querySelector('#tc-edge-form [name=to]').value"),childTask);
-  await click('tc-edge-delete');
+  await shortcut('.tc-wires .wire-selected','Delete');
+  assert.ok(await evaluate("!model.taskEdges.some(e=>e.from==="+JSON.stringify(standalone)+")"));
   await expandTask(parentTask);
   await click('child',parentTask);
   await evaluate("const fNewBranch=dialog.querySelector('#dialogform');fNewBranch.elements.name.value='并行检查';fNewBranch.elements.status.value='阻塞';fNewBranch.elements.status.dispatchEvent(new Event('change',{bubbles:true}));fNewBranch.elements.block.value='等待联签';fNewBranch.elements.branch.value='$new';fNewBranch.elements.branch.dispatchEvent(new Event('change',{bubbles:true}));fNewBranch.elements.branchName.value='并行验证';fNewBranch.requestSubmit()");
@@ -481,10 +499,11 @@ async function run(win,seedUsage){
   const oldPos=await xy(secondChild),rev=await evaluate('session.revision');
   await click('skill-open',firstChild);
   assert.notDeepEqual(await xy(secondChild),oldPos,'sibling should temporarily yield');
+  const openedView=await evaluate('[cameraX,cameraY,skillZoom]');
   await click('skill-enter',firstChild);
   await click('skill-back');
   assert.equal(await evaluate('skillLevel'),null,'nested focus returns to originating canvas');
-  assert.deepEqual(await evaluate('[cameraX,cameraY,skillZoom]'),rootView);
+  assert.deepEqual(await evaluate('[cameraX,cameraY,skillZoom]'),openedView);
   assert.ok(await evaluate("expandedSkills.size===2"));
   await click('skill-open',firstChild);
   assert.deepEqual(await xy(secondChild),oldPos);

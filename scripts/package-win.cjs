@@ -16,11 +16,11 @@ fs.cpSync(dist,packageDir,{recursive:true,filter:source=>path.basename(source)!=
 fs.renameSync(path.join(packageDir,'electron.exe'),path.join(packageDir,'J人团队Leader.exe'));
 const appDir=path.join(packageDir,'resources','app');
 fs.mkdirSync(appDir,{recursive:true});
-for(const folder of ['src','desktop']){
+for(const folder of ['src','desktop','src/team-icons']){
   const dest=path.join(appDir,folder);
-  fs.mkdirSync(dest);
-  for(const file of fs.readdirSync(path.join(root,folder))){
-    fs.copyFileSync(path.join(root,folder,file),path.join(dest,file));
+  fs.mkdirSync(dest,{recursive:true});
+  for(const file of fs.readdirSync(path.join(root,folder),{withFileTypes:true})){
+    if(file.isFile())fs.copyFileSync(path.join(root,folder,file.name),path.join(dest,file.name));
   }
 }
 fs.copyFileSync(path.join(root,'package.json'),path.join(appDir,'package.json'));

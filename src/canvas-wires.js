@@ -123,7 +123,9 @@ document.addEventListener('keydown',event=>{
   if(event.key!=='Enter'&&event.key!==' ')return;
   const edge=event.target.closest?.('.tc-wires g[data-act],.skill-wires g[data-act]');
   if(!edge||dialog.open)return;
-  event.preventDefault();edge.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  event.preventDefault();
+  if(edge.dataset.act==='skill-wire'&&event.key==='Enter'){editEdge(Number(edge.dataset.id));return}
+  edge.dispatchEvent(new MouseEvent('click',{bubbles:true}));
 });
 function measureWireNodes(nodes,origin,zoom,groupClass,header){
   const records=new Map();

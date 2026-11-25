@@ -41,6 +41,7 @@ function visiblePickedCard(){
   return board.querySelector('['+attr+'="'+CSS.escape(pickedCard.id)+'"]');
 }
 function paintCardSelection(){
+  closeCanvasMenu();
   const el=visiblePickedCard();
   board.querySelector('.canvas-picked')?.classList.remove('canvas-picked');
   el?.classList.add('canvas-picked');
@@ -52,10 +53,13 @@ function pickCardElement(el){
   paintCardSelection();
 }
 document.addEventListener('pointerdown',e=>{
-  if(e.button===0&&e.target.closest('.skill-surface,.tc-surface'))pickCardElement(e.target.closest(cardSelector));
+  if(e.button===0&&e.target.closest('.skill-surface,.tc-surface')){
+    clearCanvasWire();pickCardElement(e.target.closest(wireSelector)?null:e.target.closest(cardSelector));
+  }
 },true);
 document.addEventListener('focusin',e=>{
-  const el=e.target.closest(cardSelector);if(el)pickCardElement(el);
+  if(e.target.closest(wireSelector))return;
+  clearCanvasWire();const el=e.target.closest(cardSelector);if(el)pickCardElement(el);
 });
 function copyCanvasCard(kind,id){
   const skill=kind==='skill',ids=skill?new Set(skillIndex.subtree(id)):taskSubtree(id);
@@ -116,6 +120,8 @@ document.addEventListener('keydown',e=>{
   const kind=canvasKind();
   if(!kind||dialog.open||e.isComposing||e.altKey||e.shiftKey||e.metaKey||taskPan||skillGesture)return;
   if(document.activeElement?.closest('input,textarea,select,[contenteditable=true]')||e.target.closest?.('input,textarea,select,[contenteditable=true]')||!getSelection().isCollapsed)return;
+  const wire=e.target.closest?.(wireSelector)??board.querySelector('.wire-selected');
+  if(wire&&e.key==='Delete'&&!e.ctrlKey){e.preventDefault();if(!e.repeat)deleteCanvasWire(wire);return}
   if(e.target.closest?.('.tc-wires,.skill-wires'))return;
   if(e.target.closest?.('button,a,[role=button]')&&!e.target.closest(cardSelector))return;
   const card=e.target.closest?.(cardSelector);

@@ -68,14 +68,14 @@ function renderWorkspace(){
   if(!session.dir){
     board.innerHTML='<main class="startup">'+pageHeading('团队 Leader','本地团队工作区')+
       '<section><h2>选择数据目录</h2><p>选择一个本地文件夹，存放团队、项目和成员档案。选择已有的数据目录即可继续工作。</p>'+
-      (session.error?'<p class="danger">'+h(session.error)+'</p>':'')+button('choose-dir','选择数据目录','','primary')+'</section></main>';return;
+      (session.error?'<p class="danger">'+h(session.error)+'</p>':'')+button('choose-dir','选择数据目录','','primary')+button('appearance','选择应用图标')+'</section></main>';return;
   }
   const s=current(), people=view==='people',teams=view==='teams',usage=view==='usage',canvas=view==='canvas'||view==='task-canvas',skills=view==='skills';
   const nav=session.active?'<label class="team-label">当前团队<select id="team-picker">'+options(session.teams.map(t=>[t.id,t.name]),session.active)+'</select></label>'+
     navButton('people','成员管理','people','',people)+navButton('skills','团队技能树','domain','',skills)+navButton('usage','智能体用量','activity','',usage)+'<small>项目</small>'+
     model.spaces.map(item=>navButton('space',item.name,'project',item.id,canvas&&item.id===spaceId)).join('')+
     navButton('space-new','新建项目','add'):'';
-  const sidebar='<aside class="side"><div class="brand">'+brandMark()+'团队 Leader</div>'+nav+
+  const sidebar='<aside class="side"><button type="button" class="brand persona-brand" data-act="appearance" title="选择应用图标"><img src="team-icons/'+personas.selected+'.png" alt="">团队 Leader</button>'+nav+
     '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside>';
   if(canvas&&s){
     board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+taskCanvasView()+'</main></div>';return;
@@ -173,6 +173,7 @@ function submitWorkspace(values){
   dialog.close();management=null;render();
 }
 function handleWorkspaceClick(act,id){
+  if(act==='appearance'){openAppearance();return true}
   if(act==='usage' || act==='usage-range'){
     if(!discardDraft())return true;
     view='usage';loadUsage(act==='usage-range'?id:usageRange);return true;

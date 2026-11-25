@@ -6,55 +6,24 @@ function taskPathLabel(c){
   for(let chain=locationOf(c.id);chain?.parent;chain=locationOf(chain.parent))names.unshift(findCard(chain.parent).name);
   return names.join(' / ');
 }
-function taskLinkEditor(index=-1,from='',to=''){
-  const existing=model.taskEdges[index],cards=localCards();
-  if(cards.length<2){notify('请先创建两张任务卡');return}
-  const pairs=cards.map(c=>[c.id,taskPathLabel(c)]);
-  from=existing?.from||from||cards[0].id;
-  to=existing?.to||to||cards.find(c=>c.id!==from).id;
-  dialog.innerHTML='<form id="tc-edge-form" data-index="'+index+'"><h2>'+ (existing?'编辑前置依赖':'新建前置依赖')+'</h2>'+
-    field('起点','<select name="from">'+options(pairs,from)+'</select>')+
-    field('终点','<select name="to">'+options(pairs,to)+'</select>')+
-    field('关系名称（选填）','<input name="label" maxlength="80" value="'+h(existing?.label)+'" placeholder="例如：验收通过后交付">')+
-    '<p class="tc-edge-guide"></p><p class="tc-edge-error" role="alert"></p><footer>'+
-    (existing?button('tc-edge-delete','删除关系',String(index),'danger'):'')+button('cancel','取消')+'<button class="primary">保存</button></footer></form>';
-  describeTaskLink();
-  if(!dialog.open)dialog.showModal();
+function connectTasks(from,to){
+  taskLinkStart=null;
+  const edges=[...model.taskEdges,{from,to,kind:'dependency',label:''}];
+  try{new TaskGraph({...model,taskEdges:edges})}
+  catch(error){render();notify(error.message);return}
+  model.taskEdges=edges;save();render();
 }
-function describeTaskLink(){
-  const form=dialog.querySelector('#tc-edge-form');
-  if(!form)return;
-  const {from,to}=form.elements;
-  const a=findCard(from.value),b=findCard(to.value);
-  form.querySelector('.tc-edge-guide').textContent='「'+a.name+'」完成后，「'+b.name+'」才可以开始。';
-  form.querySelector('.tc-edge-error').textContent='';
-}
-document.addEventListener('change',e=>{if(e.target.closest('#tc-edge-form'))describeTaskLink()});
-document.addEventListener('submit',e=>{
-  if(e.target.id!=='tc-edge-form')return;
-  e.preventDefault();
-  const form=e.target,{from,to,label}=form.elements,index=Number(form.dataset.index);
-  const edge={from:from.value,to:to.value,kind:'dependency',label:label.value.trim()};
-  const proposed=[...model.taskEdges];
-  if(index<0)proposed.push(edge);else proposed[index]=edge;
-  try{new TaskGraph({...model,taskEdges:proposed})}
-  catch(error){form.querySelector('.tc-edge-error').textContent=error.message;return}
-  model.taskEdges=proposed;save();dialog.close();render();
-});
 function pickTaskPort(id){
   if(taskLinkStart===id){taskLinkStart=null;render();return}
   if(taskLinkStart){
-    const from=taskLinkStart;taskLinkStart=null;render();taskLinkEditor(-1,from,id);return;
+    connectTasks(taskLinkStart,id);return;
   }
   taskLinkStart=id;render();
 }
 function handleTaskLinkAction(act,id){
   if(act==='tc-port'){pickTaskPort(id);return true}
   if(act==='tc-link-stop'){taskLinkStart=null;render();return true}
-  if(act==='tc-edge-edit'){taskLinkEditor(Number(id));return true}
-  if(act==='tc-edge-delete'){
-    model.taskEdges.splice(Number(id),1);save();dialog.close();render();return true;
-  }
+  if(act==='tc-wire'){selectCanvasWire('task',id);return true}
   return false;
 }
 
@@ -115,10 +84,9 @@ function drawTaskEdges(world){
   const lines=rows.map(row=>{
     const {edge,index}=row,g=routeVisibleWire(row,records,channels);
     const projected=edge.from!==row.from||edge.to!==row.to;
-    const title=findCard(edge.from).name+' → '+findCard(edge.to).name+(edge.label?' · '+edge.label:'');
-    return '<g data-act="tc-edge-edit" data-id="'+index+'" data-projected="'+projected+'" class="dependency" tabindex="0" role="button" aria-label="'+h('编辑关系：'+title)+'"><title>'+h(title)+'</title>'+
-      '<path class="tc-edge-hit" d="'+g.d+'"/><path class="tc-edge-line" d="'+g.d+'" marker-end="url(#tc-arrowhead)"/>'+
-      (edge.label?'<text x="'+g.label.x+'" y="'+(g.label.y-6)+'" text-anchor="middle">'+h(edge.label.length>22?edge.label.slice(0,21)+'…':edge.label)+'</text>':'')+'</g>';
+    const title=findCard(edge.from).name+' → '+findCard(edge.to).name;
+    return '<g data-act="tc-wire" data-id="'+index+'" data-projected="'+projected+'" class="dependency" tabindex="0" role="button" aria-pressed="false" aria-label="'+h(title)+'">'+
+      '<path class="tc-edge-hit" d="'+g.d+'"/><path class="tc-edge-line" d="'+g.d+'" marker-end="url(#tc-arrowhead)"/></g>';
   }).join('');
   svg.innerHTML='<defs><marker id="tc-arrowhead" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#75669a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>'+lines;
 }

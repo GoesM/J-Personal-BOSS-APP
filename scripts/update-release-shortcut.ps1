@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Executable)
+﻿param([Parameter(Mandatory)][string]$Executable)
 
 $ErrorActionPreference = 'Stop'
 $exe = Get-Item -LiteralPath $Executable
@@ -14,6 +14,15 @@ try {
     $link = $shell.CreateShortcut($temporary)
     $link.TargetPath = $exe.FullName
     $link.WorkingDirectory = $exe.DirectoryName
+    $icon = Join-Path $exe.DirectoryName 'resources/app/src/team-icons/INTJ.ico'
+    if ([IO.File]::Exists($shortcut)) {
+        $previousIcon = ($shell.CreateShortcut($shortcut).IconLocation -replace ',\s*-?\d+$','').Trim('"')
+        if ([IO.Path]::GetFileName($previousIcon) -match '^[EI][NS][FT][JP]\.ico$') {
+            $icon = Join-Path $exe.DirectoryName ('resources/app/src/team-icons/' + [IO.Path]::GetFileName($previousIcon))
+        }
+    }
+    if (!(Test-Path -LiteralPath $icon -PathType Leaf)) { throw "Missing shortcut icon: $icon" }
+    $link.IconLocation = $icon + ',0'
     $link.Save()
 
     $saved = $shell.CreateShortcut($temporary)
@@ -42,7 +51,7 @@ try {
             )) { continue }
             $entry.TargetPath = $exe.FullName
             $entry.WorkingDirectory = $exe.DirectoryName
-            if ($entry.IconLocation -like "$old,*") { $entry.IconLocation = $exe.FullName + ',0' }
+            $entry.IconLocation = $icon + ',0'
             $entry.Save()
             if ($shell.CreateShortcut($item.FullName).TargetPath -ne $exe.FullName) { throw 'Desktop shortcut verification failed' }
             $updated++

@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage,nativeImage}=require('electron');
+const {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage,nativeImage,shell}=require('electron');
 const {settingsFile,prepare,complete}=require('./member-agent.cjs');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {randomUUID}=require('node:crypto');
@@ -41,6 +41,23 @@ function launch(){
   try{
     if(fs.existsSync(config))openDirectory(JSON.parse(fs.readFileSync(config,'utf8')).directory,false,false);
   }catch(e){startError='原目录打开失败。'+e.message}
+  const {appearance,syncIcons,directory,types}=require('./appearance.cjs');
+  const profile=app.getPath('userData'),appearancePrefs=appearance(profile);
+  const iconPath=id=>path.join(directory,id+'.png');
+  const executable=process.execPath;
+  const release=smoke?testRoot:app.isPackaged?path.dirname(path.dirname(executable)):path.join(__dirname,'../release');
+  const desktops=smoke?[testRoot]:[app.getPath('desktop'),...(process.env.PUBLIC?[path.join(process.env.PUBLIC,'Desktop')]:[])];
+  if(smoke&&process.platform==='win32')shell.writeShortcutLink(path.join(testRoot,'J人团队Leader.lnk'),{target:executable});
+  sync('appearance:get',()=>({selected:appearancePrefs.read(),types}));
+  sync('appearance:set',id=>{
+    appearancePrefs.save(id);win.setIcon(iconPath(id));
+    let missed=0;
+    if(process.platform==='win32'){
+      try{missed=syncIcons(shell,{release,desktops,exe:app.isPackaged||smoke?executable:path.join(release,'J人团队Leader.exe'),profile},id)}
+      catch{missed=1}
+    }
+    return {selected:id,missed};
+  });
   sync('library:state',state);
   ipcMain.handle('library:avatars',(e,args)=>{
     try{
@@ -101,7 +118,7 @@ function launch(){
     }catch(err){return {ok:false,error:err.message}}
   });
   Menu.setApplicationMenu(null);
-  win=new BrowserWindow({width:1350,height:870,minWidth:780,minHeight:560,show:!smoke,backgroundColor:'#f6f6f0',
+  win=new BrowserWindow({icon:iconPath(appearancePrefs.read()),width:1350,height:870,minWidth:780,minHeight:560,show:!smoke,backgroundColor:'#f6f6f0',
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('will-navigate',(event,url)=>{if(url!==entryUrl)event.preventDefault()});
@@ -115,6 +132,8 @@ function launch(){
           record(library.db,library.active,'map',{base:'https://api.deepseek.com',model:'deepseek-flash'},
             {prompt_tokens:[7100,3200,14800,5300,4200,8100,1700][day],completion_tokens:350},Date.now()-day*86400000);
       });
+      if(process.platform==='win32'&&!shell.readShortcutLink(path.join(testRoot,'J人团队Leader.lnk')).icon.endsWith('ENFP.ico'))throw Error('形象快捷方式验证失败');
+      if(appearancePrefs.read()!=='ENFP')throw Error('图标偏好验证失败');
       library.close();library=null;
       openDirectory(JSON.parse(fs.readFileSync(config,'utf8')).directory,false,false);
       if(library.state().teams.length!==1||library.state().model.people[0]?.name!=='成员甲')throw Error('重启读取失败');

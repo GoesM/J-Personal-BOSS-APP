@@ -113,7 +113,7 @@ function taskStateFields(c,row){
 }
 function taskFields(c,row){
   let form=field('任务名称','<input name="name" required maxlength="80" value="'+h(c.name)+'">')+
-    '<fieldset class="task-owner-field"><legend>负责人</legend><div class="skill-roster">'+taskOwnerChoices(c)+'</div></fieldset>';
+    rosterPicker('负责人','owner',model.people.filter(p=>p.status==='在队'||c.owners.includes(p.id)),new Set(c.owners));
   if(row.children.length){
     form+='<p class="task-state-note">子任务汇总 · '+h(row.status)+'</p>';
     if(row.blocked.length)form+='<ul class="task-cause-list">'+row.blocked.map(id=>'<li>'+h(findCard(id).name+' · '+findCard(id).block)+'</li>').join('')+'</ul>';
@@ -250,6 +250,8 @@ document.addEventListener('submit',e=>{
       dest={id:uid(),space:spaceId,parent:id,name:name||'子任务',order:[]};
       model.chains.push(dest);
     }
+    const point=formCanvasPoint(f,dest);
+    if(point)c.canvasPosition=point;
     model.cards.push(c);if(dest)dest.order.push(c.id);
     if(child)taskOpen.add(id);
     dialog.close();save();render();locateTask(c.id);return;

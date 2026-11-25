@@ -6,7 +6,6 @@
 .skill-wires .relation{pointer-events:none}
 .skill-wires .edge-hit{vector-effect:non-scaling-stroke}
 .skill-wires g:focus-visible text,.tc-wires g:focus-visible text{fill:#483570}
-.tc-wires text{fill:#504867;stroke:#faf9fd;stroke-width:4px;paint-order:stroke;font-size:12px;pointer-events:auto;cursor:pointer}
 .tc-wire-preview{stroke:#856bc7;stroke-dasharray:4 4}
 .tc-row{position:relative;min-height:25px;min-width:180px}
 .tc-row>.tc-node{position:absolute}
@@ -17,7 +16,6 @@
 .tc-moving>.tc-heading .tc-face{cursor:grabbing}
 .tc-port{border:0;background:transparent;width:23px;padding:2px 0;cursor:crosshair;color:#6b5c95;touch-action:none}
 .tc-detail-actions{display:flex;flex-wrap:wrap;gap:4px}
-.tc-edge-guide,.tc-edge-error{margin:8px 0;color:#625a74;font-size:13px}.tc-edge-error{color:#a23835}
 .tc-link-hint{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:5;display:flex;gap:8px;align-items:center;background:#352e48;color:white;padding:5px 10px;border-radius:8px;max-width:90%;font-size:12px}
 .tc-link-hint button{padding:2px 6px}
 .legend-idle:before{background:#acacb6}

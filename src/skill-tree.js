@@ -113,7 +113,7 @@ function drawSkillLines(){
     const paths=items.map(row=>{
       const {edge,index}=row,g=routeVisibleWire(row,records,channels);
       const title=model.skills[edge.from].name+(edge.undirected?' — ':' → ')+model.skills[edge.to].name+(edge.label?' · '+edge.label:'');
-      return '<g data-act="skill-edge-edit" data-id="'+index+'" data-projected="'+(row.from!==edge.from||row.to!==edge.to)+'" tabindex="0" role="button" aria-label="'+h('编辑关系：'+title)+'" transform="'+shift+'"><title>'+h(title)+'</title><path class="edge-hit" d="'+g.d+'"/><path class="relation" d="'+g.d+'" '+(edge.undirected?'':'marker-end="url(#skill-end-arrow)"')+'/>'+
+      return '<g data-act="skill-wire" aria-pressed="false" data-id="'+index+'" data-projected="'+(row.from!==edge.from||row.to!==edge.to)+'" tabindex="0" role="button" aria-label="'+h(title+'（单击选中，双击编辑）')+'" transform="'+shift+'"><title>'+h(title)+'</title><path class="edge-hit" d="'+g.d+'"/><path class="relation" d="'+g.d+'" '+(edge.undirected?'':'marker-end="url(#skill-end-arrow)"')+'/>'+
         (edge.label?'<text x="'+g.label.x+'" y="'+(g.label.y-5)+'" text-anchor="middle">'+h(edge.label.length>22?edge.label.slice(0,21)+'…':edge.label)+'</text>':'')+'</g>';
     }).join('');
     const arrow=layer===net.firstElementChild?'<defs><marker id="skill-end-arrow" viewBox="0 0 9 9" refX="8" refY="4.5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#827b9f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>':'';
@@ -137,11 +137,10 @@ function skillDialog(form,title,body,actions){
 function editSkill(id){
   const s=model.skills[id];
   const inherited=skillLevel&&!skillIndex.children.get(skillLevel).length?skillIndex.stats.get(skillLevel):null;
-  const choices=role=>model.people.map(p=>'<label><input type="checkbox" name="'+role.field+'" value="'+h(p.id)+'" '+(inherited?.[role.set].has(p.id)?'checked':'')+'> '+h(p.name)+(model.people.some(o=>o!==p&&o.name===p.name)?' · '+h(p.id.slice(0,6)):'')+' '+statusTag(p)+'</label>').join('');
   skillDialog('skill-edit',s?'编辑技能':skillLevel?'新建子技能':'新建技能',
     '<input type="hidden" name="skillId" value="'+h(id)+'">'+field('技能名称','<input name="name" maxlength="80" required value="'+h(s?.name)+'" autofocus>')+
     field('备注说明','<textarea name="note" rows="3">'+h(s?.note)+'</textarea>')+
-    (s?'':(skillLevel&&!skillIndex.children.get(skillLevel).length?'<p>第一项子技能默认承接当前技能的掌握与探索名单，可在下方调整。</p>':'')+skillRoles.map(r=>'<fieldset class="holder-list"><legend>'+r.label+'成员</legend>'+(choices(r)||'团队尚无成员')+'</fieldset>').join('')),'');
+    (s?'':(skillLevel&&!skillIndex.children.get(skillLevel).length?'<p>第一项子技能默认承接当前技能的掌握与探索名单，可在下方调整。</p>':'')+skillRoles.map(r=>rosterPicker(r.label+'人',r.field,model.people,inherited?.[r.set]??new Set())).join('')),'');
 
 }
 function editEdge(index,from,to){
@@ -218,7 +217,7 @@ function handleSkillClick(act,id,event){
   if(act==='skill-open')toggleFrame(id);
   if(act==='skill-find'){if(dialog.open)dialog.close();if(source)connectSkills(source,id);else selectSkill(id)}
   if(['skill-minus','skill-plus','skill-fit'].includes(act))scaleSkillCanvas(act);
-  if(act==='skill-edge-edit'){source=null;render();editEdge(Number(id))}
+  if(act==='skill-wire'){selectCanvasWire('skill',id)}
   if(act==='skill-edge-remove'){model.skillEdges.splice(Number(id),1);save();dialog.close();render()}
   if(act==='skill-remove'){
     const keys=new Set(skillIndex.subtree(id));
@@ -251,7 +250,7 @@ function submitSkillForm(form,values){
     const key=id||uid();
     let skill=model.skills[key];
     if(!skill){
-      skill=model.skills[key]={...nextSkillPosition(skillLevel),parent:skillLevel};
+      skill=model.skills[key]={...(formCanvasPoint(form)??nextSkillPosition(skillLevel)),parent:skillLevel};
       if(skillLevel&&!skillIndex.children.get(skillLevel).length){
         for(const p of model.people)for(const r of skillRoles)if(p[r.field])p[r.field]=p[r.field].filter(k=>k!==skillLevel);
       }

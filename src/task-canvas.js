@@ -74,8 +74,8 @@ function taskCanvasNode(c){
   return '<article class="tc-node '+(expanded?'tc-expanded ':'')+(expanded&&kids?'tc-group ':'')+(issue?'tc-blocked ':'')+
     (taskLinkStart===c.id?'tc-link-origin':'')+'" data-task="'+id+'"'+size+'>'+
     '<div class="tc-heading"><div class="tc-title-block"><span class="tc-face-top">'+taskStatusButton(c)+
-    (kids?'<small class="tc-child-count">'+kids+' 项子任务</small>':'')+'</span><button type="button" class="tc-face" data-act="tc-toggle" data-id="'+id+
-    '" aria-expanded="'+expanded+'" aria-label="'+(expanded?'收起':'原位展开')+name+'" title="'+(expanded?'收起为卡片':'原位展开')+'">'+
+    (kids?'<small class="tc-child-count">'+kids+' 项子任务</small>':'')+'</span><button type="button" class="tc-face" data-act="tc-name" data-id="'+id+
+    '" aria-label="修改任务名称：'+name+'" title="点击改名，拖动移动任务">'+
     '<strong>'+name+'</strong></button></div>'+
     canvasFrameActions(c.id,c.name,expanded,'task')+'</div>'+
     progressStrip(summarize([c.id]))+'<div class="tc-meta">'+taskOwnerButton(c)+(c.due?'<time>'+uiIcon('calendar')+h(c.due)+'</time>':'')+'</div>'+
@@ -86,7 +86,7 @@ function taskCanvasNode(c){
 function taskCanvasLane(chain){
   if(!chain.order.length)return '';
   const name=chain.parent&&chain.name!=='子任务'?'<div class="tc-lane-name">'+h(chain.name)+'</div>':'';
-  return '<section class="tc-lane">'+name+'<div class="tc-row">'+chain.order.map(id=>taskCanvasNode(findCard(id))).join('')+'</div></section>';
+  return '<section class="tc-lane" data-chain="'+h(chain.id)+'">'+name+'<div class="tc-row">'+chain.order.map(id=>taskCanvasNode(findCard(id))).join('')+'</div></section>';
 }
 function taskBreadcrumb(c){
   taskAncestry=[];
@@ -94,7 +94,7 @@ function taskBreadcrumb(c){
   if(!c)return '';
   const ancestors=[button('tc-path',h(current().name)),...taskAncestry.slice(0,-1).map(id=>button('tc-path',h(findCard(id).name),id))];
   return '<nav class="tc-path" aria-label="任务路径">'+button('tc-back','← 返回')+'<span class="tc-path-divider"></span>'+
-    ancestors.map(crumb=>crumb+'<span aria-hidden="true">›</span>').join('')+'<strong aria-current="page">'+h(c.name)+'</strong></nav>';
+    ancestors.map(crumb=>crumb+'<span aria-hidden="true">›</span>').join('')+'<button type="button" aria-current="page" data-act="tc-name" data-id="'+h(c.id)+'" title="点击修改任务名称"><strong>'+h(c.name)+'</strong></button></nav>';
 }
 function taskCanvasView(){
   const c=taskLevel?findCard(taskLevel):null,branches=c?children(c.id):[findChain(current().main)];
@@ -166,6 +166,7 @@ function toggleTaskCard(id){
 function handleTaskCanvas(act,id){
   if(handleTaskLinkAction(act,id))return true;
   if(!act.startsWith('tc-'))return false;
+  if(act==='tc-name'){if(taskLinkStart)pickTaskPort(id);else renameTaskInline(id);return true}
   if(act==='tc-status'){quickTaskStatus(id);return true}
   if(act==='tc-toggle'){toggleTaskCard(id);return true}
   if(act==='tc-focus')navigateTask(id,true);
@@ -274,7 +275,7 @@ function finishTaskGesture(e){
     }
     render();
   }else if(g.kind==='wire'&&!cancelled&&g.over){
-    taskLinkStart=null;render();taskLinkEditor(-1,g.card.dataset.task,g.over.dataset.task);
+    connectTasks(g.card.dataset.task,g.over.dataset.task);
   }
 }
 for(const kind of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(kind,finishTaskGesture);
