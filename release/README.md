@@ -2,12 +2,16 @@
 
 [返回首页](../README.md) · [开发与仓库管理](../docs/DEVELOPMENT.md) · [更新记录](../docs/CHANGELOG.md)
 
-## 0.20.0 · Windows x64
+## 1.0.0 · Windows x64
+
+这是团队管理工具的首个 1.0 里程碑版本。解压后可打开与 EXE 同目录的「用户指南.html」，或从 [v1.0.0 发布页](https://github.com/GoesM/J-Personal-TeamLeader/releases/tag/v1.0.0) 单独下载指南。
 
 - 本机双击 [J人团队Leader.lnk](J人团队Leader.lnk) 启动，每次打包会自动切换到新版本。
-- 跨机器使用可复制 [Windows x64 ZIP](J-Team-Leader-0.20.0-win-x64.zip)，完整解压后运行同名 EXE。
+- 跨机器使用可复制 [Windows x64 ZIP](J-Team-Leader-1.0.0-win-x64.zip)，完整解压后运行同名 EXE。
 - 首次选择数据目录，然后新建团队。将数据目录放在解压目录之外，便于以后替换程序。
 - 「数据目录」可重新打开已有工作区。迁移或备份时先关闭应用，再复制整个数据目录。
+
+任务和技能原位展开时，标题栏随子图宽度铺满，收起和聚焦按钮位于右上角，任务进度条随框宽度伸展。
 
 在「成员信息管理 → API 设置」中输入服务地址和密钥，即可从列表选择模型。已有密钥会在打开设置时自动查询。列表不可用时可手动填写模型 ID。
 

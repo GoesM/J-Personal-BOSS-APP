@@ -14,6 +14,7 @@ const stage=fs.mkdtempSync(path.join(release,'.build-'));
 const packageDir=path.join(stage,'win-unpacked');
 fs.cpSync(dist,packageDir,{recursive:true,filter:source=>path.basename(source)!=='default_app.asar'});
 fs.renameSync(path.join(packageDir,'electron.exe'),path.join(packageDir,'J人团队Leader.exe'));
+fs.copyFileSync(path.join(root,'docs','用户指南.html'),path.join(packageDir,'用户指南.html'));
 const appDir=path.join(packageDir,'resources','app');
 fs.mkdirSync(appDir,{recursive:true});
 for(const folder of ['src','desktop','src/team-icons']){

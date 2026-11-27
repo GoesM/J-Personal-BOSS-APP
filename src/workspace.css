@@ -159,7 +159,8 @@ select.member-state{border:1px solid #c5daca;cursor:pointer}select.member-state.
 .focus-info .frame-detail{padding:6px 0;border:0}
 #editor .role-switch{margin:12px 0}#editor #holder-search{width:100%;padding:5px 8px}#editor .skill-roster{max-height:45vh}
 
-.unfolded>.frame-head{max-width:400px}
+.skill-group>.frame-head,.skill-group>.frame-detail{contain:inline-size}
+.skill-group>.frame-detail{max-width:none}
 .frame-more{position:relative;font-size:12px}
 .frame-more summary{cursor:pointer;padding:4px 5px;color:#625b72}
 .frame-more>div{position:absolute;z-index:4;display:grid;gap:3px;min-width:84px;background:white;border:1px solid var(--line);border-radius:7px;padding:4px}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J人团队 Leader · v1.0.0 用户指南</title>
+<style>
+:root{color-scheme:light;font:16px/1.75 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#302d40;background:#f7f6fa}
+*{box-sizing:border-box}body{max-width:56rem;margin:0 auto;padding:2rem clamp(1rem,4vw,3rem) 4rem;background:white}
+h1,h2,h3{line-height:1.4;color:#39305a}h1{font-size:clamp(1.75rem,5vw,2.7rem);margin:.25rem 0}header{border-bottom:3px solid #8268b6}
+h2{margin:2.5rem 0 .65rem;padding-bottom:.3rem;border-bottom:1px solid #ddd8e8}h3{font-size:1.05rem;margin:1.3rem 0 .3rem}
+p,ol,ul{margin:.5rem 0 1rem}li{margin:.2rem 0}a{color:#584086}a:focus-visible{outline:2px solid}
+nav ul{columns:2;padding-left:1.4rem}nav li{break-inside:avoid}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.45rem .55rem;border-bottom:1px solid #dedbe5}th{background:#f4f1f9}
+kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;border-radius:.25rem;padding:.05rem .25rem}aside{padding:.65rem 1rem;border-left:3px solid #9982be;background:#f7f5fb}
+@media(max-width:520px){nav ul{columns:1}body{padding:1rem}td,th{padding:.35rem}}
+@media print{:root,body{background:white}body{max-width:none;padding:0}nav{display:none}h2,h3{break-after:avoid}tr,aside{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><small>Windows x64 · v1.0.0</small><h1>J人团队 Leader 用户指南</h1>
+<p>用项目画布跟踪交付，用团队技能树记录能力传承，再从成员工作台查看一个人的分工和成果。</p></header>
+<nav aria-label="目录"><ul>
+<li><a href="#start">首次使用与团队切换</a></li><li><a href="#people">建立成员档案</a></li>
+<li><a href="#projects">项目、任务链与归档</a></li><li><a href="#skills">技能树与人员覆盖</a></li>
+<li><a href="#canvas">画布操作速查</a></li><li><a href="#work">查看一个人的工作</a></li>
+<li><a href="#agent">智能体整理材料与填表</a></li><li><a href="#data">用量、升级与备份</a></li></ul></nav>
+<main>
+<section id="start"><h2>首次使用与团队切换</h2>
+<ol><li>完整解压 Windows ZIP，打开 <code>J人团队Leader.exe</code>。为团队资料选择一个长期使用的文件夹，例如“文档”下的“团队数据”。程序和数据分别存放，今后升级时更方便。</li>
+<li>在「团队管理」新建团队。侧栏「当前团队」决定你看到的成员、项目、技能和用量记录。新团队可以有自己的一套成员信息栏目。</li>
+<li>第一次试用时，可先添加一位成员，再新建项目“年度报告”，建立“收集材料”和“审阅初稿”两张任务卡。将前者连向后者，便可观察前一项完成后，后一项如何变为可安排。</li></ol>
+<p>「团队管理」支持搜索、改名和删除。删除整个团队需要输入完整团队名称。想暂时收起一个已结束的项目，请使用项目归档。点击左上角团队形象，可从 16 种 MBTI 形象里选择应用图标。</p></section>
+<section id="people"><h2>建立成员档案</h2>
+<p>进入「成员信息管理 → 添加成员」，填写姓名、性别，按需补充备注和照片。头像支持 JPG、PNG、WebP，最大 10 MB；调整取景后保存为 256 × 256 像素。留空时，卡片使用紫底姓氏头像。</p>
+<p>在「团队栏目」添加“手机号”“学号”等选填栏，每位成员随即拥有相同的栏目，可以逐人补全。栏目改名会保留已有值；删除栏目会同时移除本团队该栏的所有值。</p>
+<p>成员毕业或离职时，将「在队状态」改为「已离队」。档案和已有分工仍可查，技能树会重新判断当前团队的能力覆盖。打开成员详情可以查看关联技能和任务。</p></section>
+<section id="projects"><h2>项目、任务链与归档</h2>
+<h3>先摆任务，再确定先后</h3><p>点击侧栏「新建项目」，进入画布后新建任务，填写名称，勾选一位或多位负责人，按需设置截止日期和备注。安排尚未明确时可以暂时空缺。负责人名单支持搜索和多选。展开父卡后点「添加子任务」，可放进已有分支，也可另建并行分支。</p>
+<p>从任务 A 的连接端口连向任务 B，表示 B 依赖 A。新建卡片本身不会为两项任务建立依赖。拖动卡面可以调整位置，要调整任务的归属或排列，则打开「编辑任务 → 更多操作」。</p>
+<table><thead><tr><th scope="col">看到的状态</th><th scope="col">如何处理</th></tr></thead><tbody>
+<tr><td>未开始</td><td>有前置任务尚未完成时，后续任务应保持未开始。调整依赖后若出现冲突，根据提示检查相关任务的状态或连线。</td></tr>
+<tr><td>推进中</td><td>前置任务均完成，或这项任务没有前置时，可点击卡面状态开始推进。已具备开工条件却没有在队负责人的任务会提示分配人员。</td></tr>
+<tr><td>阻塞</td><td>选择阻塞时填写具体原因，例如“等待合作方确认数据”。解决后再更新状态。父任务的进度带也会显示受阻部分。</td></tr>
+<tr><td>已完成</td><td>登记末级任务的完成时间。重新打开任务后会清除原完成时间，下次完成时重新登记。</td></tr>
+</tbody></table>
+<h3>读懂整体进度</h3><p>每项最末级任务在进度带中占一份。父卡与项目自动汇总，色序依次为绿色已完成、黄色推进中、红色阻塞、灰色未开始。例如五项中三项完成，绿色就占五分之三。项目侧栏和标题都显示进度，聚焦某张卡后仍可查看项目整体情况。全部完成且各项时间齐全时，最后一项的完成时间即为父任务和项目的完成时间。</p>
+<h3>归档后再找回</h3><p>在项目标题栏点「归档项目」，项目会从日常侧栏收起。打开「归档历史」仍可查看、编辑原画布；点「移出归档」即可恢复侧栏入口。</p></section>
+<section id="skills"><h2>技能树与人员覆盖</h2>
+<p>打开「团队技能树」，新建技能卡并填写名称、说明。比如将“数据分析”拆成“数据清洗”和“可视化”：聚焦“数据分析”，在里面分别新建这两项技能。还可以在卡片间连线并填写关系名，说明它们怎样关联。子技能归属决定人员汇总范围。</p>
+<ul><li><strong>绿色 · 已掌握</strong>　该末级技能至少有一位在队掌握人。</li>
+<li><strong>黄色 · 探索中</strong>　已有在队探索人，目前仍缺在队掌握人。</li>
+<li><strong>红色 · 空缺</strong>　当前在队成员中，掌握和探索这项技能的都为空。</li></ul>
+<p>父卡分别汇总所有末级子技能的掌握人和探索人。任何一项空缺会使父卡标红，其次是探索黄，全部掌握才标绿。画布展示在队人员；在「成员详情」可以同时查到已离队人员。</p>
+<p>点击卡上的掌握人或探索人即可调整该类名单。如果所有末级子技能的该类名单完全一致（包括都为空），可直接修改父项，同步到各子项。名单有差异时，展开后在相应子卡修改，以保留各人的实际分工。</p></section>
+<section id="canvas"><h2>画布操作速查</h2>
+<table><thead><tr><th scope="col">想做什么</th><th scope="col">操作</th></tr></thead><tbody>
+<tr><td>查看相邻任务和子图</td><td>点卡上的 ⊞ 原位展开，点 − 收起。多个分支可以同时打开；每个虚线框内还能继续展开。标题铺满本层宽度，收起和聚焦按钮位于右上角。</td></tr>
+<tr><td>只查看一个分支</td><td>点 ⛶ 聚焦；点击上方层级路径或「返回」回到上级。</td></tr>
+<tr><td>平移、缩放、找回视角</td><td>拖空白处平移，滚轮缩放。「视图复位」回到推荐位置；技能树的「全览」将当前层级放进窗口。下次进入可恢复上次视角。</td></tr>
+<tr><td>调整卡片或人员显示</td><td>拖动卡面移动。折叠时拖右下角调整尺寸，位置和大小会保存。画布工具栏可切换简练姓名或头像加姓名，该偏好在本团队两种画布间共用。</td></tr>
+<tr><td>新建、改名、改派</td><td>右键画布空白处可在该位置新建卡片。单击任务名直接改名，回车保存，Esc 取消。点人员或任务状态可快捷编辑。</td></tr>
+<tr><td>复制或删除</td><td>选中卡片后按 <kbd>Ctrl+C</kbd>、<kbd>Ctrl+V</kbd>，可复制卡片及其子树。按 <kbd>Delete</kbd> 删除选中的卡片；确认前留意子项。选中连线后按 <kbd>Delete</kbd> 可移除该连接。</td></tr>
+<tr><td>修改连线</td><td>任务的依赖方向由起点和终点决定，要改方向可删除后重新连接。双击技能连线可编辑关系。</td></tr>
+</tbody></table></section>
+<section id="work"><h2>查看一个人的工作</h2><p>打开「成员工作台」，通过头像和姓名选人，也可输入姓名查找。当前任务和探索中的技能按所属项目、父任务或父技能排成可收展的目录。点具体事项可以回到相应卡片。</p>
+<p>「完成记录」按末级任务的完成时间筛选。可选近 4 周、近 3 月、近 1 年或自定义时长。缺少完成时间的旧任务列在待补录区域。这里按当前档案和当前分工实时汇总，包含归档项目；任务从甲改派给乙后，个人记录也随之更新。</p></section>
+<section id="agent"><h2>智能体整理材料与填表</h2>
+<h3>连接模型服务</h3><p>在「成员信息管理 → API 设置」中填入服务商提供的 HTTPS Base URL 和 API Key。应用读取这把密钥可见的模型，选择后点「保存并测试」，验证模型能否完成所需的 JSON 输出。列表可以刷新；兼容服务未提供列表时，可在下拉框选择手动填写模型 ID。切换服务地址时需输入对应密钥。</p>
+<h3>把材料整理成档案</h3><ol><li>点「从材料整理」，粘贴文本或读取 TXT、MD、CSV、TSV、DOCX、XLSX。图片或扫描件可先转为文字。</li><li>在处理要求中说明想怎样入库，例如“学号单独建栏，保留前导零；未给手机号的留空”。勾选是否允许建议新栏目。</li><li>生成方案后，核对每个值的来源、新栏建议和待确认项。对每行选择新增、更新对应成员或跳过，也可直接改值。检查完再确认写入。</li></ol>
+<h3>用现有档案填一张表</h3><p>点「按模板填表」，选择含普通表格的 DOCX、XLSX 或 UTF-8 CSV、TSV，选定表格或工作表、表头行和成员。把模板列对应到档案栏目，需要时让智能体按要求匹配，例如“单位统一填实验室，邮箱留空时填待补充”。核对预览，另存填好的副本。准备模板时，让每列只有一个含义，数据区使用普通、未合并的单元格。</p>
+<aside>材料整理会将提交的材料、处理要求和团队栏目名称发送给所选模型服务。模板智能匹配发送表头、栏目和处理要求，成员档案值在本机填入表格。密钥由当前 Windows 账户加密保存在本机。</aside></section>
+<section id="data"><h2>用量、升级与备份</h2><p>「智能体用量」按当前团队展示 Token、调用次数和估算费用（USD）。近 24 小时按小时查看，近 7 天和近 30 天按天查看。连接测试、整理材料和智能匹配都会产生调用记录。需要自定义费率时，在「API 设置」填写每百万 Token 的输入、缓存和输出单价。费用曲线按调用时的费率估算；用量或费率缺失的记录标为未知，金额汇总只计已知部分。</p>
+<p>升级时，关闭旧版，完整解压新版，用「数据目录」打开原来的数据文件夹。每个数据目录使用一个 <code>J-Team-Leader.sqlite</code> 数据库，成员照片也保存在库中。备份或换电脑时，先关闭程序，再复制整个数据文件夹。首次打开需要升级的旧库时，程序会先创建升级前备份。换电脑后，在新电脑上重新配置模型密钥。</p></section>
+</main></body></html>

@@ -14,6 +14,26 @@ async function run(win,seedUsage){
     const titles=await evaluate("Array.from(board.querySelectorAll('main header.page-heading h1'),el=>el.textContent)");
     assert.deepEqual(titles,[title]);
   };
+  async function expectExpandedHeader(group,parts){
+    const result=await evaluate(`(()=>{
+      const frame=board.querySelector(${JSON.stringify(group)});
+      const original=frame.style.width;
+      try{
+        return [350,1050].every(width=>{
+          frame.style.width=width+'px';
+          const rect=frame.getBoundingClientRect(),zoom=rect.width/frame.offsetWidth;
+          const header=frame.firstElementChild;
+          const controls=header.querySelector('.frame-actions').getBoundingClientRect();
+          const fits=part=>{
+            const box=frame.querySelector(':scope > '+part).getBoundingClientRect();
+            return Math.abs(box.left-rect.left)/zoom<16 && Math.abs(rect.right-box.right)/zoom<16;
+          };
+          return ${JSON.stringify(parts)}.every(fits) && Math.abs(rect.right-controls.right)/zoom<16;
+        });
+      }finally{frame.style.width=original}
+    })()`);
+    assert.ok(result,group+' should span narrow and wide inline frames');
+  }
   const expectTaskCanvas=async title=>{
     await expectHeading(title);
     assert.ok(await evaluate("!!board.querySelector('.tc-surface')&&!board.querySelector('[data-act=tc-start],[data-act=tc-list],[data-act=tc-links],.tc-surface [data-act=new]')"),
@@ -472,6 +492,7 @@ async function run(win,seedUsage){
   await expandTask(parentTask,false);
   assert.equal(await evaluate('board.querySelector('+JSON.stringify(tcFace(childTask))+')===null'),true);
   await expandTask(parentTask);
+  await expectExpandedHeader('.tc-group',['.tc-heading','.task-progress','.tc-details']);
   const standalone=await createTask('new',otherMain,'独立任务');
   await expandTask(parentTask);
   await click('tc-focus',childTask);
@@ -581,6 +602,7 @@ async function run(win,seedUsage){
   await click('skill-back');await click('skill-open',firstChild);
   assert.equal(await evaluate("board.querySelectorAll('.frame-children .frame-children > [data-vertex]').length"),1);
   assert.ok(await evaluate("board.querySelectorAll('.unfolded').length>=3"));
+  await expectExpandedHeader('.skill-group',['.frame-head','.frame-detail']);
   await shortcut(face(skill),'c',true);await shortcut(face(skill),'v',true);
   const copiedSkill=await evaluate('pickedCard.id');
   assert.notEqual(copiedSkill,skill);assert.equal(await evaluate('skillIndex.subtree(pickedCard.id).length'),4);
