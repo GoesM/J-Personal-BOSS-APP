@@ -13,7 +13,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $expired = @()
 foreach ($dir in $dirs) {
     $v = $dir.Name.Substring(8)
-    $zip = Get-Item -LiteralPath (Join-Path $release "J-Team-Leader-$v-win-x64.zip")
+    $archiveName = if ([version]$v -le [version]'1.0.0') { "J-Team-Leader-$v-win-x64.zip" } else { "J-Personal-BOSS-APP-$v-win-x64.zip" }
+    $zip = Get-Item -LiteralPath (Join-Path $release $archiveName)
     Assert-ReleaseChild $dir
     Assert-ReleaseChild $zip
     if ($dir -in @($dirs | Select-Object -First 2)) { continue }

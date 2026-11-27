@@ -2,12 +2,12 @@
 
 [返回首页](../README.md) · [开发与仓库管理](../docs/DEVELOPMENT.md) · [更新记录](../docs/CHANGELOG.md)
 
-## 1.0.0 · Windows x64
+## 1.0.1 · Windows x64
 
-这是团队管理工具的首个 1.0 里程碑版本。解压后可打开与 EXE 同目录的「用户指南.html」，或从 [v1.0.0 发布页](https://github.com/GoesM/J-Personal-TeamLeader/releases/tag/v1.0.0) 单独下载指南。
+本版将产品正式更名为「小老板APP」。原有团队数据库、模型设置和图标偏好可继续使用。解压后可打开与 EXE 同目录的「用户指南.html」，或从 [v1.0.1 发布页](https://github.com/GoesM/J-Personal-BOSS-APP/releases/tag/v1.0.1) 单独下载指南。
 
-- 本机双击 [J人团队Leader.lnk](J人团队Leader.lnk) 启动，每次打包会自动切换到新版本。
-- 跨机器使用可复制 [Windows x64 ZIP](J-Team-Leader-1.0.0-win-x64.zip)，完整解压后运行同名 EXE。
+- 本机双击发行目录中的快捷方式 `小老板APP.lnk` 启动，每次打包会自动切换到新版本。
+- 跨机器使用可复制 [Windows x64 ZIP](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.1/J-Personal-BOSS-APP-1.0.1-win-x64.zip)，完整解压后运行「小老板APP.exe」。
 - 首次选择数据目录，然后新建团队。将数据目录放在解压目录之外，便于以后替换程序。
 - 「数据目录」可重新打开已有工作区。迁移或备份时先关闭应用，再复制整个数据目录。
 

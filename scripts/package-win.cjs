@@ -8,12 +8,12 @@ const dist=process.argv[2]?path.resolve(process.argv[2]):path.dirname(require('e
 if(fs.readFileSync(path.join(dist,'version'),'utf8').trim()!==pkg.devDependencies.electron)throw Error('Electron runtime version mismatch');
 const release=path.join(root,'release');
 const target=path.join(release,'windows-'+pkg.version);
-const zip=path.join(release,'J-Team-Leader-'+pkg.version+'-win-x64.zip');
+const zip=path.join(release,'J-Personal-BOSS-APP-'+pkg.version+'-win-x64.zip');
 if(fs.existsSync(target)||fs.existsSync(zip))throw Error('该版本发行物已存在，请使用新版本号或先移出旧包。');
 const stage=fs.mkdtempSync(path.join(release,'.build-'));
 const packageDir=path.join(stage,'win-unpacked');
 fs.cpSync(dist,packageDir,{recursive:true,filter:source=>path.basename(source)!=='default_app.asar'});
-fs.renameSync(path.join(packageDir,'electron.exe'),path.join(packageDir,'J人团队Leader.exe'));
+fs.renameSync(path.join(packageDir,'electron.exe'),path.join(packageDir,'小老板APP.exe'));
 fs.copyFileSync(path.join(root,'docs','用户指南.html'),path.join(packageDir,'用户指南.html'));
 const appDir=path.join(packageDir,'resources','app');
 fs.mkdirSync(appDir,{recursive:true});
@@ -30,11 +30,11 @@ fs.mkdirSync(path.join(lib,'umd'),{recursive:true});
 for(const file of ['umd/index.js','LICENSE'])
   fs.copyFileSync(path.join(root,'node_modules','fflate',file),path.join(lib,file));
 const archive=path.join(stage,'app.zip');
-execFileSync(path.join(packageDir,'J人团队Leader.exe'),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:240000});
+execFileSync(path.join(packageDir,'小老板APP.exe'),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:240000});
 execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'archive.ps1'),packageDir,archive],{stdio:'inherit'});
 fs.renameSync(packageDir,target);
 fs.renameSync(archive,zip);
 fs.rmdirSync(stage);
-execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'update-release-shortcut.ps1'),path.join(target,'J人团队Leader.exe')],{stdio:'inherit'});
+execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'update-release-shortcut.ps1'),path.join(target,'小老板APP.exe')],{stdio:'inherit'});
 console.log(target,zip);
 execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'retain-releases.ps1'),pkg.version],{stdio:'inherit'});

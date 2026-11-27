@@ -66,7 +66,7 @@ function manager(){
 }
 function renderWorkspace(){
   if(!session.dir){
-    board.innerHTML='<main class="startup">'+pageHeading('团队 Leader','本地团队工作区')+
+    board.innerHTML='<main class="startup">'+pageHeading('小老板APP','本地团队工作区')+
       '<section><h2>选择数据目录</h2><p>选择一个本地文件夹，存放团队、项目和成员档案。选择已有的数据目录即可继续工作。</p>'+
       (session.error?'<p class="danger">'+h(session.error)+'</p>':'')+button('choose-dir','选择数据目录','','primary')+button('appearance','选择应用图标')+'</section></main>';return;
   }
@@ -75,7 +75,7 @@ function renderWorkspace(){
     navButton('people','成员信息管理','people','',people)+navButton('work','成员工作台','work','',view==='work')+navButton('skills','团队技能树','domain','',skills)+navButton('usage','智能体用量','activity','',usage)+'<small>项目</small>'+
     model.spaces.filter(item=>!item.archivedAt).map(item=>projectNav(item,canvas&&item.id===spaceId)).join('')+
     navButton('space-new','新建项目','add')+navButton('archives','归档历史','folder','',view==='archives'):'';
-  const sidebar='<aside class="side"><button type="button" class="brand persona-brand" data-act="appearance" title="选择应用图标"><img src="team-icons/'+personas.selected+'.png" alt="">团队 Leader</button>'+nav+
+  const sidebar='<aside class="side"><button type="button" class="brand persona-brand" data-act="appearance" title="选择应用图标"><img src="team-icons/'+personas.selected+'.png" alt="">小老板APP</button>'+nav+
     '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside>';
   if(canvas&&s){
     board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+taskCanvasView()+'</main></div>';return;

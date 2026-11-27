@@ -1,8 +1,8 @@
-# J人团队 Leader 程序
+# 小老板APP
 
-J 人系列的团队管理工具，帮助负责人维护常用人员信息、给项目拆分任务并分工，随时从项目和人员两个角度查看进度。Windows 本地版支持多团队切换，团队各自维护项目、任务、成员和团队技能树。
+[小老板APP](https://github.com/GoesM/J-Personal-BOSS-APP) 是 J 人系列的团队管理工具，帮助负责人维护常用人员信息、给项目拆分任务并分工，随时从项目和人员两个角度查看进度。Windows 本地版支持多团队切换，团队各自维护项目、任务、成员和团队技能树。
 
-[v1.0.0 离线用户指南（HTML）](https://github.com/GoesM/J-Personal-TeamLeader/releases/download/v1.0.0/J-Team-Leader-User-Guide.html)也随 Windows ZIP 提供，解压后可直接双击「用户指南.html」。
+[v1.0.1 离线用户指南（HTML）](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.1/J-Personal-BOSS-APP-User-Guide.html)也随 Windows ZIP 提供，解压后可直接双击「用户指南.html」。
 
 ## 画布操作
 
@@ -14,7 +14,7 @@ J 人系列的团队管理工具，帮助负责人维护常用人员信息、给
 
 ## 开始使用
 
-从 [GitHub Releases](https://github.com/GoesM/J-Personal-TeamLeader/releases/latest) 下载 Windows x64 压缩包并解压，打开目录中的 `J人团队Leader.exe`。首次启动时选择自己的数据文件夹，然后新建团队。进入团队后可从侧栏添加项目、成员或技能。[Windows 发行说明](release/README.md)
+从 [GitHub Releases](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest) 下载 Windows x64 压缩包并解压，打开目录中的 `小老板APP.exe`。首次启动时选择自己的数据文件夹，然后新建团队。进入团队后可从侧栏添加项目、成员或技能。[Windows 发行说明](release/README.md)
 
 - 侧栏的「当前团队」用于切换工作范围。「团队管理」可搜索、新建团队，对当前团队改名或删除。删除团队需要输入完整名称。
 - 在项目顶层或聚焦层级点击「新建任务」，一次填写名称、多人分工、状态、截止日期和备注。在父卡内创建子任务时，可以选择已有分支或新建并行分支。编辑任务中的「更多操作」用于移动、调整排列位置或删除任务。

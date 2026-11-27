@@ -1,4 +1,4 @@
-# 团队 Leader 数据结构设计
+# 小老板APP 数据结构设计
 
 [需求草案](REQUIREMENTS.md) · [开发与仓库管理](DEVELOPMENT.md)
 

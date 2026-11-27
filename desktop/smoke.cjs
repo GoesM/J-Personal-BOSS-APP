@@ -9,6 +9,7 @@ async function run(win,seedUsage){
       throw Error(code+'\n'+page+'\n'+err.message);
     }
   };
+  assert.equal(await evaluate('document.title'),'小老板APP');
   const click=(act,id)=>evaluate(`document.querySelector('[data-act="${act}"]${id?'[data-id="'+id+'"]':''}').click()`);
   const expectHeading=async title=>{
     const titles=await evaluate("Array.from(board.querySelectorAll('main header.page-heading h1'),el=>el.textContent)");

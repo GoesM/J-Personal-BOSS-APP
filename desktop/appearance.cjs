@@ -20,7 +20,7 @@ function appearance(profile){
 function syncIcons(shell,{desktops,release,exe,profile},id){
   const iconDir=path.join(profile,'team-icons'),icon=path.join(iconDir,id+'.ico');
   fs.mkdirSync(iconDir,{recursive:true});fs.copyFileSync(path.join(directory,id+'.ico'),icon);
-  const launcher=path.join(release,'J人团队Leader.lnk');
+  const launcher=path.join(release,'小老板APP.lnk');
   const paths=new Set();
   if(fs.existsSync(launcher))paths.add(launcher);
   for(const desktop of desktops){
@@ -34,7 +34,7 @@ function syncIcons(shell,{desktops,release,exe,profile},id){
     if(!link.target)continue;
     const dir=path.dirname(link.target);
     const matches=same(link.target,launcher)||same(link.target,exe)||
-      (path.basename(link.target).toLowerCase()==='j人团队leader.exe'&&/^windows-\d+\.\d+\.\d+$/.test(path.basename(dir))&&same(path.dirname(dir),release));
+      (path.basename(link.target).toLowerCase()==='小老板app.exe'&&/^windows-\d+\.\d+\.\d+$/.test(path.basename(dir))&&same(path.dirname(dir),release));
     if(matches)try{if(!shell.writeShortcutLink(file,'update',{icon,iconIndex:0}))missed++}catch{missed++}
   }
   return missed;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>J人团队 Leader · v1.0.0 用户指南</title>
+<title>小老板APP · v1.0.1 用户指南</title>
 <style>
 :root{color-scheme:light;font:16px/1.75 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#302d40;background:#f7f6fa}
 *{box-sizing:border-box}body{max-width:56rem;margin:0 auto;padding:2rem clamp(1rem,4vw,3rem) 4rem;background:white}
@@ -17,7 +17,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 </style>
 </head>
 <body>
-<header><small>Windows x64 · v1.0.0</small><h1>J人团队 Leader 用户指南</h1>
+<header><small>Windows x64 · v1.0.1</small><h1>小老板APP 用户指南</h1>
 <p>用项目画布跟踪交付，用团队技能树记录能力传承，再从成员工作台查看一个人的分工和成果。</p></header>
 <nav aria-label="目录"><ul>
 <li><a href="#start">首次使用与团队切换</a></li><li><a href="#people">建立成员档案</a></li>
@@ -26,7 +26,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 <li><a href="#agent">智能体整理材料与填表</a></li><li><a href="#data">用量、升级与备份</a></li></ul></nav>
 <main>
 <section id="start"><h2>首次使用与团队切换</h2>
-<ol><li>完整解压 Windows ZIP，打开 <code>J人团队Leader.exe</code>。为团队资料选择一个长期使用的文件夹，例如“文档”下的“团队数据”。程序和数据分别存放，今后升级时更方便。</li>
+<ol><li>完整解压 Windows ZIP，打开 <code>小老板APP.exe</code>。为团队资料选择一个长期使用的文件夹，例如“文档”下的“团队数据”。程序和数据分别存放，今后升级时更方便。</li>
 <li>在「团队管理」新建团队。侧栏「当前团队」决定你看到的成员、项目、技能和用量记录。新团队可以有自己的一套成员信息栏目。</li>
 <li>第一次试用时，可先添加一位成员，再新建项目“年度报告”，建立“收集材料”和“审阅初稿”两张任务卡。将前者连向后者，便可观察前一项完成后，后一项如何变为可安排。</li></ol>
 <p>「团队管理」支持搜索、改名和删除。删除整个团队需要输入完整团队名称。想暂时收起一个已结束的项目，请使用项目归档。点击左上角团队形象，可从 16 种 MBTI 形象里选择应用图标。</p></section>
@@ -70,5 +70,5 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 <h3>用现有档案填一张表</h3><p>点「按模板填表」，选择含普通表格的 DOCX、XLSX 或 UTF-8 CSV、TSV，选定表格或工作表、表头行和成员。把模板列对应到档案栏目，需要时让智能体按要求匹配，例如“单位统一填实验室，邮箱留空时填待补充”。核对预览，另存填好的副本。准备模板时，让每列只有一个含义，数据区使用普通、未合并的单元格。</p>
 <aside>材料整理会将提交的材料、处理要求和团队栏目名称发送给所选模型服务。模板智能匹配发送表头、栏目和处理要求，成员档案值在本机填入表格。密钥由当前 Windows 账户加密保存在本机。</aside></section>
 <section id="data"><h2>用量、升级与备份</h2><p>「智能体用量」按当前团队展示 Token、调用次数和估算费用（USD）。近 24 小时按小时查看，近 7 天和近 30 天按天查看。连接测试、整理材料和智能匹配都会产生调用记录。需要自定义费率时，在「API 设置」填写每百万 Token 的输入、缓存和输出单价。费用曲线按调用时的费率估算；用量或费率缺失的记录标为未知，金额汇总只计已知部分。</p>
-<p>升级时，关闭旧版，完整解压新版，用「数据目录」打开原来的数据文件夹。每个数据目录使用一个 <code>J-Team-Leader.sqlite</code> 数据库，成员照片也保存在库中。备份或换电脑时，先关闭程序，再复制整个数据文件夹。首次打开需要升级的旧库时，程序会先创建升级前备份。换电脑后，在新电脑上重新配置模型密钥。</p></section>
+<p>从原「J人团队 Leader」升级时也可以沿用原数据目录和已有模型配置。升级时，关闭旧版，完整解压新版，用「数据目录」打开原来的数据文件夹。每个数据目录使用一个 <code>J-Team-Leader.sqlite</code> 数据库，成员照片也保存在库中。备份或换电脑时，先关闭程序，再复制整个数据文件夹。首次打开需要升级的旧库时，程序会先创建升级前备份。换电脑后，在新电脑上重新配置模型密钥。</p></section>
 </main></body></html>

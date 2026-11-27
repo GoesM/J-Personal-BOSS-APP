@@ -8,6 +8,23 @@ if ($exe.PSIsContainer -or $exe.Extension -ne '.exe') {
 
 $release = $exe.Directory.Parent.FullName
 $shortcut = Join-Path $release ($exe.BaseName + '.lnk')
+$oldName = 'J人团队Leader'
+$legacyShortcut = Join-Path $release ($oldName + '.lnk')
+$roots = @($release)
+$checkout = $exe.Directory.Parent.Parent
+if ($checkout.Name -eq '小老板APP') {
+    $oldCheckout = Join-Path $checkout.Parent.FullName '团队leader程序'
+    if (!(Test-Path -LiteralPath $oldCheckout)) { $roots += Join-Path $oldCheckout 'release' }
+}
+function Test-AppTarget([string]$target) {
+    if (!$target -or ![IO.Path]::IsPathRooted($target)) { return $false }
+    $dir = [IO.Path]::GetDirectoryName($target)
+    $name = [IO.Path]::GetFileName($target)
+    if ($name -in @(($exe.BaseName + '.lnk'), ($oldName + '.lnk')) -and $dir -in $roots) { return $true }
+    return ($name -in @($exe.Name, ($oldName + '.exe')) -and
+            [IO.Path]::GetFileName($dir) -match '^windows-\d+\.\d+\.\d+$' -and
+            [IO.Path]::GetDirectoryName($dir) -in $roots)
+}
 $temporary = Join-Path $release ([guid]::NewGuid().ToString() + '.lnk')
 $shell = New-Object -ComObject WScript.Shell
 try {
@@ -15,8 +32,10 @@ try {
     $link.TargetPath = $exe.FullName
     $link.WorkingDirectory = $exe.DirectoryName
     $icon = Join-Path $exe.DirectoryName 'resources/app/src/team-icons/INTJ.ico'
-    if ([IO.File]::Exists($shortcut)) {
-        $previousIcon = ($shell.CreateShortcut($shortcut).IconLocation -replace ',\s*-?\d+$','').Trim('"')
+    $knownLegacy = [IO.File]::Exists($legacyShortcut) -and (Test-AppTarget ($shell.CreateShortcut($legacyShortcut).TargetPath))
+    $previousShortcut = if ([IO.File]::Exists($shortcut)) { $shortcut } elseif ($knownLegacy) { $legacyShortcut }
+    if ($previousShortcut) {
+        $previousIcon = ($shell.CreateShortcut($previousShortcut).IconLocation -replace ',\s*-?\d+$','').Trim('"')
         if ([IO.Path]::GetFileName($previousIcon) -match '^[EI][NS][FT][JP]\.ico$') {
             $icon = Join-Path $exe.DirectoryName ('resources/app/src/team-icons/' + [IO.Path]::GetFileName($previousIcon))
         }
@@ -42,21 +61,20 @@ try {
         foreach ($item in Get-ChildItem -LiteralPath $desktop -Filter '*.lnk' -File) {
             $entry = $shell.CreateShortcut($item.FullName)
             $old = $entry.TargetPath
-            if (!$old -or ![IO.Path]::IsPathRooted($old)) { continue }
-            $dir = [IO.Path]::GetDirectoryName($old)
-            if ($old -ne $shortcut -and !(
-                [IO.Path]::GetFileName($old) -eq $exe.Name -and
-                [IO.Path]::GetFileName($dir) -match '^windows-\d+\.\d+\.\d+$' -and
-                [IO.Path]::GetDirectoryName($dir) -eq $release
-            )) { continue }
+            if (!(Test-AppTarget $old)) { continue }
             $entry.TargetPath = $exe.FullName
             $entry.WorkingDirectory = $exe.DirectoryName
             $entry.IconLocation = $icon + ',0'
             $entry.Save()
             if ($shell.CreateShortcut($item.FullName).TargetPath -ne $exe.FullName) { throw 'Desktop shortcut verification failed' }
+            if ($item.BaseName -in @($oldName,'J人-老板APP')) {
+                $newPath = Join-Path $desktop ($exe.BaseName + '.lnk')
+                if (!(Test-Path -LiteralPath $newPath)) { [IO.File]::Move($item.FullName, $newPath) }
+            }
             $updated++
         }
     }
+    if ($knownLegacy) { [IO.File]::Delete($legacyShortcut) }
     Write-Output "Matching desktop shortcuts updated: $updated"
 } finally {
     if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }

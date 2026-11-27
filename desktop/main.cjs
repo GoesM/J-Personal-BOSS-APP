@@ -9,6 +9,11 @@ const {track,report}=require('./usage.cjs');
 const smoke=process.argv.includes('--smoke-test');
 const testRoot=smoke?fs.mkdtempSync(path.join(os.tmpdir(),'leader-smoke-')):null;
 if(smoke)app.setPath('userData',path.join(testRoot,'profile'));
+else {
+  // Electron derives userData from the product name. Keep the original profile on upgrade.
+  const previousProfile=path.join(app.getPath('appData'),'J人团队 Leader');
+  if(fs.existsSync(previousProfile))app.setPath('userData',previousProfile);
+}
 const entry=path.join(__dirname,'../src/index.html'), entryUrl=pathToFileURL(entry).href;
 const config=path.join(app.getPath('userData'),'location.json');
 let library,win,startError='',choosing=false;
@@ -47,13 +52,13 @@ function launch(){
   const executable=process.execPath;
   const release=smoke?testRoot:app.isPackaged?path.dirname(path.dirname(executable)):path.join(__dirname,'../release');
   const desktops=smoke?[testRoot]:[app.getPath('desktop'),...(process.env.PUBLIC?[path.join(process.env.PUBLIC,'Desktop')]:[])];
-  if(smoke&&process.platform==='win32')shell.writeShortcutLink(path.join(testRoot,'J人团队Leader.lnk'),{target:executable});
+  if(smoke&&process.platform==='win32')shell.writeShortcutLink(path.join(testRoot,'小老板APP.lnk'),{target:executable});
   sync('appearance:get',()=>({selected:appearancePrefs.read(),types}));
   sync('appearance:set',id=>{
     appearancePrefs.save(id);win.setIcon(iconPath(id));
     let missed=0;
     if(process.platform==='win32'){
-      try{missed=syncIcons(shell,{release,desktops,exe:app.isPackaged||smoke?executable:path.join(release,'J人团队Leader.exe'),profile},id)}
+      try{missed=syncIcons(shell,{release,desktops,exe:app.isPackaged||smoke?executable:path.join(release,'小老板APP.exe'),profile},id)}
       catch{missed=1}
     }
     return {selected:id,missed};
@@ -133,7 +138,7 @@ function launch(){
           record(library.db,library.active,'map',{base:'https://api.deepseek.com',model:'deepseek-flash'},
             {prompt_tokens:[7100,3200,14800,5300,4200,8100,1700][day],completion_tokens:350},Date.now()-day*86400000);
       });
-      if(process.platform==='win32'&&!shell.readShortcutLink(path.join(testRoot,'J人团队Leader.lnk')).icon.endsWith('ENFP.ico'))throw Error('形象快捷方式验证失败');
+      if(process.platform==='win32'&&!shell.readShortcutLink(path.join(testRoot,'小老板APP.lnk')).icon.endsWith('ENFP.ico'))throw Error('形象快捷方式验证失败');
       if(appearancePrefs.read()!=='ENFP')throw Error('图标偏好验证失败');
       library.close();library=null;
       openDirectory(JSON.parse(fs.readFileSync(config,'utf8')).directory,false,false);

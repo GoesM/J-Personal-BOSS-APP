@@ -1,6 +1,8 @@
-# 开发与仓库管理
+# 小老板APP 开发与仓库管理
 
 [返回首页](../README.md) · [需求草案](REQUIREMENTS.md) · [更新记录](CHANGELOG.md)
+
+源码仓库为 [GoesM/J-Personal-BOSS-APP](https://github.com/GoesM/J-Personal-BOSS-APP)，本地工作目录名为「小老板APP」。
 
 ## 目录约定
 
