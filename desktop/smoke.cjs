@@ -83,7 +83,40 @@ async function run(win,seedUsage){
   assert.ok(await evaluate('session.dir'));
   await click('team-create');await submit('验收甲');
   const first=await evaluate('session.active');
-  await click('people');await expectHeading('成员管理');await click('person-new');
+  await click('people');await expectHeading('成员信息管理');
+  const picker=await evaluate(`(async()=>{
+    const original=api;
+    const saved={base:'https://example.invalid/v1',model:'legacy',hasKey:true,rates:null};
+    let respond,configured;
+    api=async(op,args)=>{
+      if(op==='settings')return saved;
+      if(op==='models')return new Promise(resolve=>{respond=resolve});
+      if(op==='configure'){configured=args;return {...saved,model:args.model}}
+      throw Error('Unexpected operation '+op);
+    };
+    try{
+      await settings();
+      respond(['chat-a','chat-b']);await new Promise(resolve=>setTimeout(resolve,0));
+      const select=dialog.querySelector('#api-model');
+      const legacy=select.selectedOptions[0].textContent;
+      select.value='chat-b';
+      await configure('configure');
+      const selected=configured.model;
+      await settings();
+      const stale=respond;
+      const nextBase=dialog.querySelector('#api-base');
+      nextBase.value='https://other.invalid';nextBase.dispatchEvent(new Event('input'));
+      stale(['wrong-service']);await new Promise(resolve=>setTimeout(resolve,0));
+      const next=dialog.querySelector('#api-model');
+      const staleIgnored=![...next.options].some(o=>o.value==='wrong-service');
+      next.selectedIndex=next.options.length-1;next.dispatchEvent(new Event('change'));
+      dialog.querySelector('#api-model-id').value='custom-chat';
+      await configure('configure');
+      return {legacy,selected,staleIgnored,custom:configured.model};
+    }finally{api=original;if(dialog.open)dialog.close()}
+  })()`);
+  assert.deepEqual(picker,{legacy:'legacy（未在列表中）',selected:'chat-b',staleIgnored:true,custom:'custom-chat'});
+  await click('person-new');
   await submit('成员甲');
   assert.equal(await evaluate("dialog.open && model.people.length===0"),true);
   await uploadPortrait('#a9b5b2');await submit('成员甲',{gender:'女'});await waitFor('!dialog.open');
@@ -205,7 +238,41 @@ async function run(win,seedUsage){
   await evaluate("const rename=board.querySelector('.tc-rename');rename.value='已改名';rename.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
   assert.equal(await evaluate('window.leader.state().value.model.cards[0].name'),'已改名');
   await shortcut(tcFace(rightId),'Delete');await evaluate("dialog.querySelector('#dialogform').requestSubmit()");
-  await createTask('new',main,'任务甲','推进中',true);
+  const workTask=await createTask('new',main,'任务甲','推进中',true);
+  const peopleIds=await evaluate('model.people.map(p=>p.id)');
+  const workStatus=async status=>{
+    await click('tc-status',workTask);
+    await evaluate("(()=>{const f=dialog.querySelector('#quick-progress');f.elements.status.value="+JSON.stringify(status)+";f.elements.status.dispatchEvent(new Event('change',{bubbles:true}));f.requestSubmit()})()");
+  };
+  await workStatus('已完成');
+  const stamp=await evaluate('findCard('+JSON.stringify(workTask)+').completedAt');assert.ok(Date.parse(stamp));
+  const archId=await evaluate('spaceId');
+  await click('archive-project',archId);await expectTaskCanvas('项目甲');
+  assert.equal(await evaluate("board.querySelectorAll('.side [data-act=space]').length"),0);
+  await click('archive-restore',archId);assert.equal(await evaluate("board.querySelectorAll('.side [data-act=space]').length"),1);
+  await click('archive-project',archId);await click('archives');await expectHeading('归档历史');
+  await click('work');await expectHeading('成员工作台');
+  const workSelector='[data-act=jump][data-id="'+workTask+'"]';
+  assert.ok(await evaluate('board.querySelector('+JSON.stringify(workSelector)+').closest(".work-tree").textContent.includes("归档")'));
+  await click('jump',workTask);await click('tc-status',workTask);
+  await evaluate("(()=>{const f=dialog.querySelector('#quick-progress'),d=new Date();d.setDate(d.getDate()-45);f.elements.completedAt.value=localMinutes(d);f.requestSubmit()})()");
+  await click('work');assert.equal(await evaluate('!!board.querySelector('+JSON.stringify(workSelector)+')'),false);
+  await evaluate("board.querySelector('[data-work-period=custom]').click();const span=board.querySelector('#work-range');span.value=1;span.dispatchEvent(new Event('change',{bubbles:true}));board.querySelector('[data-work-period=year]').click()");
+  assert.ok(await evaluate('!!board.querySelector('+JSON.stringify(workSelector)+')'));
+  const backdated=await evaluate('findCard('+JSON.stringify(workTask)+').completedAt');
+  await click('jump',workTask);await click('tc-owner',workTask);
+  await evaluate("dialog.querySelectorAll('[name=owner]').forEach((el,i)=>el.checked=i===1);dialog.querySelector('form').requestSubmit()");
+  await click('work');assert.equal(await evaluate('!!board.querySelector('+JSON.stringify(workSelector)+')'),false);
+  await evaluate("board.querySelector('#work-person').click()");
+  await photoLoaded('#work-roster');
+  assert.equal(await evaluate("board.querySelectorAll('#work-roster [data-work-member] .member-avatar').length"),peopleIds.length);
+  await evaluate("board.querySelectorAll('[data-work-member]')[1].click()");
+  assert.ok(await evaluate('!!board.querySelector('+JSON.stringify(workSelector)+')'));
+  assert.equal(await evaluate('findCard('+JSON.stringify(workTask)+').completedAt'),backdated);
+  await click('archives');await click('archive-restore',await evaluate('spaceId'));await workStatus('推进中');
+  assert.equal(await evaluate('findCard('+JSON.stringify(workTask)+').completedAt'),undefined);
+  await click('tc-owner',workTask);await evaluate("dialog.querySelectorAll('[name=owner]').forEach((el,i)=>el.checked=i===0);dialog.querySelector('form').requestSubmit()");
+  await expandTask(workTask,false);
   await click('skills');await expectHeading('团队技能树');await rightClickNew('.skill-surface');await submit('项目评审',{note:'评估里程碑与交付质量'});
   const skill=await evaluate('Object.keys(model.skills)[0]'),person=await evaluate('model.people[0].id');
   assert.ok(await evaluate("board.querySelector('.skill-vertex.vacant').textContent.includes('掌握 · 待分配')"));
@@ -592,8 +659,9 @@ async function run(win,seedUsage){
       model.people.forEach((p,i)=>{p.skills=i===0?['arch']:[];p.status=i===1?'已离队':'在队'});
       const names=['立项申报','项目推进','结题验收','架构设计','模块开发','集成验收','输入接口','分析模块','结果校验'];
       const status=['已完成','未开始','未开始','已完成','未开始','未开始','已完成','阻塞','推进中'];
-      const a=photographed.id,owners=[[a],[a,'c'],[],[a],['c'],[],[a,'c'],[a],['c']];
+      const a=photographed.id,owners=[[a],[a,'c'],[],[a],['c'],[],[a,'c'],[a],[a,'c']];
       model.cards=names.map((name,i)=>({id:'c'+i,space:spaceId,name,status:status[i],owners:owners[i],note:'',due:i===2?'2026-12-30':'',block:i===7?'等待接口确认':''}));
+      for(const i of [0,3])model.cards[i].completedAt=new Date(Date.now()-(i===0?12:3)*86400000).toISOString();
       model.taskEdges=[{from:'c0',to:'c1',kind:'dependency',label:''},{from:'c1',to:'c2',kind:'dependency',label:''},{from:'c3',to:'c4',kind:'dependency',label:'接口交付'}];
       const main=current().main;
       model.chains=[{id:main,name:'主任务链',space:spaceId,parent:null,order:['c0','c1','c2']},
@@ -603,6 +671,8 @@ async function run(win,seedUsage){
     })()`);
     await click('space',project);await expectTaskCanvas('国网 Agent 项目');
     await expectProjectProgress('阻塞',{'已完成':3,'未开始':2,'阻塞':1,'推进中':1});
+    assert.deepEqual(await evaluate("Array.from(board.querySelectorAll('.nav-item.active .project-progress-track > span'),s=>s.dataset.state)"),['已完成','推进中','阻塞','未开始']);
+    assert.deepEqual(await evaluate("Array.from(board.querySelectorAll('[data-task=c1] > .task-progress > span'),s=>s.classList[0])"),['done','done','active','blocked','pending']);
     await capture('项目任务画布');
     await evaluate("model.peopleDisplay='compact';render()");await capture('任务负责人-简练');
     await evaluate("model.peopleDisplay='avatars';render()");await photoLoaded('.tc-person');await capture('任务负责人-头像');
@@ -611,7 +681,7 @@ async function run(win,seedUsage){
     await click('tc-focus','c1');
     assert.deepEqual(await evaluate("taskGraph.get('c4').counts"),{'未开始':0,'推进中':1,'阻塞':1,'已完成':1});
     await capture('项目聚焦');
-    await click('people');await capture('成员管理');
+    await click('people');await capture('成员信息管理');
     await click('usage');await evaluate("loadUsage('7d')");
     await capture('智能体用量');
     await evaluate(`(()=>{
@@ -624,9 +694,19 @@ async function run(win,seedUsage){
       model.skills.integration={name:'集成设计',parent:'arch',note:'梳理组件依赖',x:226,y:80};
       model.skills.contract={name:'接口契约',parent:'design',note:'',x:0,y:0};
       model.skillEdges.push({from:'design',to:'integration',label:'前置'});
-      model.people[0].exploring=['review'];model.people[0].skills=['research','contract'];model.people[1].skills=['integration'];model.people[2].skills=['research','test'];
+      model.people[0].exploring=['review','integration'];model.people[0].skills=['research','contract'];model.people[1].skills=['integration'];model.people[2].skills=['research','test'];
       view='skills';render();
     })()`);
+    await click('work');await evaluate("workPerson=model.people[0].id;render()");
+    assert.ok(await evaluate("!!board.querySelector('[data-act=skill-profile][data-id=review]')"));
+    await evaluate("const tree=board.querySelector('.assignment .work-tree');tree.querySelector('[data-work-folder]').click()");
+    assert.ok(await evaluate("tree.querySelector('[data-act=jump]').closest('.work-tree-row').hidden"));
+    await evaluate("tree.querySelector('[data-work-folder]').click()");
+    assert.ok(await evaluate("!tree.querySelector('[data-act=jump]').closest('.work-tree-row').hidden"));
+    assert.equal(await evaluate("board.querySelector('[data-id=integration][data-act=skill-profile]').closest('.work-tree-row').dataset.depth"),'1');
+    await capture('成员工作台');
+    await evaluate("board.querySelector('#work-person').click()");await photoLoaded('#work-roster');await capture('工作台成员选择');
+    await evaluate("board.querySelector('#work-roster').hidePopover()");await click('skills');
     await click('skill-open','arch');
     await click('skill-fit');
     await capture('团队技能树');

@@ -19,7 +19,7 @@ class TaskGraph {
     for(const card of model.cards){
       if(!TASK_STATES.includes(card.status))throw Error('任务「'+card.name+'」的状态无效。');
       this.nodes.set(card.id,{
-        parent:null,children:[],status:card.status,waiting:[],conflict:false,needsOwner:false,
+        parent:null,children:[],status:card.status,completedAt:card.status==='已完成'?card.completedAt??null:null,waiting:[],conflict:false,needsOwner:false,
         counts:emptyTaskCounts(),start:0,end:0,
         get leaves(){return leafOrder.slice(this.start,this.end)},
         get blocked(){return this.leaves.filter(id=>blockedLeaves.has(id))}
@@ -60,6 +60,14 @@ class TaskGraph {
       node.start=this.get(node.children[0]).start;
       node.end=this.get(node.children[node.children.length-1]).end;
       node.status=aggregateTaskStatus(node.counts,node.end-node.start);
+      node.completedAt=null;
+      if(node.status==='已完成'){
+        for(const id of node.children){
+          const time=this.get(id).completedAt;
+          if(!time){node.completedAt=null;break}
+          if(!node.completedAt||time>node.completedAt)node.completedAt=time;
+        }
+      }
     }
 
     const incoming=this.checkEdges(model.taskEdges);
@@ -72,22 +80,29 @@ class TaskGraph {
       if(node.conflict)this.conflicts.push(id);
       node.needsOwner=node.status!=='已完成'&&!node.waiting.length&&!card.owners.some(person=>activePeople.has(person));
     }
+
+    this.projects=new Map();
+    for(const card of model.cards){
+      let summary=this.projects.get(card.space);
+      if(!summary){summary=this.projectSummary(card.space);this.projects.set(card.space,summary)}
+      summary.cardCount++;
+      const node=this.get(card.id);
+      if(node.children.length)continue;
+      summary.total++;summary.counts[node.status]++;
+      if(node.completedAt&&(!summary.completedAt||node.completedAt>summary.completedAt))summary.completedAt=node.completedAt;
+      if(!node.completedAt)summary.missingTime=true;
+    }
+    for(const summary of this.projects.values()){
+      summary.status=aggregateTaskStatus(summary.counts,summary.total);
+      if(summary.status!=='已完成'||summary.missingTime)summary.completedAt=null;
+      delete summary.missingTime;
+    }
   }
 
   get(id){return this.nodes.get(id)}
 
   projectSummary(spaceId){
-    const counts=emptyTaskCounts();
-    let cardCount=0,total=0;
-    for(const card of this.cards.values()){
-      if(card.space!==spaceId)continue;
-      cardCount++;
-      const node=this.get(card.id);
-      if(node.children.length)continue;
-      total++;
-      counts[node.status]++;
-    }
-    return {status:aggregateTaskStatus(counts,total),counts,total,cardCount};
+    return this.projects.get(spaceId)??{counts:emptyTaskCounts(),cardCount:0,total:0,status:'未开始',completedAt:null};
   }
 
   checkEdges(edges){

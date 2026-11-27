@@ -1,5 +1,11 @@
 'use strict';
 const iconPaths={
+  file:'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 15h5',
+  chevron:'m9 6 6 6-6 6',
+  work:'M3 8h18v12H3z M8 8V5h8v3 M3 12q9 5 18 0 M11 14h2',
+  archive:'M3 5h18v4H3z M5 9v11h14V9 M10 13h4',
+  restore:'M3 11l4-4 4 4 M7 7v7a4 4 0 0 0 4 4h7',
+  check:'m5 12 4 4L19 6',
   people:'M3 20v-2a5 5 0 0 1 5-5h1a5 5 0 0 1 5 5v2 M11 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0 M16 5a3 3 0 0 1 0 6 M17 14a5 5 0 0 1 4 5',
   activity:'M3 19V5 M3 19h18 M6 14l4-5 4 3 6-7',
   project:'M3 8h6v6H3z M15 4h6v5h-6z M15 15h6v5h-6z M9 11h3V6h3 M12 11v6h3',
@@ -22,20 +28,24 @@ function pageHeading(title,subtitle,actions='',summary=null){
   return '<header class="page-heading'+(summary?' project-heading':'')+'"><div class="page-heading-copy">'+copy+'</div>'+
     (actions?'<div class="page-actions">'+actions+'</div>':'')+'</header>';
 }
-function projectProgress({status,counts,total}){
-  const label='<span class="project-progress-label">项目进度</span>';
-  if(!total)return '<div class="project-progress" data-state="empty">'+label+'<span>暂无任务</span></div>';
-  const states=['已完成','推进中','阻塞','未开始'];
+const progressOrder=['已完成','推进中','阻塞','未开始'];
+function progressTrack(counts){
+  const states=progressOrder;
   const breakdown='末级任务：'+states.map(state=>state+' '+counts[state]+' 项').join('，');
   const segments=states.filter(state=>counts[state]).map(state=>
     '<span class="'+taskStateStyles[state]+'" data-state="'+state+'" style="flex-grow:'+counts[state]+'"></span>').join('');
+  return '<span class="project-progress-track task-states" title="'+breakdown+'" role="img" aria-label="'+breakdown+'">'+segments+'</span>';
+}
+function projectProgress({status,counts,total}){
+  const label='<span class="project-progress-label">项目进度</span>';
+  if(!total)return '<div class="project-progress" data-state="empty">'+label+'<span>暂无任务</span></div>';
   return '<div class="project-progress" data-state="'+status+'"><span class="project-progress-caption">'+label+
     '<strong class="project-progress-state '+taskStateStyles[status]+'">'+status+'</strong></span>'+
-    '<span class="project-progress-measure" title="'+breakdown+'"><span class="project-progress-track task-states" role="img" aria-label="'+breakdown+'">'+segments+'</span>'+
+    '<span class="project-progress-measure">'+progressTrack(counts)+
     '<span class="project-progress-count">已完成 <b>'+counts['已完成']+' / '+total+'</b></span></span></div>';
 }
 function projectHeading(space,actions){
   const summary=taskGraph.projectSummary(space.id);
-  const meta=[summary.total?summary.cardCount+' 张任务卡':'',space.due?'截止 '+space.due:''].filter(Boolean).join(' · ');
+  const meta=[summary.total?summary.cardCount+' 张任务卡':'',space.due?'截止 '+space.due:'',space.archivedAt?'已归档':'',summary.status==='已完成'?completionLabel(summary.completedAt):''].filter(Boolean).join(' · ');
   return pageHeading(space.name,meta,actions,summary);
 }

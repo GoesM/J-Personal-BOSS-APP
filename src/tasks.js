@@ -46,7 +46,7 @@ function summarize(ids){
   return {leaves,counts,count:leaves.length};
 }
 function progressStrip(summary){
-  return '<div class="task-progress task-states" aria-label="'+h(Object.entries(summary.counts).filter(([,n])=>n).map(([state,n])=>state+' '+n+' 项').join('，'))+'">'+summary.leaves.map(id=>{
+  return '<div class="task-progress task-states" aria-label="'+h(Object.entries(summary.counts).filter(([,n])=>n).map(([state,n])=>state+' '+n+' 项').join('，'))+'">'+progressOrder.flatMap(state=>summary.leaves.filter(id=>taskGraph.get(id).status===state)).map(id=>{
     const c=findCard(id),row=taskGraph.get(id),label=h(c.name+' · '+taskStatusText(c)+(row.status==='阻塞'?' · '+c.block:''));
     return '<span class="'+taskStateStyles[row.status]+(row.needsOwner?' unassigned':'')+'" title="'+label+'" aria-label="'+label+'"></span>';
   }).join('')+'</div>';
@@ -75,6 +75,7 @@ function preserveParentStatus(parentId){
   if(row.children.length!==1)return;
   const parent=findCard(parentId);
   parent.status=row.status;
+  if(row.completedAt)parent.completedAt=row.completedAt;else delete parent.completedAt;
   parent.block=row.status==='阻塞'?[...new Set(row.blocked.map(id=>findCard(id).block))].join('；').slice(0,160):'';
 }
 function moveCard(id,destination,before){
@@ -109,6 +110,7 @@ function taskStateFields(c,row){
     return field('状态','<select name="status">'+Object.keys(taskStateStyles).map(state=>
       '<option value="'+state+'" '+(row.status===state?'selected ':'')+(row.waiting.length&&state!=='未开始'?'disabled':'')+'>'+state+'</option>'
     ).join('')+'</select>')+
+    completionField(c,row.status)+
     '<label class="field task-block-field" '+(row.status==='阻塞'?'':'hidden')+'>关键阻塞原因<input name="block" maxlength="160" '+(row.status==='阻塞'?'required':'disabled')+' value="'+h(c.block)+'"></label>';
 }
 function taskFields(c,row){
@@ -206,6 +208,7 @@ document.addEventListener('change',e=>{
     const block=e.target.form.elements.block,required=e.target.value==='阻塞';
     block.disabled=!required;block.required=required;block.closest('label').hidden=!required;
     block.setCustomValidity('');
+    syncCompletionField(e.target.form);
   }
   if(e.target.dataset.skill){
     const p=model.people.find(p=>p.id===e.target.dataset.person),id=e.target.dataset.skill;
@@ -272,6 +275,7 @@ function readTaskFields(f,values,c,row){
     if(status==='阻塞'&&!block){
       f.elements.block.setCustomValidity('请填写具体阻塞原因');f.elements.block.reportValidity();return false;
     }
+    applyCompletionTime(c,status,f);
     c.status=status;c.block=block;
   }
   Object.assign(c,{name,owners:selectedOwners(values,c),due:values.get('due')||'',note:String(values.get('note')||'').trim()});

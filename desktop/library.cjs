@@ -16,6 +16,9 @@ function cleanName(value) {
 }
 function validate(model) {
   function check(ok){if(!ok)throw Error('团队数据结构或关联不完整。')}
+  function validTime(value){
+    return typeof value==='string'&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
+  }
   function checkCardSize(size){
     if(size===undefined)return;
     check(size&&Number.isInteger(size.width)&&size.width>=180&&size.width<=900&&
@@ -60,11 +63,12 @@ function validate(model) {
     check(TASK_STATES.includes(c.status)&&typeof c.block==='string');
     if(c.status==='阻塞'&&!c.block.trim())throw Error('请填写「'+c.name+'」的阻塞原因。');
     if(c.status!=='阻塞'&&c.block)throw Error('只有阻塞任务可以填写阻塞原因。');
+    check(c.completedAt===undefined||(c.status==='已完成'&&validTime(c.completedAt)));
     checkCardSize(c.cardSize);
     if(c.canvasPosition!==undefined)check(c.canvasPosition&&Number.isFinite(c.canvasPosition.x)&&Number.isFinite(c.canvasPosition.y));
   }
   for(const s of spaces.values()){
-    check(s.type==='project');
+    check(s.type==='project');check(s.archivedAt===undefined||validTime(s.archivedAt));
     if(s.type==='project')check(chains.get(s.main)?.space===s.id&&chains.get(s.main).parent===null);
   }
   for(const ch of chains.values()){

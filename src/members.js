@@ -55,16 +55,92 @@ async function settings(){
   const p=startPanel('settings');pane('大模型 API 设置','正在读取本机配置…');
   const s=await api('settings');if(!validPanel(p))return;
   pane('大模型 API 设置','<p>支持 DeepSeek 及兼容 Chat Completions、JSON 输出的 HTTPS 服务。密钥使用当前 Windows 账户加密保存在本机。</p>'+
-    field('API Base URL','<input id="api-base" value="'+h(s.base)+'">')+field('模型名称','<input id="api-model" value="'+h(s.model)+'">')+
+    field('API Base URL','<input id="api-base" value="'+h(s.base)+'">')+
     field('API Key','<input type="password" autocomplete="new-password" id="api-key" placeholder="'+(s.hasKey?'已设置，留空沿用':'输入密钥')+'">')+
+    '<div class="api-model-row">'+field('模型','<select id="api-model"></select>')+'<button type="button" id="api-refresh">刷新列表</button></div>'+
+    '<div id="api-manual" hidden>'+field('模型 ID','<input id="api-model-id" maxlength="160" placeholder="输入服务商提供的模型 ID">')+'</div><p class="model-hint" id="model-hint" role="status"></p>'+
     '<details class="rate-settings" '+(s.rates?'open':'')+'><summary>费用估算单价 · USD / 百万 Token</summary><p>留空时，DeepSeek 官方 Flash、V4 Pro 使用内置峰时参考价。其他服务可填写自己的报价。缓存单价留空时按普通输入计。</p><div class="rate-grid">'+
     [['input','普通输入'],['cached','缓存命中'],['output','输出']].map(([key,label])=>field(label,'<input type="number" min="0" step="any" id="rate-'+key+'" value="'+h(s.rates?.[key])+'">')).join('')+'</div></details>',
     (s.hasKey?memberBtn('forget','清除密钥'):'')+memberBtn('configure','保存')+memberBtn('connection','保存并测试','','primary'));
+  setupModelPicker(p,s);
+}
+function setupModelPicker(p,s){
+  p.saved=s;
+  const base=dialog.querySelector('#api-base'),key=dialog.querySelector('#api-key');
+  const select=dialog.querySelector('#api-model'),manual=dialog.querySelector('#api-manual'),custom=dialog.querySelector('#api-model-id');
+  const refresh=dialog.querySelector('#api-refresh'),hint=dialog.querySelector('#model-hint');
+  let revision=0;
+  function sameService(){
+    try{return new URL(base.value.trim()).href.replace(/\/+$/,'')===p.saved.base}catch{return false}
+  }
+  function draw(ids,chosen,manualMode,loaded){
+    select.replaceChildren(new Option('请选择模型',''));
+    select.options[0].disabled=true;
+    for(const id of ids)select.add(new Option(id,id));
+    if(chosen&&!ids.includes(chosen)){
+      select.add(new Option(chosen+(loaded?'（未在列表中）':''),chosen));
+    }
+    const entry=new Option('手动填写模型 ID…','');
+    entry.dataset.manual='true';
+    select.add(entry);
+    if(manualMode)entry.selected=true;
+    else if(chosen)select.value=chosen;
+    else select.selectedIndex=0;
+    manual.hidden=!manualMode;
+  }
+  function reset(){
+    ++revision;
+    const saved=sameService();
+    draw([],saved?p.saved.model:'',false,false);
+    custom.value='';
+    key.placeholder=saved&&p.saved.hasKey?'已设置，留空沿用':'输入密钥';
+    refresh.disabled=false;
+    hint.textContent='填写服务地址和密钥后会自动读取模型，也可以手动填写。';
+  }
+  async function discover(){
+    const ticket=++revision;
+    if(!key.value.trim()&&!(sameService()&&p.saved.hasKey)){
+      hint.textContent='请先输入当前服务的 API Key。';
+      return;
+    }
+    refresh.disabled=true;
+    hint.textContent='正在读取模型列表…';
+    try{
+      const ids=await api('models',{base:base.value.trim(),key:key.value.trim()});
+      if(!validPanel(p)||revision!==ticket)return;
+      const manualMode=!manual.hidden;
+      const previous=select.value;
+      const keep=previous&&(p.saved.hasKey||ids.includes(previous));
+      const choice=keep?previous:(ids.length===1?ids[0]:'');
+      draw(ids,choice,manualMode,true);
+      hint.textContent='查到 '+ids.length+' 个模型。可用「保存并测试」验证模型能否返回 JSON。';
+    }catch(err){
+      if(validPanel(p)&&revision===ticket)hint.textContent=err.message+' 可刷新重试，或从下拉菜单选择手动填写。';
+    }finally{if(validPanel(p)&&revision===ticket)refresh.disabled=false}
+  }
+  select.onchange=()=>{
+    manual.hidden=!select.selectedOptions[0]?.dataset.manual;
+    if(!manual.hidden){custom.focus()}
+  };
+  base.oninput=()=>{key.value='';reset()};
+  key.oninput=()=>{
+    ++revision;
+    draw([],select.value,!manual.hidden,false);
+    refresh.disabled=false;
+    hint.textContent='输入密钥后离开输入框，即可读取模型列表。';
+  };
+  base.onchange=key.onchange=refresh.onclick=discover;
+  reset();
+  if(s.hasKey)void discover();
 }
 async function configure(action){
-  const args={base:dialog.querySelector('#api-base').value.trim(),model:dialog.querySelector('#api-model').value.trim(),key:dialog.querySelector('#api-key').value.trim(),clear:action==='forget'};
+  const p=panel;
+  const control=dialog.querySelector(dialog.querySelector('#api-manual').hidden?'#api-model':'#api-model-id');
+  const args={base:dialog.querySelector('#api-base').value.trim(),model:control.value.trim(),key:dialog.querySelector('#api-key').value.trim()};
   args.rates=Object.fromEntries(['input','cached','output'].map(key=>[key,dialog.querySelector('#rate-'+key).value]));
-  const p=panel;await api('configure',args);if(!validPanel(p))return;
+  const next=await api('configure',action==='forget'?{...p.saved,clear:true}:args);
+  if(!validPanel(p))return;
+  p.saved=next;
   dialog.querySelector('#api-key').value='';
   if(action==='connection'){message('正在连接模型服务…');await api('test',p.scope);if(validPanel(p))message('连接成功，模型返回了有效 JSON。')}
   else{dialog.close();notify(action==='forget'?'密钥已清除':'API 设置已保存')}

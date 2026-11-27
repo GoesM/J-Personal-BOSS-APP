@@ -71,6 +71,7 @@ function launch(){
     try{
       guard(e);
       if(op==='settings')return {ok:true,value:api.get()};
+      if(op==='models')return {ok:true,value:await api.models(args)};
       if(op==='configure')return {ok:true,value:api.set(args)};
       if(!library?.active)throw Error('请先选择团队。');
       if(op==='usage'){

@@ -154,5 +154,6 @@ document.addEventListener('submit',e=>{
   if(!Object.hasOwn(taskStateStyles,status)||(row.waiting.length&&status!=='未开始')){notify('前置任务尚未完成，请选择「未开始」。');return}
   const reason=status==='阻塞'?f.elements.block.value.trim():'';
   if(status==='阻塞'&&!reason){f.elements.block.setCustomValidity('请填写阻塞原因');f.elements.block.reportValidity();return}
+  applyCompletionTime(c,status,f);
   c.status=status;c.block=reason;save();dialog.close();render();
 });

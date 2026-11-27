@@ -4,7 +4,7 @@ let taskLevel=null,taskOpen=new Set(),taskCamera=defaultTaskCamera(),taskTrail=[
 const taskViews=new Map();
 
 function enterProject(id,restore=true){
-  spaceId=id;view=id?'task-canvas':'canvas';
+  spaceId=id;view=id?'task-canvas':model?.spaces.some(item=>item.archivedAt)?'archives':'canvas';
   taskLevel=null;taskTrail=[];taskAncestry=[];taskViews.clear();taskOpen=new Set();taskCamera=defaultTaskCamera();
   taskPan=null;taskLinkStart=null;source=null;
   if(id&&restore)restoreTaskView(lastCanvasLevel('task'));
@@ -63,7 +63,7 @@ function taskDetails(c,focused=false){
   const blocked=row.status==='阻塞'?row.blocked.map(id=>{const card=findCard(id);return (id===c.id?'':card.name+' · ')+card.block}):[];
   const note=c.note?'<div class="tc-note"><small>备注</small><p>'+h(c.note)+'</p></div>':'';
   const explanation=blocked.length?'<div class="tc-note tc-cause"><small>阻塞原因</small><p>'+h(blocked.join('\n'))+'</p></div>':'';
-  return '<div class="tc-details">'+note+explanation+'<div class="tc-detail-actions">'+
+  return '<div class="tc-details">'+(row.status==='已完成'?'<small>'+completionLabel(row.completedAt)+'</small>':'')+note+explanation+'<div class="tc-detail-actions">'+
     button('tc-edit','编辑任务',c.id)+(focused?'':button('child','添加子任务',c.id))+'</div></div>';
 }
 function taskCanvasNode(c){
@@ -101,7 +101,7 @@ function taskCanvasView(){
   const waiting=c?[]:localCards().filter(card=>!locationOf(card.id));
   const actions=taskSearchControl()+canvasPeopleControl()+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
     '<button data-act="tc-minus" aria-label="缩小画布">−</button><output class="tc-scale"></output><button data-act="tc-plus" aria-label="放大画布">＋</button></div>'+
-    button('tc-reset','视图复位')+button('space-edit','编辑项目',spaceId)+
+    button('tc-reset','视图复位')+button('space-edit','编辑项目',spaceId)+archiveButton(current())+
     (c?button('child','＋ 新建子任务',c.id,'primary'):button('new','＋ 新建任务',current().main,'primary'));
   const focused=c?'<details class="tc-focus-info" '+(!taskGraph.get(c.id).children.length?'open':'')+'><summary>任务详情 <span>'+
     h(taskStatusText(c))+'</span></summary><div class="tc-focus-content"><div class="tc-meta">'+taskStatusButton(c)+taskOwnerButton(c)+

@@ -18,7 +18,7 @@ function applyState(s,preferred){
   if(dialog.open)dialog.close();
   resetMemberAvatars();
   usageTicket++;usageData=null;usageError='';
-  session=s;model=s.model;enterProject(model?.spaces[0]?.id||null);
+  workPerson='';session=s;model=s.model;enterProject(model?.spaces.find(item=>!item.archivedAt)?.id||null);
   if(preferred)view=preferred;
   else if(!s.active)view='teams';
   resetSkillCanvas();teamQuery='';popup=null;management=null;draftDirty=false;
@@ -72,9 +72,9 @@ function renderWorkspace(){
   }
   const s=current(), people=view==='people',teams=view==='teams',usage=view==='usage',canvas=view==='canvas'||view==='task-canvas',skills=view==='skills';
   const nav=session.active?'<label class="team-label">当前团队<select id="team-picker">'+options(session.teams.map(t=>[t.id,t.name]),session.active)+'</select></label>'+
-    navButton('people','成员管理','people','',people)+navButton('skills','团队技能树','domain','',skills)+navButton('usage','智能体用量','activity','',usage)+'<small>项目</small>'+
-    model.spaces.map(item=>navButton('space',item.name,'project',item.id,canvas&&item.id===spaceId)).join('')+
-    navButton('space-new','新建项目','add'):'';
+    navButton('people','成员信息管理','people','',people)+navButton('work','成员工作台','work','',view==='work')+navButton('skills','团队技能树','domain','',skills)+navButton('usage','智能体用量','activity','',usage)+'<small>项目</small>'+
+    model.spaces.filter(item=>!item.archivedAt).map(item=>projectNav(item,canvas&&item.id===spaceId)).join('')+
+    navButton('space-new','新建项目','add')+navButton('archives','归档历史','folder','',view==='archives'):'';
   const sidebar='<aside class="side"><button type="button" class="brand persona-brand" data-act="appearance" title="选择应用图标"><img src="team-icons/'+personas.selected+'.png" alt="">团队 Leader</button>'+nav+
     '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside>';
   if(canvas&&s){
@@ -84,13 +84,14 @@ function renderWorkspace(){
     board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace" aria-label="团队技能树">'+skillTreeView()+'</main></div>';
     return;
   }
-  const title=teams?'团队管理':people?'成员管理':usage?'智能体用量':s?.name||'项目';
-  const subtitle=teams?session.teams.length+' 个团队':people?model.people.length+' 位成员　·　'+model.memberFields.length+' 个自定义栏目':
+  const work=view==='work',archives=view==='archives';
+  const title=work?'成员工作台':archives?'归档历史':teams?'团队管理':people?'成员信息管理':usage?'智能体用量':s?.name||'项目';
+  const subtitle=work||archives?teamName():teams?session.teams.length+' 个团队':people?model.people.length+' 位成员　·　'+model.memberFields.length+' 个自定义栏目':
     usage?'当前团队的模型调用与费用记录':'新建项目或添加成员档案';
   const actions=usage?memberBtn('settings','API 设置'):'';
   const heading=pageHeading(title,subtitle,actions);
-  board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+heading+'<section class="sheet">'+
-    (teams?manager():people?directory():usage?usageView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>创建项目后，把要交付的工作拆成环节，再为环节添加并行子链。</p>'+button('space-new','新建项目','','primary')+'</div>')+'</section></main></div>';
+  board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+heading+'<section class="'+(work?'work-shell':'sheet')+'">'+
+    (work?memberOverview():archives?archiveHistory():teams?manager():people?directory():usage?usageView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>创建项目后，把要交付的工作拆成环节，再为环节添加并行子链。</p>'+button('space-new','新建项目','','primary')+'</div>')+'</section></main></div>';
 }
 const managementLabels={
   'team-create':'新建团队','team-rename':'修改团队名称','team-delete':'删除团队',
@@ -159,20 +160,33 @@ function submitWorkspace(values){
     }
     model.spaces.push(s);enterProject(s.id);
   }
-  if(act==='space-edit'){const s=model.spaces.find(s=>s.id===id);s.name=name;if(s.type==='project')s.due=values.get('due')||''}
+  if(act==='space-edit'){
+    const s=model.spaces.find(s=>s.id===id);s.name=name;s.due=values.get('due')||'';
+  }
   if(act==='space-remove'){
     if(model.spaces.find(s=>s.id===id).name!==name){fail('名称不匹配。');return}
     const removed=new Set(model.cards.filter(c=>c.space===id).map(c=>c.id));
     model.taskEdges=model.taskEdges.filter(edge=>!removed.has(edge.from)&&!removed.has(edge.to));
     model.cards=model.cards.filter(c=>c.space!==id);model.chains=model.chains.filter(ch=>ch.space!==id);
     model.spaces=model.spaces.filter(s=>s.id!==id);
-    enterProject(model.spaces[0]?.id||null);
+    enterProject(model.spaces.find(item=>!item.archivedAt)?.id||null);
   }
   save(avatarChange);
   if(act==='person-remove')forgetMemberAvatar(id);
   dialog.close();management=null;render();
 }
 function handleWorkspaceClick(act,id){
+  if(act==='archives'||act==='work'){view=act;render();return true}
+  if(act==='archive-project'||act==='archive-restore'){
+    const project=model.spaces.find(item=>item.id===id);
+    if(!project)return true;
+    if(act==='archive-project')project.archivedAt=new Date().toISOString();
+    else delete project.archivedAt;
+    save();
+    if(view==='archives')enterProject(id);
+    render();notify(act==='archive-project'?'项目已归档，可在「归档历史」中查看':'已移出归档，项目已恢复到侧栏');
+    return true;
+  }
   if(act==='appearance'){openAppearance();return true}
   if(act==='usage' || act==='usage-range'){
     if(!discardDraft())return true;

@@ -3,16 +3,44 @@ const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node
 const {plannerPrompt,readPlan}=require('./member-plan.cjs');
 const {parseRates}=require('./usage.cjs');
 const defaults={base:'https://api.deepseek.com',model:'deepseek-flash'};
+function serviceBase(value){
+  let url;
+  try{url=new URL(value)}catch{throw Error('请输入完整的 HTTPS 服务地址。')}
+  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error('API 地址必须为 HTTPS 服务根地址，可包含 /v1。');
+  return url.href.replace(/\/+$/,'');
+}
+async function queryModels(base,key,send){
+  let response;
+  try{
+    response=await send(base+'/models',{method:'GET',headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(12000)});
+  }catch{throw Error('无法连接模型列表服务，请检查地址和网络后刷新。')}
+  if([401,403].includes(response.status))throw Error('服务拒绝读取模型列表，请检查密钥和模型权限。');
+  if([404,405].includes(response.status))throw Error('此地址未提供模型列表，请检查 Base URL 或手动填写。');
+  if(!response.ok)throw Error('读取模型列表失败（HTTP '+response.status+'）。');
+  const body=await response.json().catch(()=>null);
+  if(!Array.isArray(body?.data))throw Error('服务返回的模型列表格式无法识别。');
+  const ids=body.data.map(row=>typeof row?.id==='string'?row.id.trim():'').filter(id=>id&&id.length<=160);
+  if(!ids.length)throw Error('该密钥下没有查到模型，可以手动填写模型 ID。');
+  return [...new Set(ids)].sort();
+}
 function settingsFile(file,vault){
   const read=()=>fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{...defaults,secret:''};
   const publicPart=s=>({base:s.base,model:s.model,hasKey:Boolean(s.secret),rates:s.rates||null});
   return {
     get(){return publicPart(read())},
+    async models({base,key},send=fetch){
+      base=serviceBase(base);
+      key=String(key||'').trim();
+      if(!key){
+        const saved=read();
+        if(!saved.secret||base!==saved.base)throw Error('请输入此服务对应的 API Key。');
+        key=vault.decryptString(Buffer.from(saved.secret,'base64'));
+      }
+      return queryModels(base,key,send);
+    },
     set({base,model,key,clear,rates}){
-      const url=new URL(base);
-      if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error('API 地址必须为 HTTPS 服务根地址，可包含 /v1。');
-      base=url.href.replace(/\/+$/,'');model=String(model||'').trim();
-      if(!model||model.length>160)throw Error('请填写模型名称。');
+      base=serviceBase(base);model=String(model||'').trim();
+      if(!model||model.length>160)throw Error('请选择模型，或手动填写模型 ID（最多 160 字）。');
       const old=read();
       let secret=old.secret;
       if(clear)secret='';

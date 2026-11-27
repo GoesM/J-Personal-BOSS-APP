@@ -198,3 +198,8 @@ select.member-state{border:1px solid #c5daca;cursor:pointer}select.member-state.
 .task-search{position:relative}.task-search input{width:clamp(100px,12vw,175px);max-width:100%;padding:7px 10px;border-radius:7px;background:white;border:1px solid var(--line)}
 .task-search-results:not([hidden]){display:grid;position:absolute;z-index:8;top:100%;left:0;width:max-content;max-width:min(320px,45vw);min-width:100%;max-height:40vh;overflow:auto;border:1px solid var(--line);background:white;border-radius:6px;box-shadow:0 3px 12px #30295620}
 .page-actions .task-search-results button{text-align:left;border:0;white-space:normal;overflow-wrap:anywhere}.task-search-results small{padding:5px}
+
+.api-model-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
+.api-model-row .field{margin-bottom:0}
+.api-model-row select{width:100%;min-width:0}
+.member-pane .model-hint{margin:6px 0 14px;font-size:12px;color:var(--muted)}

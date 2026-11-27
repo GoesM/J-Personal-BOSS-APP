@@ -63,3 +63,27 @@ test('settings redact secrets and prevent silent reuse on a different endpoint',
   assert.throws(()=>api.set({base:'https://another.invalid',model:'m'}));assert.throws(()=>api.set({...config,base:'http://example.invalid'}));
   assert.equal(api.set({...config,clear:true}).hasKey,false);
 });
+
+test('model discovery binds saved keys to the exact base and leaves configuration untouched',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'leader-models-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const api=settingsFile(path.join(dir,'api.json'),{isEncryptionAvailable:()=>true,encryptString:s=>Buffer.from(s),decryptString:b=>b.toString()});
+  const base='https://catalog.invalid/v1';
+  api.set({base,model:'legacy',key:'stored'});
+  const calls=[];
+  const send=async(url,opts)=>{
+    calls.push([url,opts.method,opts.headers.Authorization,opts.redirect]);
+    return Response.json({data:[{id:'b'},{id:'a'},{id:'a'},null,{id:5}]});
+  };
+  assert.deepEqual(await api.models({base:base+'/'},send),['a','b']);
+  for(const other of ['https://other.invalid/v1','https://catalog.invalid/v2','http://catalog.invalid/v1']){
+    await assert.rejects(api.models({base:other},send));
+  }
+  await api.models({base:'https://other.invalid',key:'draft'},send);
+  assert.deepEqual(calls,[[base+'/models','GET','Bearer stored','error'],['https://other.invalid/models','GET','Bearer draft','error']]);
+  assert.equal(api.credentials().key,'stored');
+  assert.equal(api.get().model,'legacy');
+  for(const [response,error] of [[new Response(null,{status:401}),/权限/],[new Response(null,{status:404}),/未提供/],[Response.json({}),/格式/],[Response.json({data:[]}),/没有查到/]]){
+    await assert.rejects(api.models({base},async()=>response),error);
+  }
+});

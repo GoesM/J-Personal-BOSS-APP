@@ -41,7 +41,7 @@ test('a project counts each nested or unplaced leaf once and excludes tasks owne
 
 test('project status uses parent-card rules for empty, uniform and mixed workloads',()=>{
   const m=fixture();
-  assert.deepEqual(new TaskGraph(m).projectSummary('empty'),{cardCount:0,total:0,status:'未开始',
+  assert.deepEqual(new TaskGraph(m).projectSummary('empty'),{cardCount:0,total:0,status:'未开始',completedAt:null,
     counts:{'未开始':0,'推进中':0,'阻塞':0,'已完成':0}});
   for(const card of m.cards)card.status='未开始';
   assert.equal(new TaskGraph(m).projectSummary('p').status,'未开始');
@@ -181,4 +181,18 @@ test('v7 backup retains related edges while v8 retains only task dependencies',t
   const backup=fs.readdirSync(dir).find(f=>f.startsWith(filename+'.v7-'));
   const db=new DatabaseSync(path.join(dir,backup));
   try{assert.equal(db.prepare('SELECT model FROM teams').get().model,snapshot)}finally{db.close()}
+});
+
+test('parent and project completion times follow the latest completed leaf and flag undated legacy work',()=>{
+  const m=fixture(),early='2026-09-10T10:00:00.000Z',late='2026-11-24T10:00:00.000Z';
+  for(const c of m.cards){c.status='已完成';c.completedAt=early}
+  const last=m.cards.find(c=>c.id==='D');last.completedAt=late;
+  m.spaces[0].archivedAt=early;
+  let graph=validate(m);
+  assert.equal(graph.get('P').completedAt,late);assert.equal(graph.projectSummary('p').completedAt,late);
+  delete last.completedAt;graph=validate(m);
+  assert.equal(graph.projectSummary('p').status,'已完成');assert.equal(graph.projectSummary('p').completedAt,null);
+  last.status='推进中';assert.equal(validate(m).get('P').completedAt,null);
+  last.completedAt=early;assert.throws(()=>validate(m));delete last.completedAt;
+  m.spaces[0].archivedAt='invalid';assert.throws(()=>validate(m));
 });
