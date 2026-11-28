@@ -22,15 +22,7 @@ function dirIndex(kind){return kind==='s'?skillDirs:projectDirs}
 function directoryChildren(kind,id){
   return (dirIndex(kind).children.get(id)||[]).filter(item=>!item.archivedAt);
 }
-function ownCanvas(s){
-  return !s.grouped||s.keepMain||taskGraph.projectSummary(s.id).cardCount>0;
-}
-function groupProject(s){
-  if(!s.grouped){s.keepMain=true;s.grouped=true}
-}
-function projectKind(space){return space.chainOnly?'任务链':space.directory?'子项目':'项目'}
-function canvasName(space){return space.chainOnly?space.name:findChain(space.main).name}
-function canvasOwner(space){return space.chainOnly?projectDirs.nodes.get(space.directory):space}
+function projectKind(space){return space.grouped?'子项目':'任务链'}
 function dirName(kind){return kind==='s'?'团队技能树':'项目'}
 function dirKey(kind){return JSON.stringify(['boss.directories',session.dir,session.active,kind])}
 function dirExpanded(kind,id){
@@ -50,7 +42,7 @@ function directoryView(kind,id,plain=false){
   taskLinkStart=null;source=null;revealDirectory(kind,id);render();
 }
 function directoryTrail(kind,id){
-  if(!id)return '';
+  if(!id&&!(kind==='p'&&view==='task-canvas'))return '';
   return '<nav class="skill-path dir-trail" aria-label="目录路径">'+
     [button('dir-'+kind+'-open',dirName(kind)),...dirIndex(kind).path(id).map(s=>button('dir-'+kind+'-open',h((kind==='p'?projectKind(s)+' · ':'')+s.name),s.id))].join(' › ')+'</nav>';
 }
@@ -61,19 +53,18 @@ function dirToggle(kind,id,name){
 function directoryRow(kind,item,leaf=false){
   const skill=kind==='s',scope=skill?treeFolder:projectFolder;
   const atlas=view===(skill?'atlas-skills':'atlas-projects')||(!skill&&view==='project-board');
-  const id=item.id,isFolder=skill?!leaf:!item.chainOnly&&!leaf;
+  const id=item.id,isFolder=skill?!leaf:item.grouped;
   const kids=isFolder?directoryChildren(kind,id):[];
   const expanded=isFolder&&dirExpanded(kind,id);
   const selected=atlas&&scope===id;
   const body=skill?navButton(leaf?'branch-enter':'dir-s-open',item.name,leaf?'domain':'folder',id,leaf?view==='skills'&&skillLevel&&skillPath(skillLevel)[0]===id:selected):
-    projectNav(item,leaf||item.chainOnly?view==='task-canvas'&&spaceId===id:selected||view==='task-canvas'&&spaceId===id&&!expanded,leaf?taskGraph.projectSummary(id):folderProgress.get(id),leaf?'dir-p-canvas':'space');
+    projectNav(item,isFolder?selected:view==='task-canvas'&&spaceId===id,folderProgress.get(id));
   let nested='';
   if(expanded){
-    if(!skill&&ownCanvas(item))nested+=directoryRow(kind,{...item,name:findChain(item.main).name},true);
     nested+=kids.map(c=>directoryRow(kind,c)).join('');
     if(skill)nested+=skillEntries(id).map(s=>directoryRow(kind,s,true)).join('');
   }
-  const type=skill?(leaf?'skill':'folder'):(leaf?'main':item.chainOnly?'chain':'folder');
+  const type=skill?(leaf?'skill':'folder'):(isFolder?'folder':'chain');
   return '<div class="dir-item"><div class="dir-line" '+(type==='skill'?'draggable="true" title="拖动到子技能树或团队技能树" ':'')+'data-dir-kind="'+kind+'" data-dir-type="'+type+'" data-dir-id="'+h(id)+'">'+
     (isFolder?dirToggle(kind,id,item.name):'<span class="dir-spacer"></span>')+body+'</div>'+
     (nested?'<div class="nav-children">'+nested+'</div>':'')+'</div>';
@@ -86,41 +77,39 @@ function directorySidebar(type){
   const contents=rootOpen?directoryChildren(kind,null).map(s=>directoryRow(kind,s)).join('')+(skill?skillEntries(null).map(s=>directoryRow(kind,s,true)).join(''):''):'';
   return '<section class="nav-group dir-section"><h2 data-dir-kind="'+kind+'" data-dir-type="root" data-dir-id="">'+dirToggle(kind,null,label)+
     navButton(rootAct,label,skill?'domain':'project','',atlas&&!scope)+'</h2><div class="nav-children '+(skill?'branch-list':'')+'">'+contents+'</div>'+
-    (!skill&&rootOpen?'<div class="nav-secondary">'+navButton('space-new','新建项目','add')+navButton('archives','归档历史','archive','',view==='archives')+'</div>':'')+'</section>';
+    (!skill&&rootOpen?'<div class="nav-secondary">'+navButton('space-new','新建任务链','add')+navButton('dir-p-new','新建子项目','folder')+navButton('archives','归档历史','archive','',view==='archives')+'</div>':'')+'</section>';
 }
 function skillEntries(dir){return Object.entries(model.skills).filter(([,s])=>!s.parent&&(s.directory??null)===dir).map(([id,s])=>({...s,id}))}
 function projectCanvas(id){revealDirectory('p',projectDirs.nodes.get(id)?.directory);enterProject(id);render()}
 function openProjectEntry(id){
-  const s=projectDirs.nodes.get(id),kids=directoryChildren('p',id);
-  if(!s)return;
-  if(s.chainOnly||!kids.length&&ownCanvas(s)){projectCanvas(id);return}
-  if(!ownCanvas(s)&&kids.length===1&&kids[0].chainOnly){projectCanvas(kids[0].id);return}
-  directoryView('p',id);
+  const s=projectDirs.nodes.get(id);
+  if(s?.grouped)directoryView('p',id);
+  else if(s)projectCanvas(id);
 }
 function directoryForm(kind,action,id,type){
   const skill=kind==='s',index=dirIndex(kind),node=skill&&type==='skill'?model.skills[id]:index.nodes.get(id);
   const creating=['new','chain'].includes(action),moving=action==='move',deleting=action==='delete';
-  const noun=action==='chain'||type==='main'||type==='chain'?'任务链':skill?(type==='skill'?'技能':'子技能树'):action==='new'?(id?'子项目':'项目'):projectKind(node);
+  const noun=action==='chain'||type==='chain'?'任务链':skill?(type==='skill'?'技能':'子技能树'):action==='new'?'子项目':projectKind(node);
   const title=(creating?'新建':moving?'移动':deleting?'删除':'编辑')+noun;
   let body='';
   if(moving){
     const blocked=new Set(node&&type==='folder'?[id,...index.descendants(id).map(s=>s.id)]:[]);
-    const locations=[...index.nodes.values()].filter(s=>!s.chainOnly&&!blocked.has(s.id));
+    const locations=[...index.nodes.values()].filter(s=>(skill||s.grouped)&&!blocked.has(s.id));
     const choices=[['',dirName(kind)],...locations.map(s=>[s.id,index.path(s.id).map(p=>p.name).join(' / ')])];
-    body=field('移入目录','<select name="dest">'+options(choices.filter(([key])=>key||skill||!['chain','main'].includes(type)),type==='main'?id:node.directory||'')+'</select>');
+    body=field('移入目录','<select name="dest">'+options(choices,node.directory||'')+'</select>');
   }else if(deleting){
-    body='<p>将删除「'+h(type==='main'?findChain(node.main).name:node.name)+'」及其下属内容。</p>'+field('输入完整名称确认','<input name="name" required autofocus>');
+    body='<p>将删除「'+h(node.name)+'」及其下属内容。</p>'+field('输入完整名称确认','<input name="name" required autofocus>');
   }else{
-    const name=creating?'':type==='main'?findChain(node.main).name:node?.name||'';
+    const name=creating?'':node?.name||'';
     body=field('名称','<input name="name" value="'+h(name)+'" maxlength="80" required autofocus>');
-    if(!skill&&type!=='main')body+=field('截止日（选填）','<input name="due" type="date" value="'+h(creating?'':node?.due||'')+'">');
+    if(!skill)body+=field('截止日（选填）','<input name="due" type="date" value="'+h(creating?'':node?.due||'')+'">');
   }
   dialog.innerHTML='<form id="directory-form" data-kind="'+kind+'" data-action="'+action+'" data-id="'+h(id||'')+'" data-type="'+type+'"><h2>'+title+'</h2>'+body+
     '<footer>'+button('cancel','取消')+'<button class="primary">'+(deleting?'确认删除':'确定')+'</button></footer></form>';
   if(!dialog.open)dialog.showModal();
 }
 function makeProjectSpace(name,directory,chainOnly,due){
-  const s={id:uid(),type:'project',name,main:uid(),directory,chainOnly,due};
+  const s={id:uid(),type:'project',name,main:uid(),directory,chainOnly,grouped:!chainOnly,due};
   model.chains.push({id:s.main,name:'主任务链',parent:null,order:[],space:s.id});model.spaces.push(s);return s;
 }
 function deleteProjectSpaces(ids){
@@ -138,29 +127,17 @@ document.addEventListener('submit',e=>{
     if(skill){const folder={id:uid(),name,directory:id};(model.skillFolders??=[]).push(folder);next=folder.id}
     else{
       const space=makeProjectSpace(name,id,action==='chain',values.get('due')||'');
-      if(node)groupProject(node);
-      if(action==='new')space.grouped=true;
       next=space.id;
     }
   }else if(action==='edit'){
-    if(type==='main')findChain(node.main).name=name;
-    else{node.name=name;if(values.has('due'))node.due=values.get('due')}
+    node.name=name;if(values.has('due'))node.due=values.get('due');
     next=type==='folder'?id:node.directory??null;
   }else if(action==='move'){
     const dest=values.get('dest')||null;
-    if(type==='main'){
-      if(!dest||dest===id){dialog.close();return}
-      const main=findChain(node.main),space=makeProjectSpace(main.name,dest,true,'');
-      const replacement=space.main;space.main=node.main;node.main=replacement;
-      for(const ch of model.chains)if(ch.space===id)ch.space=space.id;
-      findChain(replacement).space=id;
-      for(const card of model.cards)if(card.space===id)card.space=space.id;
-      node.grouped=true;node.keepMain=false;
-    }else node.directory=dest;
-    if(!skill&&dest)groupProject(index.nodes.get(dest));
+    node.directory=dest;
     next=dest;
   }else if(action==='delete'){
-    if(name!==(type==='main'?findChain(node.main).name:node.name)){notify('名称不匹配');return}
+    if(name!==node.name){notify('名称不匹配');return}
     const ids=new Set([id,...(type==='folder'?index.descendants(id).map(n=>n.id):[])]);
     next=node.directory??null;
     if(skill){
@@ -168,26 +145,22 @@ document.addEventListener('submit',e=>{
       const roots=type==='skill'?[id]:Object.keys(model.skills).filter(key=>!model.skills[key].parent&&ids.has(model.skills[key].directory));
       for(const key of roots)removeSubtree(key);
       if(type==='folder')model.skillFolders=model.skillFolders.filter(s=>!ids.has(s.id));
-    }else if(type==='main'){
-      const removed=new Set(model.cards.filter(c=>c.space===id).map(c=>c.id));
-      model.cards=model.cards.filter(c=>c.space!==id);model.taskEdges=model.taskEdges.filter(e=>!removed.has(e.from)&&!removed.has(e.to));
-      model.chains=model.chains.filter(ch=>ch.space!==id||ch.id===node.main);findChain(node.main).order=[];
-      node.grouped=true;node.keepMain=false;next=id;
     }else deleteProjectSpaces(ids);
   }
   save();dialog.close();refreshDirectoryIndexes();
-  if(!skill&&action==='edit'&&view==='task-canvas'&&id===spaceId&&['main','chain'].includes(type)){render();return}
+  if(!skill&&action==='edit'&&view==='task-canvas'&&id===spaceId&&type==='chain'){render();return}
   if(!skill&&action==='chain'){projectCanvas(next);return}
   directoryView(kind,next);
 });
 function directoryCommands(kind,type,id){
   const group=type==='folder'||type==='root',skill=kind==='s';
   const action=(act,label)=>button('dir-'+kind+'-'+act,label,id||'');
-  let body=group?action('new',skill?'新建子技能树':id?'新建子项目':'新建项目')+
-    (skill?action('skill','新建技能'):id?action('chain','新建任务链'):''):'';
-  if(type==='folder')body+=action('open','打开总览')+(!skill&&id?archiveButton(projectDirs.nodes.get(id)):'');
+  let body=group?action('new',skill?'新建子技能树':'新建子项目')+
+    (skill?action('skill','新建技能'):action('chain','新建任务链')):'';
+  if(type==='folder')body+=action('open','打开总览');
+  if(!skill&&id)body+=archiveButton(projectDirs.nodes.get(id));
   if(type!=='root'){
-    const noun=skill?(type==='skill'?'技能':'子技能树'):type==='main'?'任务链':projectKind(projectDirs.nodes.get(id));
+    const noun=skill?(type==='skill'?'技能':'子技能树'):projectKind(projectDirs.nodes.get(id));
     body+=action('edit','编辑'+noun)+action('move','移动到…')+action('delete','删除'+noun+'…');
   }
   return body;
@@ -214,8 +187,7 @@ function handleDirectory(act,id,b){
   else if(action==='menu'){const r=b.getBoundingClientRect();showDirectoryMenu(kind,type,id,r.left,r.bottom)}
   else if(action==='skill'){
     treeFolder=id||null;handleAtlas('branch-new',null,b);
-  }else if(kind==='p'&&action==='new'&&!id)manageDialog('space-new');
-  else directoryForm(kind,action,id,type);
+  }else directoryForm(kind,action,id,type);
   return true;
 }
 

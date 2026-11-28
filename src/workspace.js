@@ -19,11 +19,7 @@ function applyState(s,preferred){
   resetMemberAvatars();
   usageTicket++;usageData=null;usageError='';
   treeFolder=null;projectFolder=null;workPerson='';session=s;model=s.model;const first=model?.spaces.find(item=>!item.directory&&!item.archivedAt);enterProject(first?.id||null);
-  if(first?.grouped){
-    const kids=model.spaces.filter(s=>s.directory===first.id&&!s.archivedAt),own=first.keepMain||model.cards.some(c=>c.space===first.id);
-    if(!own&&kids.length===1&&kids[0].chainOnly)enterProject(kids[0].id);
-    else if(!own||kids.length){projectFolder=first.id;view='atlas-projects'}
-  }
+  if(first?.grouped){projectFolder=first.id;view='atlas-projects'}
   if(preferred)view=preferred;
   else if(!s.active)view='teams';
   resetSkillCanvas();teamQuery='';popup=null;management=null;draftDirty=false;
@@ -106,16 +102,16 @@ function renderWorkspace(){
   const work=view==='work',archives=view==='archives';
   const title=work?'成员工作台':archives?'归档历史':teams?'团队管理':people?'成员信息管理':usage?'智能体用量':s?.name||'项目';
   const subtitle=work||archives?teamName():teams?session.teams.length+' 个团队':people?model.people.length+' 位成员　·　'+model.memberFields.length+' 个自定义栏目':
-    usage?'当前团队的模型调用与费用记录':'新建项目或添加成员档案';
+    usage?'当前团队的模型调用与费用记录':'新建任务链或添加成员档案';
   const actions='';
   const heading=pageHeading(title,subtitle,actions);
   board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+heading+'<section class="'+(work?'work-shell':'sheet')+'">'+
-    (work?memberOverview():archives?archiveHistory():teams?manager():people?directory():usage?usageView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>创建项目后，把要交付的工作拆成环节，再为环节添加并行子链。</p>'+button('space-new','新建项目','','primary')+'</div>')+'</section></main></div>';
+    (work?memberOverview():archives?archiveHistory():teams?manager():people?directory():usage?usageView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>在任务链中添加任务卡，用连线表示任务的先后依赖。</p>'+button('space-new','新建任务链','','primary')+'</div>')+'</section></main></div>';
 }
 const managementLabels={
   'team-create':'新建团队','team-rename':'修改团队名称','team-delete':'删除团队',
   'person-new':'添加成员','person-edit':'编辑成员','person-remove':'删除成员',
-  'space-new':'新建项目','space-edit':'编辑项目','space-remove':'删除项目',
+  'space-new':'新建任务链','space-edit':'编辑项目','space-remove':'删除项目',
   'directory-info':'本地数据目录'
 };
 function memberProfileFields(p){
@@ -140,7 +136,7 @@ function manageDialog(act,id){
     body='<p>删除「'+h(p.name)+'」后，将从该成员参与的任务中移除其分工。</p>'+input('输入姓名确认');
   }else if(act.startsWith('team-'))body=input('团队名称',act==='team-rename'?teamName():'');
   else if(act.startsWith('space-')){
-    body=input('名称',s?.name)+field((s?projectKind(s):'项目')+'截止日（选填）','<input type="date" name="due" value="'+h(s?.due)+'">');
+    body=input('名称',s?.name)+field((s?projectKind(s):'任务链')+'截止日（选填）','<input type="date" name="due" value="'+h(s?.due)+'">');
     if(s)extra=button('space-remove','删除',s.id,'danger');
   }else{
     body=memberProfileFields(p);
@@ -175,12 +171,7 @@ function submitWorkspace(values){
     for(const c of model.cards)c.owners=c.owners.filter(owner=>owner!==id);
   }
   if(act==='space-new'){
-    const s={id:uid(),name,type:'project'};
-    if(s.type==='project'){
-      s.due=values.get('due')||'';s.main=uid();
-      model.chains.push({id:s.main,space:s.id,parent:null,name:'主任务链',order:[]});
-    }
-    model.spaces.push(s);enterProject(s.id);
+    const s=makeProjectSpace(name,null,true,values.get('due')||'');enterProject(s.id);
   }
   if(act==='space-edit'){
     const s=model.spaces.find(s=>s.id===id);s.name=name;s.due=values.get('due')||'';
@@ -188,7 +179,7 @@ function submitWorkspace(values){
   if(act==='space-remove'){
     if(model.spaces.find(s=>s.id===id).name!==name){fail('名称不匹配。');return}
     deleteProjectSpaces(new Set([id,...projectDirs.descendants(id).map(s=>s.id)]));
-    enterProject(model.spaces.find(item=>!item.directory&&!item.archivedAt)?.id||null);
+    spaceId=null;projectFolder=null;view='atlas-projects';
   }
   save(avatarChange);
   if(act==='person-remove'){forgetMemberAvatar(id);if(view==='member-profile')view='people'}

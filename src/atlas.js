@@ -80,7 +80,7 @@ function projectPortrait(project){
   const main=findChain(project.main),positions=new Map(),lanes=[];
   const loose=model.cards.filter(c=>c.space===project.id&&!locationOf(c.id)).map(c=>c.id);
   const edges=model.taskEdges.filter(e=>findCard(e.from)?.space===project.id);
-  const queue=[{ids:main.order,name:canvasName(project)},...(loose.length?[{ids:loose,name:'待编排'}]:[])];
+  const queue=[{ids:main.order,name:project.name},...(loose.length?[{ids:loose,name:'待编排'}]:[])];
   let top=18,width=330;
   for(let i=0;i<queue.length;i++){
     const {ids,name}=queue[i];if(!ids.length)continue;
@@ -147,17 +147,16 @@ function folderProjectPreview(folder){
   const items=directoryChildren('p',folder.id);
   return '<div class="project-contents">'+items.map(s=>{
     const summary=folderProgress.get(s.id);
-    return button('space',uiIcon(s.chainOnly?'file':'folder')+'<strong>'+h(s.name)+'</strong><small>'+
+    return button('space',uiIcon(s.grouped?'folder':'file')+'<strong>'+h(s.name)+'</strong><small>'+
       projectKind(s)+' · '+(summary.total?summary.counts['已完成']+' / '+summary.total:'暂无任务')+'</small>',s.id);
-  }).join('')+(ownCanvas(folder)?button('dir-p-canvas',uiIcon('file')+h(findChain(folder.main).name)+'<small>任务链</small>',folder.id):'')+'</div>';
+  }).join('')+'</div>';
 }
 function atlasView(){
   const skill=view==='atlas-skills',plain=view==='project-board',s=atlasState(),kind=skill?'s':'p';
   const scope=skill?treeFolder:projectFolder,folder=dirIndex(kind).nodes.get(scope),title=folder?.name||dirName(kind);
   const index=skill?new SkillHierarchy(model):null;
-  const items=directoryChildren(kind,scope).map(item=>({item,group:skill||!!(item.grouped||directoryChildren('p',item.id).length)}));
+  const items=directoryChildren(kind,scope).map(item=>({item,group:skill||item.grouped}));
   if(skill)items.push(...skillEntries(scope).map(item=>({item,group:false})));
-  else if(folder&&ownCanvas(folder))items.unshift({item:{...folder,name:findChain(folder.main).name},main:true});
   let layout;
   if(skill){
     layout=skillDepthLayout(model.skills,model.skillEdges);
@@ -173,13 +172,13 @@ function atlasView(){
   const actions=(!scope?graphAssistantButton():'')+button(plain?'dir-p-open':skill?'plain-skills':'plain-projects',plain?'超级可视化':'编辑画布',scope||'')+
     button('atlas-out','−')+button('atlas-in','＋')+button('atlas-fit','全览')+
     (skill?button('dir-s-new','＋ 子技能树',scope||'')+button('branch-new','＋ 技能',scope||'','primary'):
-      scope?button('dir-p-new','＋ 子项目',scope)+button('dir-p-chain','＋ 任务链',scope,'primary'):button('space-new','＋ 新建项目','','primary'))+
+      button('dir-p-new','＋ 子项目',scope||'')+button('dir-p-chain','＋ 任务链',scope||'','primary'))+
     (scope?button('dir-'+kind+'-menu','目录操作',scope):'');
-  const cards=items.map(({item,group,main})=>{
-    const folded=s.folded.has(item.id),summary=skill?index.stats.get(item.id):(main?taskGraph.projectSummary(item.id):folderProgress.get(item.id));
+  const cards=items.map(({item,group})=>{
+    const folded=s.folded.has(item.id),summary=skill?index.stats.get(item.id):folderProgress.get(item.id);
     const detail=skill?(group?directoryChildren(kind,item.id).length+' 棵子树 · '+skillEntries(item.id).length+' 项技能':summary.leaves+' 项末级技能 · '+summary.gaps+' 项空缺'):
-      (main?'任务链':projectKind(item))+' · '+(summary.total?summary.counts['已完成']+' / '+summary.total+' 已完成':'暂无任务')+(item.due?' · 截止 '+item.due:'');
-    const open=skill?(group?'dir-s-open':'branch-enter'):main?'dir-p-canvas':group?'dir-p-open':'space';
+      projectKind(item)+' · '+(summary.total?summary.counts['已完成']+' / '+summary.total+' 已完成':'暂无任务')+(item.due?' · 截止 '+item.due:'');
+    const open=skill?(group?'dir-s-open':'branch-enter'):group?'dir-p-open':'space';
     const body=folded?'':skill?(group?grovePortrait(item):treePortrait(item.id,index,layout)):group?folderProjectPreview(item):plain?projectBoardFrame(item):projectPortrait(item);
     return '<section class="atlas-island'+(group?' atlas-folder':'')+'" data-context="'+h(item.id)+'"><header><div><h2>'+button(open,h(item.name),item.id)+'</h2><small>'+h(detail)+'</small>'+(!skill&&!plain&&summary.total?progressTrack(summary.counts):'')+'</div><div>'+
       (plain&&!group?button('new','＋ 任务',item.main):'')+button('atlas-fold',folded?'展开':'收起',item.id)+'</div></header>'+body+'</section>';
@@ -190,7 +189,7 @@ function atlasView(){
     '<div class="atlas-port '+(plain?'atlas-plain':skill?'atlas-forest':'atlas-chains')+'"><div class="atlas-world">'+
     (skill&&items.length?'<svg class="forest-roots" aria-hidden="true"></svg><div class="forest-origin">'+h(title)+'</div>':'')+
     (skill&&layout.cross.length?'<svg class="forest-links" aria-label="跨主干技能连线"></svg>':'')+
-    (cards||'<p class="atlas-empty">'+(skill?'新建子技能树或技能，开始整理这个目录。':scope?'可以在这里新建子项目或任务链。':'新建项目，开始整理团队的任务链。')+'</p>')+'</div></div>';
+    (cards||'<p class="atlas-empty">'+(skill?'新建子技能树或技能，开始整理这个目录。':'可以在这里新建任务链，或用子项目分组。')+'</p>')+'</div></div>';
 }
 function drawForestRoots(world){
   const svg=world.querySelector('.forest-roots');if(!svg)return;

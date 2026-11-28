@@ -123,7 +123,7 @@ class TaskGraph {
     for(const e of edges){
       if(!e||!this.cards.has(e.from)||!this.cards.has(e.to))throw Error('连线的一端没有对应的任务。');
       if(e.from===e.to)throw Error('任务不能连接自身。');
-      if(this.cards.get(e.from).space!==this.cards.get(e.to).space)throw Error('只能连接同一项目内的任务。');
+      if(this.cards.get(e.from).space!==this.cards.get(e.to).space)throw Error('只能连接同一任务链内的任务。');
       if(e.kind!=='dependency')throw Error('任务连线只支持前置依赖。');
       if(typeof e.label!=='string'||e.label.length>80)throw Error('依赖名称须在 80 字以内。');
       const key=JSON.stringify([e.from,e.to]);

@@ -92,7 +92,7 @@ test('cycles through descendants or ancestors and malformed or duplicate edges a
   m.taskEdges=[dep('A','no-card')];assert.throws(()=>validate(m),/对应的任务/);
   m.taskEdges=[dep('P','Q')];m.chains[1].parent='Q';assert.doesNotThrow(()=>validate(m));
   m.cards.find(c=>c.id==='C').space='other';m.taskEdges=[dep('A','C')];
-  assert.throws(()=>new TaskGraph(m),/同一项目/);
+  assert.throws(()=>new TaskGraph(m),/同一任务链/);
 });
 
 test('v5 upgrades all teams with original layouts, ownership and blocking text; ordering never introduces dependency edges',t=>{

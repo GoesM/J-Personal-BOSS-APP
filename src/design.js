@@ -47,5 +47,5 @@ function projectProgress({status,counts,total},progressLabel='项目进度'){
 function projectHeading(space,actions){
   const summary=taskGraph.projectSummary(space.id);
   const meta=['任务链',summary.total?summary.cardCount+' 张任务卡':'',space.due?projectKind(space)+'截止 '+space.due:'',space.archivedAt?'已归档':'',summary.status==='已完成'?completionLabel(summary.completedAt):''].filter(Boolean).join(' · ');
-  return pageHeading(canvasName(space),meta,actions,summary,'任务链进度');
+  return pageHeading(space.name,meta,actions,summary,'任务链进度');
 }

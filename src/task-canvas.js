@@ -92,17 +92,17 @@ function taskBreadcrumb(c){
   taskAncestry=[];
   for(let id=c?.id;id;id=taskGraph.get(id).parent)taskAncestry.unshift(id);
   if(!c)return '';
-  const ancestors=[button('tc-path',h(canvasName(current()))),...taskAncestry.slice(0,-1).map(id=>button('tc-path',h(findCard(id).name),id))];
+  const ancestors=[button('tc-path',h(current().name)),...taskAncestry.slice(0,-1).map(id=>button('tc-path',h(findCard(id).name),id))];
   return '<nav class="tc-path" aria-label="任务路径">'+button('tc-back','← 返回')+'<span class="tc-path-divider"></span>'+
     ancestors.map(crumb=>crumb+'<span aria-hidden="true">›</span>').join('')+'<button type="button" aria-current="page" data-act="tc-name" data-id="'+h(c.id)+'" title="点击修改任务名称"><strong>'+h(c.name)+'</strong></button></nav>';
 }
 function taskCanvasView(){
   const c=taskLevel?findCard(taskLevel):null,branches=c?children(c.id):[findChain(current().main)];
   const waiting=c?[]:localCards().filter(card=>!locationOf(card.id));
-  const space=current(),owner=canvasOwner(space);
+  const space=current();
   const actions=taskSearchControl()+canvasPeopleControl()+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
     '<button data-act="tc-minus" aria-label="缩小画布">−</button><output class="tc-scale"></output><button data-act="tc-plus" aria-label="放大画布">＋</button></div>'+
-    graphAssistantButton()+button('dir-p-menu',projectKind(owner)+'操作',owner.id)+button('tc-reset','视图复位')+'<span data-dir-type="'+(space.chainOnly?'chain':'main')+'">'+button('dir-p-edit','编辑任务链',spaceId)+'</span>'+archiveButton(current())+
+    graphAssistantButton()+button('tc-reset','视图复位')+'<span data-dir-type="chain">'+button('dir-p-edit','编辑任务链',spaceId)+'</span>'+archiveButton(current())+
     (c?button('child','＋ 新建子任务',c.id,'primary'):button('new','＋ 新建任务',current().main,'primary'));
   const focused=c?'<details class="tc-focus-info" '+(!taskGraph.get(c.id).children.length?'open':'')+'><summary>任务详情 <span>'+
     h(taskStatusText(c))+'</span></summary><div class="tc-focus-content"><div class="tc-meta">'+taskStatusButton(c)+taskOwnerButton(c)+
@@ -110,7 +110,7 @@ function taskCanvasView(){
   const links=taskLinkStart?'<div class="tc-link-hint">从「'+h(findCard(taskLinkStart)?.name)+'」连到哪张卡？可点击卡片或查找任务。'+button('tc-link-stop','取消')+'</div>':'';
   const staging=waiting.length?'<section class="tc-lane"><div class="tc-lane-name">待编排</div><div class="tc-row">'+waiting.map(taskCanvasNode).join('')+'</div></section>':'';
   const empty=!waiting.length&&!branches.some(ch=>ch.order.length);
-  return projectHeading(current(),actions)+directoryTrail('p',owner.id)+taskBreadcrumb(c)+focused+taskConflictBanner()+
+  return projectHeading(current(),actions)+directoryTrail('p',space.directory)+taskBreadcrumb(c)+focused+taskConflictBanner()+
     '<div class="tc-surface" tabindex="0" aria-label="任务链无限画布">'+links+'<div class="tc-world">'+
     '<svg class="tc-wires" role="group" aria-label="任务连线"></svg>'+branches.map(taskCanvasLane).join('')+staging+'</div>'+
     (empty?'<div class="tc-empty">'+(c?'暂无子任务':'暂无任务，点击上方「新建任务」开始')+'</div>':

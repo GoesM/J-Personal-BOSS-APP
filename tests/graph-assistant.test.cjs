@@ -23,6 +23,18 @@ test('compound task draft creates real dependencies, remains separate from live 
   assert.ok(done.model.cards[0].completedAt);assert.equal(done.model.cards[1].due,'2027-03-01');
   const del=propose(next,scope,[{action:'delete',kind:'task',id:a.id}]);assert.equal(del.model.taskEdges.length,0);assert.ok(del.notes.some(n=>n.includes('移除连线')));
 });
+test('task assistant can create a root task chain and cannot write cards to a grouping folder',()=>{
+  const model=setup();
+  model.spaces.push({id:'folder',name:'论文',type:'project',main:'f-main',grouped:true});
+  model.chains.push({id:'f-main',space:'folder',name:'主任务链',parent:null,order:[]});
+  const create={action:'create',kind:'task',id:'new_task',project:'folder',fields:{name:'核对'}};
+  assert.throws(()=>propose(model,scope,[create]),/范围/);
+  const plan=propose(model,scope,[{action:'create',kind:'project',id:'new_chain',fields:{name:'核对清单'}},{...create,project:'new_chain'}]);
+  const chain=plan.model.spaces.find(s=>s.name==='核对清单');
+  assert.ok(chain.chainOnly&&!chain.directory);
+  assert.equal(plan.model.cards[0].space,chain.id);
+  assert.ok(plan.notes.some(line=>line.includes('新建任务链')));
+});
 test('skill plan respects branch scope and retains inherited roster on first child',()=>{
   const m=setup();m.skills={s:{name:'分析',note:'',x:0,y:0},other:{name:'规划',note:'',x:0,y:0}};m.people[0].skills=['s'];
   const scope={area:'skill',root:'s'};

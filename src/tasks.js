@@ -163,7 +163,7 @@ function openDialog(type,id){
     const c=findCard(id),ch=locationOf(id);
     title='调整「'+c.name+'」的位置';
     const subtree=taskSubtree(id),targets=model.chains.filter(chain=>chain.space===c.space&&!subtree.has(chain.parent));
-    const choices=targets.map(chain=>[chain.id,chain.parent?taskPathLabel(findCard(chain.parent))+' / '+branchTitle(chain):'项目顶层']);
+    const choices=targets.map(chain=>[chain.id,chain.parent?taskPathLabel(findCard(chain.parent))+' / '+branchTitle(chain):'任务链顶层']);
     const parents=new Set(targets.map(chain=>chain.parent));
     for(const target of localCards()){
       if(!subtree.has(target.id)&&!parents.has(target.id))choices.push(['@'+target.id,taskPathLabel(target)+' / 子任务']);

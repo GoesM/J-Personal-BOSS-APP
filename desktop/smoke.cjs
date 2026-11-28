@@ -36,9 +36,7 @@ async function run(win,seedUsage){
     assert.ok(result,group+' should span narrow and wide inline frames');
   }
   const expectTaskCanvas=async title=>{
-    const namedChain=await evaluate('!!current().chainOnly');
-    await expectHeading(namedChain?title:'主任务链');
-    if(!namedChain)assert.ok((await evaluate("board.querySelector('.dir-trail').textContent")).includes(title));
+    await expectHeading(title);
     assert.equal(await evaluate("board.querySelector('.project-progress-label').textContent"),'任务链进度');
     assert.ok(await evaluate("!!board.querySelector('.tc-surface')&&!board.querySelector('[data-act=tc-start],[data-act=tc-list],[data-act=tc-links],.tc-surface [data-act=new]')"),
       'Projects open directly on the canvas with one creation toolbar and no relationship list');
@@ -952,7 +950,13 @@ async function run(win,seedUsage){
   await click('dir-s-toggle',dirA);
   await click('dir-s-open',dirA);await expectHeading('技能目录甲');
   assert.ok(await evaluate("!!board.querySelector('.forest-roots path')"));
-  await sidebarMenu('p',project);await click('dir-p-new',project);
+  await evaluate(`{const old=current();delete old.chainOnly;delete old.grouped;save();applyState(window.leader.state().value)}`);
+  await click('space',project);await expectTaskCanvas('项目甲');
+  assert.equal(await evaluate(`board.querySelector('[data-dir-id="${project}"]').dataset.dirType`),'chain');
+  await sidebarMenu('p',project);
+  assert.ok(await evaluate("!canvasMenu.querySelector('[data-act=dir-p-new]')"));
+  await evaluate("closeCanvasMenu()");await sidebarMenu('p','');
+  await evaluate("canvasMenu.querySelector('[data-act=dir-p-new]').click()");
   assert.equal(await evaluate("dialog.querySelector('h2').textContent"),'新建子项目');
   await directorySubmit('子项目甲');
   const sub=await evaluate('projectFolder');
@@ -963,12 +967,18 @@ async function run(win,seedUsage){
   assert.equal(await evaluate(`projectDirs.nodes.get(${JSON.stringify(sub)}).name`),'子项目甲');
   await click('dir-p-edit',chainSpace);await directorySubmit('验收链');
   await createTask('new',await evaluate('current().main'),'子目录测试任务');
-  await click('space',sub);await expectTaskCanvas('验收链');
+  await click('space',sub);await expectHeading('子项目甲');
+  assert.ok(await evaluate("!!board.querySelector('.atlas-chains')"));
+  await sidebarMenu('p',project);await click('dir-p-move',project);
+  await evaluate(`{const f=dialog.querySelector('#directory-form');f.elements.dest.value=${JSON.stringify(sub)};f.requestSubmit()}`);
   await click('dir-p-menu',sub);await click('dir-p-new',sub);await directorySubmit('内层项目');
   await click('space',sub);await expectHeading('子项目甲');
-  await click('space',project);await expectHeading('项目甲');
-  assert.ok(await evaluate(`folderProgress.get(${JSON.stringify(project)}).total===1+taskGraph.projectSummary(${JSON.stringify(project)}).total&&
+  await click('space',project);await expectTaskCanvas('项目甲');
+  assert.ok(await evaluate(`folderProgress.get(${JSON.stringify(sub)}).total===1+taskGraph.projectSummary(${JSON.stringify(project)}).total&&
     window.leader.state().value.model.spaces.find(s=>s.id===${JSON.stringify(chainSpace)}).directory===${JSON.stringify(sub)}`));
+  await sidebarMenu('p',project);await click('dir-p-move',project);
+  await evaluate("{const f=dialog.querySelector('#directory-form');f.elements.dest.value='';f.requestSubmit()}");
+  assert.equal(await evaluate(`window.leader.state().value.model.spaces.find(s=>s.id===${JSON.stringify(project)}).directory`),null);
   await sidebarMenu('s',dirA);await click('dir-s-delete',dirA);await directorySubmit('技能目录甲');
   assert.ok(await evaluate('!model.skills['+JSON.stringify(filedSkill)+']'));
   await evaluate('model='+JSON.stringify(directoryBaseline)+';treeFolder=null;projectFolder=null;enterProject('+JSON.stringify(project)+');save();render()');

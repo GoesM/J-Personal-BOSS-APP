@@ -26,8 +26,8 @@ function applyCompletionTime(card,status,form){
 function projectNav(space,selected,summary=taskGraph.projectSummary(space.id),action='space'){
   const {counts,total}=summary;
   const progress=total?progressTrack(counts)+'<span>'+counts['已完成']+' / '+total+'</span>':'暂无任务';
-  const main=action==='dir-p-canvas',kind=main?'任务链':projectKind(space);
-  return button(action,uiIcon(kind==='任务链'?'file':'folder')+'<span class="nav-project-copy"><span><small class="nav-entity-kind">'+kind+'</small>'+h(space.name)+'</span>'+(!main&&space.due?'<small class="nav-ddl">截止 '+h(space.due)+'</small>':'')+'<span class="nav-progress">'+progress+'</span></span>',space.id,'nav-item'+(selected?' active':''));
+  const kind=projectKind(space);
+  return button(action,uiIcon(kind==='任务链'?'file':'folder')+'<span class="nav-project-copy"><span><small class="nav-entity-kind">'+kind+'</small>'+h(space.name)+'</span>'+(space.due?'<small class="nav-ddl">截止 '+h(space.due)+'</small>':'')+'<span class="nav-progress">'+progress+'</span></span>',space.id,'nav-item'+(selected?' active':''));
 }
 function archiveButton(space){
   const archived=!!space.archivedAt;
@@ -71,7 +71,8 @@ function workTree(ids,kind,projects,detail){
     else{
       const project=projects.get(taskGraph.cards.get(id).space),projectKey='project:'+project.id;
       if(!nodes.has(projectKey)){
-        const folder={name:[...projectDirs.path(canvasOwner(project).id).map(p=>p.name),canvasName(project)].join(' › ')+(project.archivedAt?'（归档）':''),children:[]};
+        const path=projectDirs.path(project.id);
+        const folder={name:path.map(p=>p.name).join(' › ')+(path.some(p=>p.archivedAt)?'（归档）':''),children:[]};
         nodes.set(projectKey,folder);roots.push(folder);
       }
       siblings=nodes.get(projectKey).children;

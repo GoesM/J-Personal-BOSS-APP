@@ -49,7 +49,7 @@ function validate(model) {
   for(const skill of Object.values(model.skills))if(skill.directory!=null)check(folders.nodes.has(skill.directory)&&!skill.parent);
   for(const s of model.spaces){
     check(s.chainOnly===undefined||typeof s.chainOnly==='boolean');check(s.grouped===undefined||typeof s.grouped==='boolean');
-    if(s.chainOnly)check(!!s.directory&&!s.grouped);
+    if(s.chainOnly)check(!s.grouped);
   }
   check(Array.isArray(model.skillEdges));
   const pairs=new Set();
@@ -85,6 +85,40 @@ function validate(model) {
     for(const id of ch.order)check(cards.get(id)?.space===ch.space);
   }
   return new TaskGraph(model);
+}
+// Older versions could put a canvas and a directory in one space. Keep the canvas
+// ID (task ownership, layout and deep links), and give its directory a stable ID.
+function separateLegacyProjectFolders(team){
+  const parents=new Set(team.spaces.map(s=>s.directory).filter(Boolean));
+  const occupied=new Set([...team.spaces,...team.chains].map(item=>item.id));
+  const chains=new Map(team.chains.map(ch=>[ch.id,ch]));
+  const withTasks=new Set(team.cards.map(c=>c.space));
+  const folders=new Map();
+  function unused(base){
+    let id=base;
+    for(let suffix=2;occupied.has(id);suffix++)id=base+'-'+suffix;
+    occupied.add(id);return id;
+  }
+  for(const s of team.spaces){
+    if(s.chainOnly||(!s.grouped&&!parents.has(s.id)))continue;
+    if(s.grouped&&!s.keepMain&&!withTasks.has(s.id))continue;
+    const folder={...s,id:unused('folder-'+s.id),main:unused('folder-main-'+s.main),grouped:true,chainOnly:false};
+    delete folder.keepMain;
+    const main=chains.get(s.main);
+    if(main.name!=='主任务链')s.name=main.name;
+    s.chainOnly=true;
+    delete s.grouped;delete s.keepMain;delete s.archivedAt;
+    folders.set(s.id,folder);
+    team.chains.push({id:folder.main,space:folder.id,name:'主任务链',parent:null,order:[]});
+  }
+  if(!folders.size)return;
+  team.spaces=team.spaces.flatMap(s=>{
+    const folder=folders.get(s.id),parent=folders.get(s.directory);
+    if(!folder){if(parent)s.directory=parent.id;return [s]}
+    if(parent)folder.directory=parent.id;
+    s.directory=folder.id;
+    return [folder,s];
+  });
 }
 class Library {
   constructor(directory, create=false) {
@@ -163,6 +197,7 @@ class Library {
     const model=row?JSON.parse(row.model):null;
     if(model){
       validate(model);
+      separateLegacyProjectFolders(model);
       attachPortraitVersions(this.db,this.active,model.people);
     }
     return {dir:this.dir,teams,active:this.active,token:this.token,revision:row?.revision||0,model};
@@ -227,5 +262,5 @@ class Library {
     });
   }
 }
-module.exports={Library,filename,emptyTeam,validate};
+module.exports={Library,filename,emptyTeam,validate,separateLegacyProjectFolders};
 
