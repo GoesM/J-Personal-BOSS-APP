@@ -64,30 +64,43 @@ function canLeaveProfile(){
 }
 document.addEventListener('click',e=>{
   if(view!=='member-profile'||dialog.open||!e.target.closest('[data-act]'))return;
-  if(e.target.closest('[data-act="agent-settings"],[data-act="appearance"],[data-act="directory-info"]'))return;
+  if(e.target.closest('[data-act="appearance"],[data-act="directory-info"]'))return;
   if(!canLeaveProfile()){e.preventDefault();e.stopImmediatePropagation()}
 },true);
 document.addEventListener('change',e=>{
   if(e.target.id==='team-picker'&&view==='member-profile'&&!canLeaveProfile()){e.target.value=session.active;e.stopImmediatePropagation()}
 },true);
-async function settings(){
-  const p=startPanel('settings');pane('大模型 API 设置','正在读取本机配置…');
-  const s=await api('settings');if(!validPanel(p))return;
-  pane('大模型 API 设置','<p>支持 DeepSeek 及兼容 Chat Completions、JSON 输出的 HTTPS 服务。密钥使用当前 Windows 账户加密保存在本机。</p>'+
-    field('API Base URL','<input id="api-base" value="'+h(s.base)+'">')+
-    field('API Key','<input type="password" autocomplete="new-password" id="api-key" placeholder="'+(s.hasKey?'已设置，留空沿用':'输入密钥')+'">')+
-    '<div class="api-model-row">'+field('模型','<select id="api-model"></select>')+'<button type="button" id="api-refresh">刷新列表</button></div>'+
-    '<div id="api-manual" hidden>'+field('模型 ID','<input id="api-model-id" maxlength="160" placeholder="输入服务商提供的模型 ID">')+'</div><p class="model-hint" id="model-hint" role="status"></p>'+
-    '<details class="rate-settings" '+(s.rates?'open':'')+'><summary>费用估算单价 · USD / 百万 Token</summary><p>留空时，DeepSeek 官方 Flash、V4 Pro 使用内置峰时参考价。其他服务可填写自己的报价。缓存单价留空时按普通输入计。</p><div class="rate-grid">'+
-    [['input','普通输入'],['cached','缓存命中'],['output','输出']].map(([key,label])=>field(label,'<input type="number" min="0" step="any" id="rate-'+key+'" value="'+h(s.rates?.[key])+'">')).join('')+'</div></details>',
-    (s.hasKey?memberBtn('forget','清除密钥'):'')+memberBtn('configure','保存')+memberBtn('connection','保存并测试','','primary'));
+async function settings(host){
+  const scope=identity(),s=await api('settings');if(!host.isConnected)return;
+  const p={host,saved:s,scope};
+  const priceFields=[['input','普通输入'],['cached','缓存命中'],['output','输出']].map(([key,label])=>
+    field(label,'<input type="number" min="0" step="any" placeholder="未设置" id="rate-'+key+'" value="'+h(s.rates?.[key])+'">')).join('');
+  host.innerHTML='<div class="api-main"><section><h2>服务连接</h2>'+field('API Base URL','<input id="api-base" type="url" spellcheck="false" value="'+h(s.base)+'">')+
+    field('API Key','<input id="api-key" type="password" autocomplete="new-password">')+
+    '<div class="api-secret"><small>密钥由本机 Windows 账户加密保存。</small><button type="button" data-api-action="forget">清除已存密钥</button></div></section>'+
+    '<section><h2>模型</h2><div class="api-model-row">'+field('使用模型','<select id="api-model"></select>')+
+    '<button type="button" id="api-refresh">刷新列表</button></div><div id="api-manual" hidden>'+field('模型 ID','<input id="api-model-id" maxlength="160" placeholder="输入服务商提供的模型 ID">')+
+    '</div><p class="model-hint" id="model-hint" role="status"></p></section></div>'+
+    '<aside class="api-prices"><h2>费用估算</h2><p>USD / 百万 Token</p><div>'+priceFields+'</div><small>留空时，支持的模型采用内置参考价；其他模型只计用量。缓存单价留空时按普通输入计。</small></aside>'+
+    '<footer><span role="status" id="api-feedback"></span><button type="button" data-api-action="configure">保存</button><button type="button" data-api-action="connection" class="primary">保存并测试</button></footer>';
+  const forget=host.querySelector('[data-api-action=forget]'),feedback=host.querySelector('#api-feedback');
+  forget.hidden=!s.hasKey;
   setupModelPicker(p,s);
+  host.onclick=async e=>{
+    const b=e.target.closest('[data-api-action]');if(!b||p.busy)return;
+    p.busy=true;const buttons=host.querySelectorAll('[data-api-action]');buttons.forEach(el=>el.disabled=true);
+    feedback.textContent='正在保存…';
+    try{
+      await configure(p,b.dataset.apiAction);
+    }catch(err){if(host.isConnected)feedback.textContent=err.message}
+    finally{p.busy=false;if(host.isConnected)buttons.forEach(el=>el.disabled=false)}
+  };
 }
 function setupModelPicker(p,s){
   p.saved=s;
-  const base=dialog.querySelector('#api-base'),key=dialog.querySelector('#api-key');
-  const select=dialog.querySelector('#api-model'),manual=dialog.querySelector('#api-manual'),custom=dialog.querySelector('#api-model-id');
-  const refresh=dialog.querySelector('#api-refresh'),hint=dialog.querySelector('#model-hint');
+  const base=p.host.querySelector('#api-base'),key=p.host.querySelector('#api-key');
+  const select=p.host.querySelector('#api-model'),manual=p.host.querySelector('#api-manual'),custom=p.host.querySelector('#api-model-id');
+  const refresh=p.host.querySelector('#api-refresh'),hint=p.host.querySelector('#model-hint');
   let revision=0;
   function sameService(){
     try{return new URL(base.value.trim()).href.replace(/\/+$/,'')===p.saved.base}catch{return false}
@@ -126,7 +139,7 @@ function setupModelPicker(p,s){
     hint.textContent='正在读取模型列表…';
     try{
       const ids=await api('models',{base:base.value.trim(),key:key.value.trim()});
-      if(!validPanel(p)||revision!==ticket)return;
+      if(!p.host.isConnected||revision!==ticket)return;
       const manualMode=!manual.hidden;
       const previous=select.value;
       const keep=previous&&(p.saved.hasKey||ids.includes(previous));
@@ -134,8 +147,8 @@ function setupModelPicker(p,s){
       draw(ids,choice,manualMode,true);
       hint.textContent='查到 '+ids.length+' 个模型。可用「保存并测试」验证模型能否返回 JSON。';
     }catch(err){
-      if(validPanel(p)&&revision===ticket)hint.textContent=err.message+' 可刷新重试，或从下拉菜单选择手动填写。';
-    }finally{if(validPanel(p)&&revision===ticket)refresh.disabled=false}
+      if(p.host.isConnected&&revision===ticket)hint.textContent=err.message+' 可刷新重试，或从下拉菜单选择手动填写。';
+    }finally{if(p.host.isConnected&&revision===ticket)refresh.disabled=false}
   }
   select.onchange=()=>{
     manual.hidden=!select.selectedOptions[0]?.dataset.manual;
@@ -150,19 +163,22 @@ function setupModelPicker(p,s){
   };
   base.onchange=key.onchange=refresh.onclick=discover;
   reset();
+  p.resetPicker=reset;
   if(s.hasKey)void discover();
 }
-async function configure(action){
-  const p=panel;
-  const control=dialog.querySelector(dialog.querySelector('#api-manual').hidden?'#api-model':'#api-model-id');
-  const args={base:dialog.querySelector('#api-base').value.trim(),model:control.value.trim(),key:dialog.querySelector('#api-key').value.trim()};
-  args.rates=Object.fromEntries(['input','cached','output'].map(key=>[key,dialog.querySelector('#rate-'+key).value]));
+async function configure(p,action){
+  const control=p.host.querySelector(p.host.querySelector('#api-manual').hidden?'#api-model':'#api-model-id');
+  const args={base:p.host.querySelector('#api-base').value.trim(),model:control.value.trim(),key:p.host.querySelector('#api-key').value.trim()};
+  args.rates=Object.fromEntries(['input','cached','output'].map(key=>[key,p.host.querySelector('#rate-'+key).value]));
   const next=await api('configure',action==='forget'?{...p.saved,clear:true}:args);
-  if(!validPanel(p))return;
+  if(!p.host.isConnected)return;
   p.saved=next;
-  dialog.querySelector('#api-key').value='';
-  if(action==='connection'){message('正在连接模型服务…');await api('test',p.scope);if(validPanel(p))message('连接成功，模型返回了有效 JSON。')}
-  else{dialog.close();notify(action==='forget'?'密钥已清除':'API 设置已保存')}
+  p.host.querySelector('#api-key').value='';
+  const feedback=p.host.querySelector('#api-feedback');
+  p.host.querySelector('[data-api-action=forget]').hidden=!next.hasKey;
+  if(action==='forget'){p.host.querySelector('#api-base').value=next.base;p.resetPicker()}
+  if(action==='connection'){feedback.textContent='配置已保存，正在测试连接…';await api('test',p.scope);if(p.host.isConnected)feedback.textContent='连接成功，模型返回了有效 JSON。'}
+  else feedback.textContent=action==='forget'?'密钥已清除':'配置已保存';
 }
 function showImport(previous){
   const p=startPanel('import');
@@ -331,7 +347,6 @@ async function perform(action,id){
   if(action==='dismiss'){dialog.close();panel=null;return}
   if(action==='fields'){startPanel(action);showFields();return}
   if(action==='profile'){showProfile(id);return}
-  if(action==='settings'){await settings();return}
   if(action==='import'){showImport();return}
   if(action==='export'){showExport();return}
   const p=panel;if(!p||!validPanel(p)||p.busy)return;
@@ -358,7 +373,6 @@ async function perform(action,id){
   }
   p.busy=true;
   try{
-    if(['configure','connection','forget'].includes(action)){await configure(action);return}
     if(action==='extract'){
       p.request={text:dialog.querySelector('#material').value,instructions:dialog.querySelector('#instructions').value,allowNewFields:dialog.querySelector('#allow-new').checked};
       if(p.attachments?.items.length){

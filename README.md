@@ -2,7 +2,7 @@
 
 [小老板APP](https://github.com/GoesM/J-Personal-BOSS-APP) 是 J 人系列的团队管理工具，帮助负责人维护常用人员信息、给项目拆分任务并分工，随时从项目和人员两个角度查看进度。Windows 本地版支持多团队切换，团队各自维护项目、任务、成员和团队技能树。
 
-[v1.0.4 离线用户指南（HTML）](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.4/J-Personal-BOSS-APP-User-Guide.html)也随 Windows ZIP 提供，解压后可直接双击「用户指南.html」。
+[v1.0.5 离线用户指南（HTML）](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.5/J-Personal-BOSS-APP-User-Guide.html)也随 Windows ZIP 提供，解压后可直接双击「用户指南.html」。
 
 ## 三个工作入口
 

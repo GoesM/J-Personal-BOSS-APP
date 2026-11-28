@@ -64,24 +64,40 @@ function openColumnMenu(th,x,y){
   const names=new Map(memberColumns().map(c=>[c.id,c.name])),visible=layout.order.filter(id=>!layout.hidden.includes(id));
   const pos=visible.indexOf(key);
   const item=(act,title,id='')=>'<button type="button" data-option="'+act+'" data-key="'+h(id)+'">'+h(title)+'</button>';
-  menu.innerHTML='<strong>'+h(names.get(key)||'档案')+'</strong>'+
-    (pos>0?item('left','左移一列',visible[pos-1]):'')+(pos>=0&&pos+1<visible.length?item('right','右移一列',visible[pos+1]):'')+
-    (pos>=0&&key!=='status'?item('hide','隐藏此列'):'')+
-    (layout.hidden.length?'<small>恢复隐藏列</small>'+layout.hidden.map(id=>item('show',names.get(id),id)).join(''):'')+
-    item('fields','管理信息栏目');
+  const moves=(pos>0?item('left','左移一列',visible[pos-1]):'')+(pos>=0&&pos+1<visible.length?item('right','右移一列',visible[pos+1]):'')+
+    (pos>=0&&key!=='status'?item('hide','隐藏此列'):'');
+  menu.innerHTML='<section class="column-actions"><strong>'+h(names.get(key)||'档案')+'</strong>'+moves+'</section>'+
+    '<section><button type="button" data-option="restore" '+(layout.hidden.length?'':'disabled')+'>恢复隐藏列<span>'+layout.hidden.length+'　›</span></button></section>'+
+    '<section>'+item('fields','管理信息栏目')+'</section>';
   menu.onclick=e=>{
     const b=e.target.closest('[data-option]');if(!b)return;
     const action=b.dataset.option,id=b.dataset.key;
     menu.hidePopover();
+    if(action==='restore'){restoreColumns(key,layout,names);return}
     if(action==='fields'){void perform('fields');return}
     if(action==='left'||action==='right'){moveGridColumn(key,id,action==='right');return}
-    layout.hidden=action==='hide'?[...layout.hidden,key]:layout.hidden.filter(k=>k!==id);
-    saveGridLayout(layout,action==='show'?id:key);
+    layout.hidden.push(key);saveGridLayout(layout,key);
   };
   menu.showPopover();
   menu.style.left=Math.max(4,Math.min(x,innerWidth-menu.offsetWidth-4))+'px';
   menu.style.top=Math.max(4,Math.min(y,innerHeight-menu.offsetHeight-4))+'px';
-  menu.querySelector('button').focus({preventScroll:true});
+  menu.querySelector('button:not(:disabled)').focus({preventScroll:true});
+}
+function restoreColumns(key,layout,names){
+  const p=startPanel('restore-columns'),selected=new Set();
+  pane('恢复隐藏列','<input type="search" id="column-search" aria-label="搜索隐藏列" placeholder="搜索列名称"><div class="restore-list"></div>',
+    memberBtn('dismiss','取消')+'<button type="button" id="restore-selected" class="primary" disabled>恢复所选列</button>');
+  const search=dialog.querySelector('#column-search'),list=dialog.querySelector('.restore-list'),apply=dialog.querySelector('#restore-selected');
+  function filter(){
+    const query=search.value.trim().toLocaleLowerCase();
+    list.innerHTML=layout.order.filter(id=>layout.hidden.includes(id)&&names.get(id).toLocaleLowerCase().includes(query)).map(id=>
+      '<label><input type="checkbox" value="'+h(id)+'" '+(selected.has(id)?'checked':'')+'> '+h(names.get(id))+'</label>').join('')||'<p>没有匹配的隐藏列</p>';
+  }
+  list.onchange=e=>{if(e.target.checked)selected.add(e.target.value);else selected.delete(e.target.value);
+    apply.disabled=!selected.size;apply.textContent=selected.size?'恢复所选列（'+selected.size+'）':'恢复所选列'};
+  apply.onclick=()=>{if(!selected.size||!validPanel(p))return;
+    layout.hidden=layout.hidden.filter(id=>!selected.has(id));dialog.close();panel=null;saveGridLayout(layout,key)};
+  search.oninput=filter;filter();search.focus();
 }
 document.addEventListener('contextmenu',e=>{
   const th=e.target.closest('.member-grid th');if(!th)return;

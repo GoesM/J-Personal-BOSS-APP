@@ -77,9 +77,14 @@ function renderWorkspace(){
     '<section class="nav-group"><h2>'+navButton('atlas-skills','团队技能树','domain','',view==='atlas-skills'||(skills&&!skillLevel))+'</h2>'+skillBranches()+'</section>'+
     '<section class="nav-group"><h2>'+navButton('atlas-projects','项目','project','',view==='atlas-projects'||view==='project-board')+'</h2><div class="nav-children">'+
     model.spaces.filter(item=>!item.archivedAt).map(item=>projectNav(item,canvas&&item.id===spaceId)).join('')+'</div>'+
-    '<div class="nav-secondary">'+navButton('space-new','新建项目','add')+navButton('archives','归档历史','archive','',view==='archives')+'</div></section><section class="nav-group"><h2>'+uiIcon('sparkle')+'智能体</h2><div class="nav-children">'+navButton('agent-settings','API 设置','teams')+navButton('usage','智能体用量','activity','',usage)+'</div></section></nav>':'';
+    '<div class="nav-secondary">'+navButton('space-new','新建项目','add')+navButton('archives','归档历史','archive','',view==='archives')+'</div></section><section class="nav-group"><h2>'+uiIcon('sparkle')+'智能体</h2><div class="nav-children">'+navButton('agent-settings','API 设置','teams','',view==='agent-settings')+navButton('usage','智能体用量','activity','',usage)+'</div></section></nav>':'';
   const sidebar='<aside class="side"><button type="button" class="brand persona-brand" data-act="appearance" title="选择应用图标"><img src="team-icons/'+personas.selected+'.png" alt="">小老板APP</button>'+nav+
     '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside><div class="side-grip" role="separator" aria-label="调整侧栏宽度" aria-orientation="vertical" tabindex="0"></div>';
+  if(view==='agent-settings'){
+    board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+pageHeading('API 设置','成员、项目与技能树智能体共用本机配置')+'<div class="api-page" aria-live="polite">正在读取配置…</div></main></div>';
+    const host=board.querySelector('.api-page');
+    void settings(host).catch(err=>{if(host.isConnected)host.textContent=err.message});return;
+  }
   if(view==='member-profile'){
     const person=model.people.find(m=>m.id===profileId);
     if(person){renderMemberProfile(sidebar,person);return}
@@ -192,7 +197,7 @@ function submitWorkspace(values){
 }
 function handleWorkspaceClick(act,id){
   if(act==='person-edit'){showProfile(id);return true}
-  if(act==='agent-settings'){void perform('settings').catch(err=>notify(err.message));return true}
+  if(act==='agent-settings'){if(view!==act){view=act;render()}return true}
   if(act==='archives'||act==='work'){view=act;render();return true}
   if(act==='archive-project'||act==='archive-restore'){
     const project=model.spaces.find(item=>item.id===id);

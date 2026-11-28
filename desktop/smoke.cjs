@@ -117,25 +117,25 @@ async function run(win,seedUsage){
       throw Error('Unexpected operation '+op);
     };
     try{
-      await settings();
+      board.querySelector('[data-act=people]').click();board.querySelector('[data-act=agent-settings]').click();await new Promise(r=>setTimeout(r,0));if(dialog.open||view!=='agent-settings')throw Error('Expected API settings page');
       respond(['chat-a','chat-b']);await new Promise(resolve=>setTimeout(resolve,0));
-      const select=dialog.querySelector('#api-model');
+      const select=board.querySelector('#api-model');
       const legacy=select.selectedOptions[0].textContent;
       select.value='chat-b';
-      await configure('configure');
+      board.querySelector('[data-api-action=configure]').click();await new Promise(r=>setTimeout(r,0));
       const selected=configured.model;
-      await settings();
+      board.querySelector('[data-act=people]').click();board.querySelector('[data-act=agent-settings]').click();await new Promise(r=>setTimeout(r,0));if(dialog.open||view!=='agent-settings')throw Error('Expected API settings page');
       const stale=respond;
-      const nextBase=dialog.querySelector('#api-base');
+      const nextBase=board.querySelector('#api-base');
       nextBase.value='https://other.invalid';nextBase.dispatchEvent(new Event('input'));
       stale(['wrong-service']);await new Promise(resolve=>setTimeout(resolve,0));
-      const next=dialog.querySelector('#api-model');
+      const next=board.querySelector('#api-model');
       const staleIgnored=![...next.options].some(o=>o.value==='wrong-service');
       next.selectedIndex=next.options.length-1;next.dispatchEvent(new Event('change'));
-      dialog.querySelector('#api-model-id').value='custom-chat';
-      await configure('configure');
+      board.querySelector('#api-model-id').value='custom-chat';
+      board.querySelector('[data-api-action=configure]').click();await new Promise(r=>setTimeout(r,0));
       return {legacy,selected,staleIgnored,custom:configured.model};
-    }finally{api=original;if(dialog.open)dialog.close()}
+    }finally{api=original;board.querySelector('[data-act=people]').click()}
   })()`);
   assert.deepEqual(picker,{legacy:'legacy（未在列表中）',selected:'chat-b',staleIgnored:true,custom:'custom-chat'});
   await click('person-new');
@@ -253,7 +253,17 @@ async function run(win,seedUsage){
       save();render();
       const menu=key=>board.querySelector('th[data-column="'+key+'"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:100,clientY:100}));
       const choose=(action,id)=>board.querySelector('#column-menu [data-option="'+action+'"]'+(id?'[data-key="'+id+'"]':'')).click();
-      menu('note');choose('hide');menu('name');choose('show','note');menu('note');choose('hide');
+      menu('note');choose('hide');const extra=model.memberFields.at(-1).id;
+      menu(extra);choose('hide');menu('name');
+      if(board.querySelector('#column-menu').textContent.includes('备注'))throw Error('Hidden names leaked into the first menu');
+      choose('restore');
+      const search=dialog.querySelector('#column-search');
+      const filter=v=>{search.value=v;search.dispatchEvent(new Event('input'))};
+      filter('备注');dialog.querySelector('.restore-list input').click();
+      filter(model.memberFields.at(-1).name);dialog.querySelector('.restore-list input').click();
+      dialog.querySelector('#restore-selected').click();
+      if(model.memberGridLayout.hidden.length)throw Error('Batch restore did not preserve search selections');
+      menu('note');choose('hide');
       const source=board.querySelector('[data-sort=status]'),target=source.closest('th').nextElementSibling;
       const dt=new DataTransfer(),x=target.getBoundingClientRect().right-1;
       source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));
@@ -429,6 +439,7 @@ async function run(win,seedUsage){
   await click('people');
   assert.ok(await evaluate(`(()=>{
     const el=board.querySelector('[data-person-status]'),before=getComputedStyle(el).backgroundColor;
+    const row=el.closest('tr');if(getComputedStyle(row.cells[0]).backgroundColor!=='rgb(240, 241, 243)'||getComputedStyle(row.cells[row.cells.length-1]).backgroundColor!=='rgb(240, 241, 243)')throw Error('Departed row must be gray including pinned cells');
     if(el.value!=='已离队'||before!=='rgb(251, 231, 234)')return false;
     el.focus();el.value='在队';el.dispatchEvent(new Event('change',{bubbles:true}));
     return getComputedStyle(el).backgroundColor==='rgb(225, 243, 232)'&&model.people[0].status==='在队';
@@ -806,6 +817,7 @@ async function run(win,seedUsage){
     await click('people');await capture('成员信息管理');
     await openProfile(await evaluate('model.people[0].id'));await capture('个人档案');await click('people');
     await evaluate("board.querySelector('th[data-column=note]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:540,clientY:290}))");await capture('表头菜单');await evaluate("board.querySelector('#column-menu').hidePopover()");
+    await click('agent-settings');await waitFor("!!board.querySelector('#api-base')");await capture('智能体API设置');
     await click('usage');await evaluate("loadUsage('7d')");
     await capture('智能体用量');
     await evaluate(`(()=>{
