@@ -76,17 +76,26 @@ function preserveSkillLeafRoster(parent){
     for(const p of model.people)for(const r of skillRoles)if(p[r.field])p[r.field]=p[r.field].map(v=>v===parent?key:v);
   }
 }
-function moveSkill(id,parent){
-  const s=model.skills[id],old=s.parent??null;
-  if(old===parent)return;
-  if(parent && skillIndex.subtree(id).includes(parent))throw Error('技能不能移入自身或自己的子项。');
-  preserveSkillLeafRoster(parent);
-  if(old&&skillIndex.children.get(old).length===1){
-    for(const p of model.people)for(const r of skillRoles)if(skillIndex.stats.get(old)[r.set].has(p.id))p[r.field].push(old);
-  }
-  Object.assign(s,nextSkillPosition(parent),{parent});
+function skillTransferRoots(ids){
+  const selected=new Set(ids);
+  for(const id of selected)if(!Object.hasOwn(model.skills,id))throw Error('所选技能已移除，请重新选择。');
+  return [...selected].filter(id=>!skillPath(id).slice(0,-1).some(parent=>selected.has(parent)));
 }
-
+function moveSkills(ids,parent){
+  const roots=skillTransferRoots(ids);
+  if(parent!==null&&(!Object.hasOwn(model.skills,parent)||skillPath(parent).some(id=>roots.includes(id))))
+    throw Error('技能不能移入自身、自己的子项或已移除的位置。');
+  const moving=new Set(roots.filter(id=>(model.skills[id].parent??null)!==parent));
+  if(!moving.size)return 0;
+  preserveSkillLeafRoster(parent);
+  const previous=new Set([...moving].map(id=>model.skills[id].parent).filter(Boolean));
+  for(const old of previous)if(skillIndex.children.get(old).every(id=>moving.has(id))){
+    for(const p of model.people)for(const r of skillRoles)
+      if(skillIndex.stats.get(old)[r.set].has(p.id))(p[r.field]??=[]).push(old);
+  }
+  for(const id of moving)Object.assign(model.skills[id],nextSkillPosition(parent),{parent});
+  return moving.size;
+}
 
 // Work from the saved local coordinates on every render. Displacements live only in the DOM.
 function layoutSkillFrames(){

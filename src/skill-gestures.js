@@ -3,21 +3,9 @@ let skillGesture=null, suppressSkillClick=null;
 function scaleSkillCanvas(action){
   const surface=board.querySelector('.skill-surface'),net=surface?.querySelector('.skill-network');
   if(!net)return;
-  const nodes=[...net.querySelectorAll(':scope > [data-vertex]')];
-  if(action==='skill-reset'){
-    // Restore a readable scale even when one distant card makes fit-to-all tiny.
-    const anchor=nodes.find(el=>el.dataset.vertex===selectedSkill)||nodes[0];
-    skillZoom=1;
-    cameraX=anchor?24-anchor.offsetLeft:0;cameraY=anchor?24-anchor.offsetTop:0;
-    applyCamera();return;
-  }
-  if(action==='skill-fit'&&nodes.length){
-    const left=Math.min(...nodes.map(el=>el.offsetLeft))-20,top=Math.min(...nodes.map(el=>el.offsetTop))-20;
-    const width=Math.max(...nodes.map(el=>el.offsetLeft+el.offsetWidth))+20-left;
-    const height=Math.max(...nodes.map(el=>el.offsetTop+el.offsetHeight))+20-top;
-    skillZoom=Math.max(0.005,Math.min(1,surface.clientWidth/width,surface.clientHeight/height));
-    cameraX=(surface.clientWidth-width*skillZoom)/2-left*skillZoom;
-    cameraY=(surface.clientHeight-height*skillZoom)/2-top*skillZoom;
+  if(action==='skill-reset'||action==='skill-fit'){
+    const content=net.querySelectorAll('[data-vertex],g[data-act="skill-wire"]');
+    ({x:cameraX,y:cameraY,zoom:skillZoom}=fitCanvasContent(net,content,{x:0,y:0,zoom:1}));
     applyCamera();return;
   }
   zoomAt(Math.round((skillZoom+(action==='skill-plus'?0.15:-0.15))*100)/100,surface.clientWidth/2,surface.clientHeight/2);
@@ -40,9 +28,48 @@ document.addEventListener('change',e=>{
   dialog.querySelector('.skill-roster').scrollTop=scroll;
   dialog.querySelector('[data-owner="'+CSS.escape(p.id)+'"]')?.focus({preventScroll:true});
 });
-function endGesture(cancel){
+function dropFolderAt(g,x,y){
+  for(const el of document.elementsFromPoint(x,y)){
+    if(g.card.contains(el))continue;
+    if(!g.surface.contains(el))return null;
+    const folder=el.closest('[data-vertex]');
+    if(!folder)return null;
+    const id=folder.dataset.vertex;
+    return model.skills[g.id].parent===id||skillPath(id).includes(g.id)?null:folder;
+  }
+  return null;
+}
+function clearDropFolder(g){
+  clearTimeout(g.dwell);
+  g.folder?.classList.remove('drop-pending','drop-ready');g.hint?.remove();
+  g.folder=null;g.hint=null;g.ready=false;
+}
+function trackDropFolder(g,x,y){
+  const folder=dropFolderAt(g,x,y);
+  if(folder!==g.folder){
+    clearDropFolder(g);
+    if(folder){
+      g.folder=folder;folder.classList.add('drop-pending');
+      const name=model.skills[folder.dataset.vertex].name;
+      g.hint=document.createElement('div');g.hint.className='skill-drop-hint';
+      g.hint.textContent='停留以移入「'+name+'」';document.body.append(g.hint);
+      g.dwell=setTimeout(()=>{
+        if(skillGesture!==g||!folder.isConnected||dropFolderAt(g,g.lastX,g.lastY)!==folder){clearDropFolder(g);return}
+        g.ready=true;folder.classList.replace('drop-pending','drop-ready');
+        g.hint.textContent='松开移入「'+name+'」';g.hint.classList.add('ready');
+      },550);
+    }
+  }
+  g.lastX=x;g.lastY=y;
+  if(g.hint){
+    g.hint.style.left=Math.max(0,Math.min(x+16,innerWidth-g.hint.offsetWidth-8))+'px';
+    g.hint.style.top=Math.max(0,Math.min(y+16,innerHeight-g.hint.offsetHeight-8))+'px';
+  }
+}
+function endGesture(cancel,event){
   const g=skillGesture;if(!g)return;
-  skillGesture=null;
+  const dest=!cancel&&g.ready&&event&&dropFolderAt(g,event.clientX,event.clientY)===g.folder?g.folder.dataset.vertex:null;
+  clearDropFolder(g);skillGesture=null;
   if(g.el.hasPointerCapture(g.pointer))g.el.releasePointerCapture(g.pointer);
   g.net.classList.remove('moving','panning');g.card?.classList.remove('moving');
   g.net.querySelector('.link-target')?.classList.remove('link-target');
@@ -58,7 +85,8 @@ function endGesture(cancel){
     render();return;
   }
   if(g.kind==='move'){
-    if(!cancel){
+    if(dest){moveSkills([g.id],dest);save();notify('已移入「'+model.skills[dest].name+'」')}
+    else if(!cancel){
       const skill=model.skills[g.id];
       skill.x+=Math.round(parseFloat(g.card.style.left)-g.left);
       skill.y+=Math.round(parseFloat(g.card.style.top)-g.top);save();
@@ -69,9 +97,9 @@ function endGesture(cancel){
 document.addEventListener('pointerdown',e=>{
   suppressSkillClick=null;
   const surface=e.target.closest('.skill-surface');
-  if(e.target.closest('.quick-role,.frame-control,.frame-detail,.empty-level'))return;
+  if(e.target.closest('.skill-rename,.quick-role,.frame-control,.frame-detail,.empty-level'))return;
   if(!surface||e.button!==0||!e.isPrimary||skillGesture)return;
-  const port=e.target.closest('.skill-port'),face=e.target.closest('.skill-face');
+  const port=e.target.closest('.skill-port'),face=e.target.closest('.skill-face,.frame-head');
   const resize=e.target.closest('.skill-resize');
   const card=(resize||port||face)?.closest('[data-vertex]');
   if((card&&source&&!port)||e.target.closest('.skill-wires [data-act]'))return;
@@ -103,6 +131,7 @@ document.addEventListener('pointermove',e=>{
     const left=g.left+(dx+g.cameraX-cameraX)/skillZoom;
     const top=g.top+(dy+g.cameraY-cameraY)/skillZoom;
     g.card.style.left=left+'px';g.card.style.top=top+'px';
+    trackDropFolder(g,e.clientX,e.clientY);
     drawSkillLines();
   }else{
     let preview=g.net.querySelector('.link-preview');
@@ -116,8 +145,9 @@ document.addEventListener('pointermove',e=>{
   }
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>{
-  if(skillGesture?.pointer===e.pointerId)endGesture(type!=='pointerup');
+  if(skillGesture?.pointer===e.pointerId)endGesture(type!=='pointerup',e);
 });
+window.addEventListener('blur',()=>endGesture(true));
 document.addEventListener('click',e=>{
   if(suppressSkillClick!==null&&e.pointerId===suppressSkillClick){suppressSkillClick=null;e.preventDefault();e.stopImmediatePropagation()}
 },true);
@@ -125,6 +155,7 @@ document.addEventListener('keydown',e=>{
   if(view!=='skills'||dialog.open||e.isComposing)return;
   if(e.key==='Escape'){
     if(skillGesture){endGesture(true);return}
+    if(cardClipboard?.cut&&cardClipboard.team===teamCanvasKey()){cardClipboard=null;paintCardSelection();notify('已取消剪切');return}
     if(source){handleSkillClick('skill-stop');return}
     if(skillSearch){skillSearch='';render();board.querySelector('#skill-search').focus();return}
     if(skillLevel)returnLevel();else if(selectedSkill&&expandedSkills.has(selectedSkill))toggleFrame(selectedSkill);

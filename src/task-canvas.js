@@ -176,12 +176,9 @@ function handleTaskCanvas(act,id){
     taskViews.set(taskLevel,{open:taskOpen,camera:{...taskCamera}});
     restoreTaskView(before);
   }else if(act==='tc-reset'){
-    const first=board.querySelector('.tc-world > .tc-lane .tc-node');
-    taskCamera=defaultTaskCamera();applyTaskCamera();
-    if(first){
-      const origin=board.querySelector('.tc-world').getBoundingClientRect(),rect=first.getBoundingClientRect();
-      taskCamera.x-=rect.left-origin.left;taskCamera.y-=rect.top-origin.top;applyTaskCamera();
-    }
+    const world=board.querySelector('.tc-world');
+    const content=world.querySelectorAll('[data-task],.tc-lane-name,g[data-act="tc-wire"]');
+    taskCamera=fitCanvasContent(world,content,defaultTaskCamera());applyTaskCamera();
     return true;
   }else if(act==='tc-minus'||act==='tc-plus'){
     const surface=board.querySelector('.tc-surface');

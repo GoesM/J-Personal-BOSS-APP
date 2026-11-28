@@ -2,7 +2,7 @@
 
 [小老板APP](https://github.com/GoesM/J-Personal-BOSS-APP) 是 J 人系列的团队管理工具，帮助负责人维护常用人员信息、给项目拆分任务并分工，随时从项目和人员两个角度查看进度。Windows 本地版支持多团队切换，团队各自维护项目、任务、成员和团队技能树。
 
-[v1.0.5 离线用户指南（HTML）](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.5/J-Personal-BOSS-APP-User-Guide.html)也随 Windows ZIP 提供，解压后可直接双击「用户指南.html」。
+[v1.0.8 离线用户指南（HTML）](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.8/J-Personal-BOSS-APP-User-Guide.html)也随 Windows ZIP 提供，解压后可直接双击「用户指南.html」。
 
 ## 三个工作入口
 
@@ -16,7 +16,7 @@
 
 项目标题中的进度带汇总整个项目。每个末级任务占一份，颜色表示该任务的状态。聚焦某项子任务后，标题仍可用于查看项目全局进度。
 
-技能树的「视图复位」恢复到 100% 并定位当前卡或本层首张卡，「全览」将整个层级缩放到窗口内。拖动折叠卡右下角手柄调整尺寸，点击手柄可输入尺寸或恢复默认。
+技能树与任务链的「视图复位」会把当前层级的卡片、已展开的子图和连线一起居中放进窗口。拖动折叠卡右下角手柄调整尺寸，点击手柄可输入尺寸或恢复默认。
 
 在侧栏点击项目名进入画布。任务卡与技能卡都可以点 ⊞ 原位展开、点 − 收起、点 ⛶ 聚焦。聚焦后可用层级路径跳回任一上级。拖卡面调整位置，拖折叠卡右下角调整尺寸。在项目画布上拖动连接端口建立前置依赖，单击连线后按 Delete 删除。技能连线可双击编辑。点击人员或任务状态可直接编辑。选中卡片后按 Delete 删除，Ctrl+C / Ctrl+V 复制粘贴卡片与子树。
 

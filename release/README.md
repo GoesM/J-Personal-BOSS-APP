@@ -2,12 +2,12 @@
 
 [返回首页](../README.md) · [开发与仓库管理](../docs/DEVELOPMENT.md) · [更新记录](../docs/CHANGELOG.md)
 
-## 1.0.5 · Windows x64
+## 1.0.8 · Windows x64
 
-本版提供独立的智能体 API 设置页、可搜索并批量恢复的隐藏列，以及离队成员浅灰行。支持拖动表头调整列顺序、右键隐藏或恢复列，并提供可配置的冻结成员表、个人档案页和统一智能体导航，并更新了侧栏层级、成员表格编辑与排序、技能前置关系布局和画布智能体界面，同时提供技能主干和项目双模式总览、多模态画布梳理与成员智能体。原有团队数据库、模型设置和图标偏好可继续使用。解压后可打开与 EXE 同目录的「用户指南.html」，或从 [v1.0.5 发布页](https://github.com/GoesM/J-Personal-BOSS-APP/releases/tag/v1.0.5) 单独下载指南。
+技能树和项目任务链的「视图复位」现按当前内容自动缩放居中。双击技能卡标题可直接改名，按 Enter 或点击别处保存，按 Esc 取消。本版同时支持拖动悬停移入、目录选择和批量剪切或复制。连接技能卡会保留两端各自的展开状态。解压后可打开与 EXE 同目录的「用户指南.html」，或从 [v1.0.8 发布页](https://github.com/GoesM/J-Personal-BOSS-APP/releases/tag/v1.0.8) 单独下载指南。
 
 - 桌面入口统一命名为「J人-老板APP」。也可双击发行目录中的快捷方式 `小老板APP.lnk` 启动，每次打包会自动切换到新版本。
-- 跨机器使用可复制 [Windows x64 ZIP](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.5/J-Personal-BOSS-APP-1.0.5-win-x64.zip)，完整解压后运行「小老板APP.exe」。
+- 跨机器使用可复制 [Windows x64 ZIP](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.8/J-Personal-BOSS-APP-1.0.8-win-x64.zip)，完整解压后运行「小老板APP.exe」。
 - 首次选择数据目录，然后新建团队。将数据目录放在解压目录之外，便于以后替换程序。
 - 「数据目录」可重新打开已有工作区。迁移或备份时先关闭应用，再复制整个数据目录。
 

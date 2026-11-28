@@ -30,6 +30,7 @@
 
 .tc-wires .wire-selected .tc-edge-line,.skill-wires .wire-selected .relation{stroke:#7343c4;stroke-width:3.5;filter:drop-shadow(0 0 2px #a98fe5)}
 .tc-rename{min-width:0;width:100%;font:inherit;border:1px solid #9172c0;border-radius:4px;padding:3px 4px}
+.skill-title-block .skill-rename{box-sizing:border-box;min-width:0;width:calc(100% - 14px);margin:5px 2px 2px 10px;padding:3px 5px;font:inherit;font-weight:650;color:inherit;background:white;border:1px solid #8065ba;border-radius:4px;outline:2px solid #8065ba30;user-select:text}
 .roster-picker{border:1px solid var(--line);border-radius:8px;margin:9px 0;padding:7px 10px}
 .roster-picker summary{cursor:pointer;color:#433954;font-weight:600}
 .roster-picker summary small{margin-left:12px;font-weight:400;color:#726a81}

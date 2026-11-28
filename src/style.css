@@ -9,3 +9,15 @@
 .member-scroll{overflow:auto}.members{border-collapse:collapse;width:100%;font-size:13px}.members th,.members td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);max-width:340px;overflow-wrap:anywhere}.members th{background:#f2f6ef;color:#46644f;white-space:nowrap}.members td:last-child{min-width:110px}.agent-bar,.member-pane header,.member-pane footer,.field-list>div{display:flex;align-items:center;gap:10px}.agent-bar{padding:12px 18px;background:#f5f8f1}.agent-bar strong{margin-right:auto}.member-panel{width:min(760px,94vw);max-height:88vh;overflow:auto}.member-pane{padding:8px}.member-pane header,.field-list>div{justify-content:space-between}.member-pane h3,.member-pane p,.member-pane .field{margin:10px 0}.member-pane footer{justify-content:flex-end;margin-top:12px}.member-pane textarea{min-height:88px}.field-list>div,.candidate{padding:10px;border-bottom:1px solid var(--line)}.candidate summary{font-weight:650;cursor:pointer}.candidate .field,.mappings .field{display:inline-grid;vertical-align:top;width:47%;margin-right:2%}.person-choices{display:flex;gap:10px;flex-wrap:wrap}.profile-values{display:grid;grid-template-columns:minmax(90px,1fr) 3fr;gap:6px}.profile-values dd{margin:0;overflow-wrap:anywhere}.profile-values dt,.previous{color:#58705e}#agent-status{color:#804a22;white-space:pre-wrap}.member-pane #output-preview{max-height:260px}
 
 .column-proposal{display:block;padding:7px;background:#eff6ed;border-radius:5px;margin:5px 0}.basis{font-size:11px;color:#506c59;overflow-wrap:anywhere}.mappings>div{border-bottom:1px solid var(--line)}
+
+.skill-folder-row{display:grid;grid-template-columns:26px 1fr;align-items:center;padding-left:calc(8px + var(--depth)*18px);gap:2px}
+.skill-folders{max-height:min(46vh,380px);overflow:auto;border:1px solid #ded8ed;border-radius:10px;padding:6px 0}
+.skill-folder-row button{border:0;background:transparent;color:inherit;text-align:left;padding:6px 8px}
+.skill-folder-row [aria-pressed=true]{background:#eae3fb;color:#432d79;font-weight:650}
+.skill-folder-row button:hover{background:#f1edf8}
+.skill-folder-row small{color:#776d89;margin-left:6px}
+.skill-vertex.canvas-cut{border-style:dashed;opacity:.65}
+.skill-vertex.drop-pending{outline:2px dashed #8673b3;outline-offset:3px}
+.skill-vertex.drop-ready{outline:4px solid #6a4cc4;outline-offset:3px}
+.skill-drop-hint{position:fixed;z-index:10000;pointer-events:none;background:#fff;color:#483666;border:1px solid #baa8df;box-shadow:0 4px 16px #33244b28;padding:6px 12px;border-radius:8px;font-size:13px;max-width:70vw;overflow-wrap:anywhere}
+.skill-drop-hint.ready{background:#58399c;color:white}

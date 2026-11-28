@@ -451,10 +451,14 @@ async function run(win,seedUsage){
   const point=selector=>evaluate(`(()=>{const r=board.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
   win.webContents.setBackgroundThrottling(false);
   const waitFrame=()=>evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
-  async function gesture(start,end){
+  async function gesture(start,end,dwell=false){
     for(const [type,p] of [['mouseMove',start],['mouseDown',start],['mouseMove',end],['mouseUp',end]]){
+      if(type==='mouseUp'&&dwell===true){
+        await evaluate("new Promise(resolve=>setTimeout(resolve,700))");
+        assert.ok(await evaluate("!!board.querySelector('.drop-ready')&&!!document.querySelector('.skill-drop-hint.ready')"));
+      }
       win.webContents.sendInputEvent({type,...p,button:'left',clickCount:1,...(type==='mouseMove'&&p===end?{modifiers:['leftButtonDown']}:{})});
-      await waitFrame();
+      if(!(dwell==='quick'&&type==='mouseMove'&&p===end))await waitFrame();
     }
   }
   async function clickDrawnEdge(selector){
@@ -472,8 +476,65 @@ async function run(win,seedUsage){
   }
   await evaluate('selectedSkill=null');
   const face=id=>'[data-vertex="'+id+'"] .skill-face';
+  async function expectWholeCanvasReset(kind){
+    const result=await evaluate(`(()=>{
+      const skill=${kind==='skill'},world=board.querySelector(skill?'.skill-network':'.tc-world');
+      const roots=world.querySelectorAll(skill?':scope > [data-vertex]':':scope > .tc-lane > .tc-row > [data-task]');
+      if(roots.length<2)throw Error('Reset fixture requires two groups');
+      const oldSelected=selectedSkill,oldCamera=skill?{x:cameraX,y:cameraY,zoom:skillZoom}:{...taskCamera};
+      const open=skill?expandedSkills:taskOpen,openBefore=[...open],revision=session.revision;
+      const left=roots[0],right=roots[roots.length-1];
+      left.style.left='-1550px';left.style.top='-180px';right.style.left='1800px';right.style.top='620px';
+      if(skill){selectedSkill=right.dataset.vertex;drawSkillLines();cameraX=9800;cameraY=-3200;skillZoom=.02;applyCamera()}
+      else{drawTaskEdges(world);taskCamera={x:-7500,y:4200,zoom:4};applyTaskCamera()}
+      const button=board.querySelector(skill?'[data-act=skill-reset]':'[data-act=tc-reset]');
+      button.click();
+      const camera=()=>skill?{x:cameraX,y:cameraY,zoom:skillZoom}:{...taskCamera};
+      const first=camera(),frame=world.parentElement.getBoundingClientRect();
+      const content=world.querySelectorAll(skill?'[data-vertex],g[data-act=skill-wire]':'[data-task],.tc-lane-name,g[data-act=tc-wire]');
+      const rects=Array.from(content,el=>el.getBoundingClientRect());
+      const x1=Math.min(...rects.map(r=>r.left))-frame.left,x2=frame.right-Math.max(...rects.map(r=>r.right));
+      const y1=Math.min(...rects.map(r=>r.top))-frame.top,y2=frame.bottom-Math.max(...rects.map(r=>r.bottom));
+      button.click();
+      const stored=readCanvasView(skill?'skill':'task',skill?skillLevel:taskLevel);
+      const valid=first.zoom<1&&Math.min(x1,x2,y1,y2)>1&&Math.abs(x1-x2)<1&&Math.abs(y1-y2)<1&&
+        JSON.stringify(camera())===JSON.stringify(first)&&stored.camera.zoom===first.zoom&&
+        JSON.stringify([...open])===JSON.stringify(openBefore)&&revision===session.revision;
+      if(skill){selectedSkill=oldSelected;({x:cameraX,y:cameraY,zoom:skillZoom}=oldCamera)}else taskCamera=oldCamera;
+      render();return {valid,first,margins:[x1,x2,y1,y2]};
+    })()`);
+    assert.ok(result.valid,JSON.stringify(result));
+  }
   if(await evaluate('expandedSkills.has('+JSON.stringify(skill)+')'))await click('skill-open',skill);
   await click('skill-reset');
+  async function doubleTitle(id){
+    const pos=await point(face(id));
+    for(const clickCount of [1,2])for(const type of ['mouseDown','mouseUp'])
+      win.webContents.sendInputEvent({type,...pos,button:'left',clickCount});
+    await waitFor("document.activeElement.matches('.skill-rename')");
+  }
+  const originalSkillName=await evaluate('model.skills['+JSON.stringify(skill)+'].name');
+  await doubleTitle(skill);
+  assert.ok(await evaluate("document.activeElement.selectionStart===0&&document.activeElement.selectionEnd===document.activeElement.value.length"));
+  await evaluate("document.activeElement.value='报告写作'");
+  await shortcut('.skill-rename','Enter');
+  assert.ok(await evaluate("document.activeElement.matches('.skill-rename')&&!document.activeElement.validity.valid"));
+  await evaluate("document.activeElement.value=' 技能改名验证 ';document.activeElement.dispatchEvent(new Event('input'));document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}))");
+  await shortcut('.skill-rename','Enter');
+  assert.equal(await evaluate('window.leader.state().value.model.skills['+JSON.stringify(skill)+'].name'),'技能改名验证');
+  assert.equal(await evaluate('expandedSkills.has('+JSON.stringify(skill)+')'),false);
+  await doubleTitle(skill);
+  await evaluate("document.activeElement.value='取消的名称'");
+  await shortcut('.skill-rename','Escape');
+  assert.equal(await evaluate('model.skills['+JSON.stringify(skill)+'].name'),'技能改名验证');
+  await click('skill-open',skill);
+  await doubleTitle(skill);
+  await evaluate('document.activeElement.value='+JSON.stringify(originalSkillName));
+  const searchPoint=await point('#skill-search');
+  await gesture(searchPoint,searchPoint);
+  assert.equal(await evaluate('window.leader.state().value.model.skills['+JSON.stringify(skill)+'].name'),originalSkillName);
+  assert.equal(await evaluate('expandedSkills.has('+JSON.stringify(skill)+')'),true);
+  await click('skill-open',skill);
   const grip=await point('[data-vertex="'+skill+'"] .skill-resize');
   await gesture(grip,{x:grip.x+28,y:grip.y+18});
   const savedSize=await evaluate('window.leader.state().value.model.skills['+JSON.stringify(skill)+'].cardSize');
@@ -489,6 +550,7 @@ async function run(win,seedUsage){
   assert.equal(await evaluate(`model.skills[${JSON.stringify(skill)}].x`),oldX+38);
   assert.equal(await evaluate('selectedSkill'),null);
   const tap=await point(face(skill));await gesture(tap,tap);
+  await waitFor('selectedSkill==='+JSON.stringify(skill));
   assert.equal(await evaluate('selectedSkill'),skill);
   await click('skill-plus');assert.equal(await evaluate('skillZoom'),1.15);
   await click('skill-minus');
@@ -497,16 +559,20 @@ async function run(win,seedUsage){
   assert.equal(await evaluate('source'),null);
   await click('skill-fit');
   const port=await point('[data-vertex="'+skill+'"] .skill-port'),target=await point(face(otherSkill));
+  const beforeWire=await evaluate('[...expandedSkills]');
   await gesture(port,target);
+  assert.deepEqual(await evaluate('[...expandedSkills]'),beforeWire);
   assert.equal(await evaluate('model.skillEdges.length'),1);
   await clickDrawnEdge('.skill-wires [data-act=skill-wire]');
   assert.ok(await evaluate("!!board.querySelector('.skill-wires .wire-selected')&&!dialog.open"));
   await shortcut('.skill-wires .wire-selected','Delete');assert.equal(await evaluate('model.skillEdges.length'),0);
   await click('skill-port',skill);await click('skill-open',otherSkill);
+  assert.deepEqual(await evaluate('[...expandedSkills]'),beforeWire);
   await evaluate("board.querySelector('[data-act=skill-wire]').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
   assert.equal(await evaluate("dialog.querySelector('form')?.id"),'skill-edge');
   await evaluate("dialog.querySelector('[name=label]').value='包含';dialog.querySelector('form').requestSubmit()");
   assert.equal(await evaluate("board.querySelector('.skill-wires text').textContent"),'包含');
+  await expectWholeCanvasReset('skill');
   const project=await evaluate('model.spaces[0].id'),task=await evaluate('model.cards[0].id');
   await click('space',project);await expectTaskCanvas('项目甲');
   await expandTask(task,false);
@@ -556,6 +622,7 @@ async function run(win,seedUsage){
   await click('tc-reset');
   await expandTask(task,false);
   const predecessor=await createTask('new',main,'前置任务');await expandTask(predecessor,false);
+  await click('tc-reset');
   assert.equal(await evaluate('model.taskEdges.length'),0);
   const original=await point(tcFace(predecessor));await gesture(original,{x:original.x+15,y:original.y+35});
   assert.ok(await evaluate('Number.isFinite(model.cards[1].canvasPosition.y)'));
@@ -618,6 +685,7 @@ async function run(win,seedUsage){
     await evaluate(`{const el=board.querySelector(${JSON.stringify(selector)});el.focus({preventScroll:true});el.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:${JSON.stringify(key)},ctrlKey:${ctrlKey}}))}`);
   }
   await shortcut(tcFace(parentTask),'c',true);
+  await expectWholeCanvasReset('task');
   assert.equal(await evaluate('cardClipboard?.root'),parentTask,await evaluate("JSON.stringify([document.activeElement.outerHTML.slice(0,200),getSelection().toString(),pickedCard,!!taskPan,!!skillGesture,dialog.open])"));
   await shortcut(tcFace(parentTask),'v',true);
   const copiedTask=await evaluate('pickedCard.id');
@@ -735,9 +803,54 @@ async function run(win,seedUsage){
   await click('cancel');await click('skill-enter',skill);
   if(!await evaluate('expandedSkills.has('+JSON.stringify(secondChild)+')'))await click('skill-open',secondChild);
   await click('skill-move',secondChild);
-  await evaluate("dialog.querySelector('[name=dest]').value='';dialog.querySelector('form').requestSubmit()");
+  assert.ok(await evaluate("!!dialog.querySelector('.skill-folders')&&!dialog.querySelector('select')"));
+  await evaluate(`dialog.querySelector('[data-folder-toggle]').click();dialog.querySelector('[data-folder-toggle]').click();
+    dialog.querySelector('[data-folder-pick=""]').click();dialog.querySelector('form').requestSubmit()`);
   assert.equal(await evaluate('skillLevel'),null);
   assert.equal(await evaluate('model.skills[selectedSkill].parent'),null);
+  // Exercise directory gestures on an isolated forest in the temporary smoke database.
+  const beforeTransfers=await evaluate('structuredClone(model)');
+  await evaluate(`model.skills={one:{note:'',name:'甲',x:24,y:24},two:{note:'',name:'乙',x:305,y:24},folder:{note:'',name:'目录',x:24,y:220},leaf:{note:'',name:'子项',parent:'one',x:24,y:24}};
+    model.skillEdges=[{from:'one',to:'two',label:'关联'}];for(const p of model.people){p.skills=[];p.exploring=[]}
+    model.people[0].skills=['leaf'];model.people[0].exploring=['folder'];
+    expandedSkills.clear();cameraX=0;cameraY=0;skillZoom=1;render()`);
+  const fromPoint=await point(face('two')),folderPoint=await point(face('folder'));
+  await gesture(fromPoint,folderPoint,'quick');
+  assert.equal(await evaluate("model.skills.two.parent??null"),null);
+  await evaluate("Object.assign(model.skills.two,{x:305,y:24});render()");
+  await gesture(await point(face('two')),await point(face('folder')),true);
+  assert.equal(await evaluate('model.skills.two.parent'),'folder');
+  assert.ok(await evaluate("skillIndex.stats.get('folder').explorers.has(model.people[0].id)"));
+  for(const id of ['one','folder']){
+    const pos=await point(face(id));
+    for(const type of ['mouseMove','mouseDown','mouseUp']){
+      win.webContents.sendInputEvent({type,...pos,button:'left',clickCount:1,modifiers:['control']});await waitFrame();
+    }
+  }
+  assert.deepEqual(await evaluate('[...pickedSkills]'),['one','folder']);
+  assert.equal(await evaluate('expandedSkills.size'),0);
+  await shortcut('.skill-surface','c',true);await shortcut('.skill-surface','v',true);
+  assert.equal(await evaluate('Object.keys(model.skills).length'),10);
+  assert.equal(await evaluate('model.skillEdges.length'),2);
+  await shortcut(face('one'),'x',true);
+  await click('skill-open','one');
+  await shortcut(face('leaf'),'v',true);
+  assert.ok(await evaluate("!!cardClipboard.cut&&model.skills.one.parent==null"));
+  await shortcut(face('folder'),'v',true);
+  assert.ok(await evaluate("model.skills.one.parent==='folder'&&!cardClipboard&&model.skillEdges.some(e=>e.from==='one'&&e.to==='two')"));
+  await click('skill-enter','folder');await click('skill-fit');
+  for(const id of ['one','two']){
+    const pos=await point(face(id));
+    for(const type of ['mouseDown','mouseUp']){
+      win.webContents.sendInputEvent({type,...pos,button:'left',clickCount:1,modifiers:['control']});await waitFrame();
+    }
+  }
+  await shortcut('.skill-surface','x',true);
+  assert.deepEqual(await evaluate('cardClipboard.roots'),['one','two']);
+  await click('skill-back');await evaluate("pickCardElement(null)");
+  await shortcut('.skill-surface','v',true);
+  assert.ok(await evaluate("model.skills.one.parent===null&&model.skills.two.parent===null&&!cardClipboard&&model.skillEdges.some(e=>e.from==='one'&&e.to==='two')"));
+  await evaluate('model='+JSON.stringify(beforeTransfers)+';expandedSkills.clear();save();render()');
   await click('manage-teams');await expectHeading('团队管理');await click('team-create');await submit('验收乙');
   await click('people');
   assert.equal(await evaluate('model.people.length+model.cards.length+model.spaces.length'),0);
