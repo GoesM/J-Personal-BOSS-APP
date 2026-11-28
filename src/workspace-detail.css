@@ -1,27 +1,3 @@
-/* Workspace navigation */
-#app .side{background:linear-gradient(158deg,#29283d,#211f32 75%);gap:0;padding:18px 12px 12px;scrollbar-width:thin;scrollbar-color:#58526b transparent}
-.side .persona-brand{margin:0 3px 16px;padding:4px 3px;gap:10px}
-.side .team-label{display:grid;margin:0 2px 12px;gap:4px;letter-spacing:.04em}
-.side .team-label select{margin:0;max-width:100%;min-width:0;width:100%}
-.module-nav{display:grid;gap:12px}
-.nav-group{min-width:0;border-top:1px solid #ffffff19;padding:10px 0 0}
-.nav-group h2{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 7px;color:#f4efff;font-size:14px;font-weight:720;letter-spacing:.015em}
-.nav-group h2:has(button){padding:0}
-.nav-group h2>.ui-icon,.side .nav-group h2 .ui-icon{color:#c7b6fb;width:16px;height:16px}
-.side .nav-group h2 .nav-item{width:100%;font-size:14px;line-height:1.45;padding:6px 7px;font-weight:720;color:#f4efff;gap:8px}
-.side .nav-group h2 .nav-item:after{content:'›';font-size:16px;color:#a8a0bd;margin-left:auto}
-.side .nav-children{display:grid;padding:0 0 0 7px;margin:4px 0 0 14px;border-left:1px solid #66607880;gap:2px}
-.side .nav-children:empty{display:none}
-.side .nav-children .nav-item{width:100%;min-width:0;gap:6px;color:#dbd6e9;font-size:12px;line-height:1.42;padding:6px 8px;border-radius:6px;position:relative}
-.side .nav-children .nav-item>.ui-icon{display:none}
-.side .nav-children .nav-item.active{color:white;background:#534866;box-shadow:inset 2px 0 #c9b5ff}
-.side .nav-secondary{display:flex;flex-wrap:wrap;gap:2px;margin:5px 0 0 16px}
-.side .nav-secondary .nav-item{font-size:11px;padding:4px 6px;gap:4px;color:#c2bcd0}
-.side .nav-secondary .ui-icon{width:12px;height:12px}
-.side .nav-project-copy{gap:2px}.side .nav-progress{font-size:10px}.side .nav-project-copy>.nav-ddl{font-size:10px;letter-spacing:0;color:#c6bdd7}
-.side .side-bottom{padding-top:10px;border-top:1px solid #ffffff24;display:grid;gap:2px}.module-nav+.side-bottom{margin-top:auto}
-.side .side-bottom .nav-item{font-size:12px;padding:6px 8px;color:#bfbace}
-@media(max-height:780px){.side .persona-brand{margin-bottom:8px}.module-nav{gap:7px}.nav-group{padding-top:6px}}
 /* Editable member directory */
 .grid-toolbar,.grid-foot,.column-entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 18px}
 .grid-toolbar,.grid-foot{justify-content:space-between}.grid-toolbar strong{font-size:16px}.grid-toolbar small{margin-left:4px;font-weight:500}

@@ -30,6 +30,13 @@ function validate(model) {
     for(const row of rows){check(row && typeof row.id==='string' && /^[\w-]+$/.test(row.id) && !result.has(row.id));cleanName(row.name);result.set(row.id,row)}
     return result;
   }
+  function checkBoardLayout(item){
+    const p=item.boardLayout;
+    if(p===undefined)return;
+    check(p&&typeof p==='object'&&[p.x,p.y].every(v=>v===undefined||Number.isFinite(v)));
+    check(p.width===undefined||(Number.isInteger(p.width)&&p.width>=180&&p.width<=900));
+    check(p.height===undefined||(Number.isInteger(p.height)&&p.height>=90&&p.height<=640));
+  }
   const spaces=byId(model.spaces), people=byId(model.people), cards=byId(model.cards), chains=byId(model.chains);
   check(model.peopleDisplay===undefined||['compact','avatars'].includes(model.peopleDisplay));
   const fields=byId(model.memberFields),names=new Set(['姓名','性别','备注','技能树','在队状态']);
@@ -45,10 +52,10 @@ function validate(model) {
   }
   const {DirectoryIndex}=require('../src/directory-index.js');
   const folders=new DirectoryIndex(model.skillFolders??[]);new DirectoryIndex(model.spaces);
-  for(const folder of folders.nodes.values()){cleanName(folder.name);check(!Object.hasOwn(model.skills,folder.id))}
+  for(const folder of folders.nodes.values()){checkBoardLayout(folder);cleanName(folder.name);check(!Object.hasOwn(model.skills,folder.id))}
   for(const skill of Object.values(model.skills))if(skill.directory!=null)check(folders.nodes.has(skill.directory)&&!skill.parent);
   for(const s of model.spaces){
-    check(s.chainOnly===undefined||typeof s.chainOnly==='boolean');check(s.grouped===undefined||typeof s.grouped==='boolean');
+    checkBoardLayout(s);check(s.chainOnly===undefined||typeof s.chainOnly==='boolean');check(s.grouped===undefined||typeof s.grouped==='boolean');
     if(s.chainOnly)check(!s.grouped);
   }
   check(Array.isArray(model.skillEdges));

@@ -138,13 +138,15 @@ function render(){
   const old=document.querySelector('.surface'),offset=old?.dataset.space===surfaceId?[old.scrollLeft,old.scrollTop]:[0,0];
   taskGraph=model?new TaskGraph(model):null;
   if(view==='skills')skillIndex=new SkillHierarchy(model);
+  const oldNav=board.querySelector('.module-nav'),navScroll=oldNav&&oldNav.dataset.team===session.active?oldNav.scrollTop:0;
   refreshDirectoryIndexes();renderWorkspace();
+  const nav=board.querySelector('.module-nav');if(nav){nav.dataset.team=session.active;nav.scrollTop=navScroll}
   if(view==='skills'){showSkillResults();layoutSkillFrames()}
   if(view==='task-canvas')applyTaskCamera();
   const surf=document.querySelector('.surface');
   if(surf){surf.dataset.space=surfaceId;surf.scrollTo(...offset)}
   if(view==='skills')drawSkillLines();
-  paintCardSelection();
+  paintCardSelection();paintDirectorySelection();
 }
 function taskSubtree(id){
   const ids=new Set([id]);

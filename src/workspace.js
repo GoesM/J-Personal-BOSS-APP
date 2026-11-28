@@ -89,8 +89,8 @@ function renderWorkspace(){
     view='people';renderWorkspace();return;
   }
   if(view.startsWith('atlas-')||view==='project-board'){
-    board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+atlasView()+'</main></div>';
-    restoreAtlasScroll();return;
+    board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+(view==='project-board'?projectDirectoryCanvas():atlasView())+'</main></div>';
+    if(view==='project-board')layoutProjectDirectory();else restoreAtlasScroll();return;
   }
   if(canvas&&s){
     board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+taskCanvasView()+'</main></div>';return;

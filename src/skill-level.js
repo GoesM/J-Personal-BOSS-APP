@@ -42,11 +42,11 @@ function zoomAt(next,x,y){
   const ratio=next/skillZoom;
   cameraX=x-(x-cameraX)*ratio;cameraY=y-(y-cameraY)*ratio;skillZoom=next;applyCamera();
 }
-function nextSkillPosition(parent){
+function nextSkillPosition(parent,folder=treeFolder){
   const surface=board.querySelector('.skill-surface');
   const x=surface&&parent===skillLevel?Math.round(-cameraX/skillZoom)+24:24;
   const y=surface&&parent===skillLevel?Math.round(-cameraY/skillZoom)+24:24;
-  const occupied=Object.values(model.skills).filter(s=>(s.parent??null)===parent&&(parent||(s.directory??null)===treeFolder));
+  const occupied=Object.values(model.skills).filter(s=>(s.parent??null)===parent&&(parent||(s.directory??null)===folder));
   let i=0,px,py;
   do{px=x+(i%3)*280;py=y+Math.floor(i++/3)*330}while(occupied.some(s=>Math.abs(px-s.x)<235&&Math.abs(py-s.y)<220));
   return {x:px,y:py};
@@ -81,11 +81,11 @@ function skillTransferRoots(ids){
   for(const id of selected)if(!Object.hasOwn(model.skills,id))throw Error('所选技能已移除，请重新选择。');
   return [...selected].filter(id=>!skillPath(id).slice(0,-1).some(parent=>selected.has(parent)));
 }
-function moveSkills(ids,parent){
+function moveSkills(ids,parent,folder=treeFolder){
   const roots=skillTransferRoots(ids);
   if(parent!==null&&(!Object.hasOwn(model.skills,parent)||skillPath(parent).some(id=>roots.includes(id))))
     throw Error('技能不能移入自身、自己的子项或已移除的位置。');
-  const moving=new Set(roots.filter(id=>(model.skills[id].parent??null)!==parent||(!parent&&(model.skills[id].directory??null)!==treeFolder)));
+  const moving=new Set(roots.filter(id=>(model.skills[id].parent??null)!==parent||(!parent&&(model.skills[id].directory??null)!==folder)));
   if(!moving.size)return 0;
   preserveSkillLeafRoster(parent);
   const previous=new Set([...moving].map(id=>model.skills[id].parent).filter(Boolean));
@@ -93,23 +93,31 @@ function moveSkills(ids,parent){
     for(const p of model.people)for(const r of skillRoles)
       if(skillIndex.stats.get(old)[r.set].has(p.id))(p[r.field]??=[]).push(old);
   }
-  for(const id of moving)Object.assign(model.skills[id],nextSkillPosition(parent),{parent,directory:parent?null:treeFolder});
+  for(const id of moving)Object.assign(model.skills[id],nextSkillPosition(parent,folder),{parent,directory:parent?null:folder});
   return moving.size;
 }
 
 // Work from the saved local coordinates on every render. Displacements live only in the DOM.
-function layoutSkillFrames(){
-  const network=board.querySelector('.skill-network');
+function layoutSkillFrames(network=board.querySelector('.skill-network')){
   if(!network)return;
   const scenes=[...network.querySelectorAll('.frame-children')].reverse();
   for(const scene of [...scenes,network]){
-    const boxes=Array.from(scene.children).filter(el=>el.hasAttribute('data-vertex')).map(el=>{
+    const native=[...scene.children].filter(el=>el.hasAttribute('data-vertex'));
+    const dirTop=native.length?Math.max(...native.map(el=>model.skills[el.dataset.vertex].y+el.offsetHeight))+36:24;
+    const boxes=native.map(el=>{
       const id=el.dataset.vertex,{x,y}=model.skills[id];
       const reserved=expandedSkills.has(id)||!!model.skills[id].cardSize||skillGesture?.kind==='resize'&&skillGesture.id===id;
       return {el,id,x,y,w:el.offsetWidth,h:el.offsetHeight,shifted:false,reserved};
     });
+    const entries=[...scene.children].filter(el=>el.dataset.boardEntry);
+    entries.forEach((el,i)=>{
+      const id=el.dataset.boardEntry,s=boardEntry(id),layout=s.boardLayout||{};
+      const x=layout.x??24+(i%3)*272,y=layout.y??dirTop+Math.floor(i/3)*155;
+      boxes.push({el,id,x,y,w:el.offsetWidth,h:el.offsetHeight,reserved:true,shifted:false});
+    });
+    if(!boxes.length){if(scene!==network){scene.style.width='230px';scene.style.height='62px'}continue}
     // An open frame has first claim on its anchor; its siblings only move on collision.
-    const slots=new Map(Array.from(expandedSkills,(id,index)=>[id,index]));
+    const slots=new Map(Array.from([...directoryViewState().opened,...expandedSkills],(id,index)=>[id,index]));
     boxes.sort((a,b)=>(slots.get(a.id)??Infinity)-(slots.get(b.id)??Infinity));
     const placed=[];
     for(const box of boxes){
@@ -128,6 +136,7 @@ function layoutSkillFrames(){
     const nested=scene!==network;
     const dx=nested?Math.min(...boxes.map(p=>p.x))-12:0,dy=nested?Math.min(...boxes.map(p=>p.y))-12:0;
     for(const box of boxes){
+      if(box.el.dataset.boardEntry){box.el.dataset.baseX=box.x;box.el.dataset.baseY=box.y}
       box.el.style.left=(box.x-dx)+'px';box.el.style.top=(box.y-dy)+'px';
     }
     if(nested){

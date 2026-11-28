@@ -125,14 +125,14 @@ function skillTreeView(){
   const crumbs=skillLevel?'<nav class="skill-path" aria-label="技能路径">'+button('skill-back','← 返回')+button('skill-level','技能总览')+
     skillPath(skillLevel).map(key=>' › '+button('skill-level',h(model.skills[key].name),key)).join('')+'</nav>':'';
   const actions='<input type="search" id="skill-search" maxlength="80" aria-label="查找技能" placeholder="查找技能名称" value="'+h(skillSearch)+'">'+canvasPeopleControl()+
-    (entries.length?'<div class="scale-tools" role="group" aria-label="技能画布缩放"><button data-act="skill-minus" aria-label="缩小画布">−</button><output>'+
+    ((entries.length||(!skillLevel&&directoryChildren('s',treeFolder).length))?'<div class="scale-tools" role="group" aria-label="技能画布缩放"><button data-act="skill-minus" aria-label="缩小画布">−</button><output>'+
       Math.round(skillZoom*100)+'%</output><button data-act="skill-plus" aria-label="放大画布">＋</button>'+button('skill-fit','全览')+'</div>':'')+
-    (treeFolder&&!skillLevel?'':graphAssistantButton())+(skillLevel?'':button('dir-s-open','超级可视化',treeFolder||''))+button('skill-reset','视图复位')+button('skill-add',skillLevel?'＋ 新建子技能':'＋ 新建技能主干','','primary');
+    (treeFolder&&!skillLevel?'':graphAssistantButton())+(skillLevel?'':button('dir-s-open','超级可视化',treeFolder||''))+(skillLevel?'':button('dir-s-new','＋ 子技能树',treeFolder||''))+button('skill-reset','视图复位')+button('skill-add',skillLevel?'＋ 新建子技能':'＋ 新建技能主干','','primary');
   const gaps=entries.filter(([id])=>skillIndex.stats.get(id).gaps).length;
-  const bar=pageHeading(skillLevel?model.skills[skillLevel].name:skillDirs.nodes.get(treeFolder)?.name||'团队技能树',entries.length+' 项本层技能　·　'+gaps+' 项存在空缺',actions)+crumbs;
+  const bar=pageHeading(skillLevel?model.skills[skillLevel].name:skillDirs.nodes.get(treeFolder)?.name||'团队技能树',entries.length+' 项本层技能　·　'+gaps+' 项存在空缺',actions)+directoryTrail('s',treeFolder)+crumbs;
   const focusInfo=skillLevel?'<details class="focus-info" '+(!entries.length?'open':'')+'><summary>'+h(model.skills[skillLevel].name)+' · 技能详情</summary><div class="focus-holders holders">'+activeSkillPeople(skillLevel)+'</div>'+skillDetails(skillLevel)+'</details>':'';
   return bar+'<div id="skill-results"></div>'+focusInfo+'<div class="skill-layout"><div class="skill-board">'+(source?'<div class="link-instruction">从「'+h(model.skills[source].name)+'」连到哪项技能？'+button('skill-stop','取消连线')+'</div>':'')+
-    '<div class="surface skill-surface" tabindex="0" aria-label="技能画布"><div class="network skill-network" style="transform:translate('+cameraX+'px,'+cameraY+'px) scale('+skillZoom+')">'+skillScene(entries.map(([id])=>id))+'<svg class="skill-wires cross-wires" role="group" aria-label="跨层技能连线"></svg></div>'+(!entries.length?'<p class="empty-level">暂无'+(skillLevel?'子技能':'技能')+'</p>':'')+'</div>'+
+    '<div class="surface skill-surface" tabindex="0" aria-label="技能画布"><div class="network skill-network" style="transform:translate('+cameraX+'px,'+cameraY+'px) scale('+skillZoom+')">'+skillScene(entries.map(([id])=>id))+(!skillLevel?directoryChildren('s',treeFolder).map(s=>directoryCanvasCard('s',s,true)).join(''):'')+'<svg class="skill-wires cross-wires" role="group" aria-label="跨层技能连线"></svg></div>'+(!entries.length&&(skillLevel||!directoryChildren('s',treeFolder).length)?'<p class="empty-level">暂无'+(skillLevel?'子技能':'技能')+'</p>':'')+'</div>'+
     '<div class="canvas-hint"><span class="legend-mastered">已掌握</span><span class="legend-exploring">探索中</span><span class="legend-vacant">空缺</span>　·　滚轮缩放　·　Ctrl + 单击多选　·　拖动悬停移入</div></div></div>';
 }
 function drawSkillLines(){

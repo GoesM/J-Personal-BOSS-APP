@@ -1,6 +1,7 @@
 'use strict';
 const iconPaths={
   file:'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 15h5',
+  chain:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2 M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2',
   chevron:'m9 6 6 6-6 6',
   work:'M3 8h18v12H3z M8 8V5h8v3 M3 12q9 5 18 0 M11 14h2',
   archive:'M3 5h18v4H3z M5 9v11h14V9 M10 13h4',

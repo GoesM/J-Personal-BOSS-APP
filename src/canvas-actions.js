@@ -6,7 +6,7 @@ const viewWrites=new Map();
 let viewWriteTimer;
 function teamCanvasKey(){return JSON.stringify([session.dir,session.active])}
 function canvasKey(kind){return JSON.stringify(['leader.canvas',teamCanvasKey(),kind,kind==='task'?spaceId:treeFolder])}
-function canvasKind(){return view==='skills'?'skill':view==='task-canvas'?'task':null}
+function canvasKind(){return view==='skills'?'skill':(view==='task-canvas'||view==='project-board'&&boardTaskActive)?'task':null}
 function fitCanvasContent(world,elements,emptyCamera){
   const surface=world.parentElement,width=surface.clientWidth,height=surface.clientHeight;
   if(!elements.length||!width||!height)return emptyCamera;
@@ -64,56 +64,61 @@ function visiblePickedCard(){
   const attr=kind==='skill'?'data-vertex':'data-task';
   return board.querySelector('['+attr+'="'+CSS.escape(pickedCard.id)+'"]');
 }
-let pickedSkills=new Set(),selectionScope='';
-function skillSelectionScope(){return JSON.stringify([canvasKey('skill'),skillLevel])}
+let pickedCards=new Set(),selectionScope='';
+function cardSelectionScope(kind){return kind?JSON.stringify([canvasKey(kind),kind==='skill'?skillLevel:view==='project-board'?null:taskLevel]):''}
 function paintCardSelection(){
   closeCanvasMenu();
-  const kind=canvasKind(),scope=kind==='skill'?skillSelectionScope():'';
-  if(scope!==selectionScope){pickedSkills.clear();selectionScope=scope;if(kind==='skill')pickedCard=null}
-  const cut=kind==='skill'&&cardClipboard?.team===teamCanvasKey()&&cardClipboard.cut?new Set(cardClipboard.roots):null;
+  const kind=canvasKind(),scope=cardSelectionScope(kind);
+  if(scope!==selectionScope){pickedCards.clear();selectionScope=scope;pickedCard=null}
+  const cut=kind&&cardClipboard?.kind===kind&&cardClipboard.team===teamCanvasKey()&&cardClipboard.cut?new Set(cardClipboard.roots):null;
   const visible=new Set();
   for(const el of board.querySelectorAll(cardSelector)){
     const id=el.dataset.vertex??el.dataset.task;
     visible.add(id);
-    el.classList.toggle('canvas-picked',kind==='skill'?pickedSkills.has(id):pickedCard?.key===canvasKey(kind)&&pickedCard.id===id);
-    el.classList.toggle('canvas-cut',!!cut?.has(el.dataset.vertex));
+    el.classList.toggle('canvas-picked',pickedCards.has(id));
+    el.classList.toggle('canvas-cut',!!cut?.has(id));
   }
-  if(kind==='skill'){
-    pickedSkills=new Set([...pickedSkills].filter(id=>visible.has(id)));
-    const id=[...pickedSkills].at(-1);
-    pickedCard=id?{key:canvasKey(kind),id}:null;
-  }else if(!visiblePickedCard())pickedCard=null;
+  pickedCards=new Set([...pickedCards].filter(id=>visible.has(id)));
+  const id=[...pickedCards].at(-1);
+  pickedCard=id&&kind?{key:canvasKey(kind),id}:null;
 }
 function pickCardElement(el,toggle=false){
   const kind=canvasKind(),id=el?.dataset.vertex??el?.dataset.task;
-  if(kind==='skill'){
-    if(!toggle||selectionScope!==skillSelectionScope())pickedSkills.clear();
-    selectionScope=skillSelectionScope();
-    if(id&&(!toggle||!pickedSkills.delete(id)))pickedSkills.add(id);
-  }
-  pickedCard=kind&&el?{key:canvasKey(kind),id}:null;
+  if(!kind)return;
+  const scope=cardSelectionScope(kind);
+  if(!toggle||selectionScope!==scope)pickedCards.clear();
+  selectionScope=scope;
+  if(id&&(!toggle||!pickedCards.delete(id)))pickedCards.add(id);
   paintCardSelection();
 }
 document.addEventListener('pointerdown',e=>{
-  const surface=e.target.closest('.skill-surface,.tc-surface');
+  const surface=e.target.closest('.skill-surface,.tc-surface,.atlas-task-world');
   if(e.button!==0||!surface||e.target.closest('.skill-rename'))return;
   const el=e.target.closest(wireSelector)?null:e.target.closest(cardSelector);
+  if(view==='project-board'){boardTaskActive=!!el;if(el)spaceId=findCard(el.dataset.task).space}
   clearCanvasWire();
-  if(e.ctrlKey&&el?.dataset.vertex){
+  if(el){entrySelection.clear();paintDirectorySelection()}
+  if(e.ctrlKey&&el){
     e.preventDefault();e.stopImmediatePropagation();surface.focus({preventScroll:true});pickCardElement(el,true);
-  }else pickCardElement(el);
+  }else if(!el||!el.dataset.task||pickedCards.size<2||!pickedCards.has(el.dataset.task))pickCardElement(el);
 },true);
 document.addEventListener('click',e=>{
-  if(e.ctrlKey&&!e.target.closest('.skill-rename')&&e.target.closest('.skill-surface [data-vertex]')){e.preventDefault();e.stopImmediatePropagation()}
+  if(e.ctrlKey&&!e.target.closest('.skill-rename')&&e.target.closest('.skill-surface [data-vertex], .tc-surface [data-task],.atlas-task-world [data-task]')){e.preventDefault();e.stopImmediatePropagation()}
 },true);
 document.addEventListener('focusin',e=>{
   if(e.target.closest(wireSelector))return;
   clearCanvasWire();const el=e.target.closest(cardSelector);
-  if(el&&!pickedSkills.has(el.dataset.vertex))pickCardElement(el);
+  if(el&&!pickedCards.has(el.dataset.vertex??el.dataset.task))pickCardElement(el);
 });
+function selectedTaskRoots(){
+  return [...pickedCards].filter(id=>{
+    for(let parent=taskGraph.get(id)?.parent;parent;parent=taskGraph.get(parent).parent)if(pickedCards.has(parent))return false;
+    return true;
+  });
+}
 function copyCanvasCard(kind,id){
-  const skill=kind==='skill',roots=skill?skillTransferRoots(pickedSkills):[id];
-  const ids=skill?new Set(roots.flatMap(key=>skillIndex.subtree(key))):taskSubtree(id);
+  const skill=kind==='skill',roots=skill?skillTransferRoots(pickedCards):selectedTaskRoots();
+  const ids=new Set(roots.flatMap(key=>skill?skillIndex.subtree(key):[...taskSubtree(key)]));
   const edges=(skill?model.skillEdges:model.taskEdges).filter(e=>ids.has(e.from)&&ids.has(e.to));
   const data=skill?{
     cards:[...ids].map(key=>({key,card:model.skills[key]})),
@@ -122,16 +127,17 @@ function copyCanvasCard(kind,id){
     cards:[...ids].map(key=>({key,card:findCard(key)})),chains:model.chains.filter(chain=>ids.has(chain.parent))
   };
   cardClipboard=structuredClone({team:teamCanvasKey(),kind,root:roots[0],roots,edges,...data});
-  paintCardSelection();notify(roots.length>1?'已复制 '+roots.length+' 项技能及子技能':'已复制「'+data.cards[0].card.name+'」');
+  paintCardSelection();notify(roots.length>1?'已复制 '+roots.length+(skill?' 项技能':' 项任务'):'已复制「'+data.cards[0].card.name+'」');
 }
-function pasteCanvasCard(kind,anchor){
+function pasteCanvasCard(kind,anchor,folder=treeFolder,level=skillLevel){
   if(!cardClipboard||cardClipboard.team!==teamCanvasKey()||cardClipboard.kind!==kind)return;
+  if(kind==='task'){pasteTaskSelection(anchor);return}
   if(cardClipboard.cut){
     const {roots}=cardClipboard;
     if(roots.includes(anchor)){notify('请选择其他技能，或点击目标画布空白处粘贴到本层。');return}
-    const dest=anchor??skillLevel;
+    const dest=anchor??level;
     try{
-      if(!moveSkills(roots,dest)){notify('已在当前目录。请选择目标技能，或进入目标画布后粘贴。');return}
+      if(!moveSkills(roots,dest,folder)){notify('已在当前目录。请选择目标技能，或进入目标画布后粘贴。');return}
     }catch(err){notify(err.message);return}
     cardClipboard=null;save();render();notify('已移入「'+(dest?model.skills[dest].name:'团队根画布')+'」');return;
   }
@@ -140,66 +146,45 @@ function pasteCanvasCard(kind,anchor){
   const edges=clip.edges.map(e=>({...e,from:ids.get(e.from),to:ids.get(e.to)}));
   if(kind==='skill'){
     const duplicateBeside=clip.roots.includes(anchor)||clip.lastPasted===anchor;
-    const parent=anchor?(duplicateBeside?model.skills[anchor].parent??null:anchor):skillLevel;
+    const parent=anchor?(duplicateBeside?model.skills[anchor].parent??null:anchor):level;
     preserveSkillLeafRoster(parent);
     const roots=new Set(clip.roots);
     for(const {key,card} of clip.cards){
-      model.skills[ids.get(key)]=roots.has(key)?{...card,parent,directory:parent?null:treeFolder,...nextSkillPosition(parent)}:{...card,directory:null,parent:ids.get(card.parent)};
+      model.skills[ids.get(key)]=roots.has(key)?{...card,parent,directory:parent?null:folder,...nextSkillPosition(parent,folder)}:{...card,directory:null,parent:ids.get(card.parent)};
     }
     for(const record of clip.members){
       const p=model.people.find(person=>person.id===record.id);if(!p)continue;
       for(const role of skillRoles)for(const key of record[role.field])(p[role.field]??=[]).push(ids.get(key));
     }
     model.skillEdges.push(...edges);
-  }else{
-    const members=new Set(model.people.map(p=>p.id));
-    const cards=clip.cards.map(({key,card})=>{
-      if(key===clip.root)delete card.canvasPosition;
-      return {...card,id:ids.get(key),space:spaceId,owners:card.owners.filter(id=>members.has(id))};
-    });
-    const chains=model.chains.map(ch=>({...ch,order:[...ch.order]}));
-    let dest=anchor?locationOf(anchor):taskLevel?children(taskLevel)[0]:findChain(current().main);
-    if(dest)dest=chains.find(ch=>ch.id===dest.id);
-    else if(!anchor&&taskLevel){
-      dest={id:uid(),space:spaceId,parent:taskLevel,name:'子任务',order:[]};chains.push(dest);
-    }
-    if(dest)dest.order.splice(anchor?dest.order.indexOf(anchor)+1:dest.order.length,0,root);
-    for(const ch of clip.chains)chains.push({...ch,id:uid(),space:spaceId,parent:ids.get(ch.parent),order:ch.order.map(key=>ids.get(key))});
-    const candidate={...model,cards:[...model.cards,...cards],chains,taskEdges:[...model.taskEdges,...edges]};
-    const graph=new TaskGraph(candidate);
-    const blocked=cards.find(c=>!graph.get(c.id).children.length&&graph.get(c.id).conflict);
-    if(blocked){fail('无法在此处保留「'+blocked.name+'」的状态。请先完成其前置任务，或粘贴到其他层级。');return}
-    model=candidate;
   }
   save();render();
   const attr=kind==='skill'?'data-vertex':'data-task';
   const pasted=board.querySelector('['+attr+'="'+CSS.escape(root)+'"]');
   if(pasted)pickCardElement(pasted);
-  if(kind==='skill'){
-    cardClipboard.lastPasted=root;
-    if(pasted)focusSkill(root);else if(anchor)focusSkill(anchor);
-  }else locateTask(root);
+  cardClipboard.lastPasted=root;
+  if(pasted)focusSkill(root);else if(anchor)focusSkill(anchor);
   notify(clip.roots.length>1?'已粘贴 '+clip.roots.length+' 项技能及子技能':'已粘贴「'+clip.cards[0].card.name+'」');
 }
 document.addEventListener('keydown',e=>{
   const kind=canvasKind();
-  if(!kind||dialog.open||e.isComposing||e.altKey||e.shiftKey||e.metaKey||taskPan||skillGesture)return;
+  if(!kind||e.target.closest?.('.side')||dialog.open||e.isComposing||e.altKey||e.shiftKey||e.metaKey||taskPan||skillGesture)return;
   if(document.activeElement?.closest('input,textarea,select,[contenteditable=true]')||e.target.closest?.('input,textarea,select,[contenteditable=true]')||!getSelection().isCollapsed)return;
   const wire=e.target.closest?.(wireSelector)??board.querySelector('.wire-selected');
   if(wire&&e.key==='Delete'&&!e.ctrlKey){e.preventDefault();if(!e.repeat)deleteCanvasWire(wire);return}
   if(e.target.closest?.('.tc-wires,.skill-wires'))return;
   if(!e.ctrlKey&&e.target.closest?.('button,a,[role=button]')&&!e.target.closest(cardSelector))return;
   const card=e.target.closest?.(cardSelector);
-  if(card&&!pickedSkills.has(card.dataset.vertex))pickCardElement(card);
+  if(card&&!pickedCards.has(card.dataset.vertex??card.dataset.task))pickCardElement(card);
   const id=visiblePickedCard()?pickedCard.id:null,key=e.key.toLowerCase();
   if(!e.ctrlKey&&key==='delete'&&id){
-    e.preventDefault();if(kind==='skill'&&pickedSkills.size>1){notify('请选择一张技能卡后再删除');return}
+    e.preventDefault();if(pickedCards.size>1){notify('请选择单张卡片后删除');return}
     if(!e.repeat){if(kind==='task')openDialog('remove',id);else handleSkillClick('skill-remove',id)}
-  }else if(kind==='skill'&&e.ctrlKey&&key==='x'&&id){
+  }else if(e.ctrlKey&&key==='x'&&id){
     e.preventDefault();if(e.repeat)return;
-    const roots=skillTransferRoots(pickedSkills);
+    const roots=kind==='skill'?skillTransferRoots(pickedCards):selectedTaskRoots();
     cardClipboard={kind,team:teamCanvasKey(),cut:true,roots};
-    paintCardSelection();notify('已剪切 '+roots.length+' 项技能。选择目标技能或进入目标画布，再按 Ctrl+V。');
+    paintCardSelection();notify('已剪切 '+roots.length+' 项。选择目标卡或进入目标画布，再按 Ctrl+V。');
   }else if(e.ctrlKey&&key==='c'&&id){e.preventDefault();copyCanvasCard(kind,id)}
   else if(e.ctrlKey&&key==='v'&&cardClipboard?.team===teamCanvasKey()&&cardClipboard.kind===kind){
     e.preventDefault();if(!e.repeat)pasteCanvasCard(kind,id);

@@ -25,9 +25,12 @@ function applyCompletionTime(card,status,form){
 
 function projectNav(space,selected,summary=taskGraph.projectSummary(space.id),action='space'){
   const {counts,total}=summary;
-  const progress=total?progressTrack(counts)+'<span>'+counts['已完成']+' / '+total+'</span>':'暂无任务';
-  const kind=projectKind(space);
-  return button(action,uiIcon(kind==='任务链'?'file':'folder')+'<span class="nav-project-copy"><span><small class="nav-entity-kind">'+kind+'</small>'+h(space.name)+'</span>'+(space.due?'<small class="nav-ddl">截止 '+h(space.due)+'</small>':'')+'<span class="nav-progress">'+progress+'</span></span>',space.id,'nav-item'+(selected?' active':''));
+  const kind=projectKind(space),label=kind+' · '+space.name;
+  const progress=total?'<span class="nav-progress">'+progressTrack(counts)+'<span>'+counts['已完成']+' / '+total+'</span></span>':'';
+  const due=space.due?'<time class="nav-ddl" datetime="'+h(space.due)+'" title="截止 '+h(space.due)+'">'+uiIcon('calendar')+h(space.due)+'</time>':'';
+  return '<button type="button" class="nav-item'+(selected?' active':'')+'" data-act="'+action+'" data-id="'+h(space.id)+'" title="'+h(label)+'" aria-label="'+h(label+(total?'，已完成 '+counts['已完成']+' / '+total:'')+(space.due?'，截止 '+space.due:''))+'"'+(selected?' aria-current="page"':'')+'>'+
+    uiIcon(space.grouped?'folder':'chain')+'<span class="nav-project-copy"><span class="nav-name">'+h(space.name)+'</span>'+
+    (progress||due?'<span class="nav-task-meta">'+progress+due+'</span>':'')+'</span></button>';
 }
 function archiveButton(space){
   const archived=!!space.archivedAt;

@@ -4,7 +4,7 @@ function scaleSkillCanvas(action){
   const surface=board.querySelector('.skill-surface'),net=surface?.querySelector('.skill-network');
   if(!net)return;
   if(action==='skill-reset'||action==='skill-fit'){
-    const content=net.querySelectorAll('[data-vertex],g[data-act="skill-wire"]');
+    const content=net.querySelectorAll('[data-vertex],[data-board-entry],g[data-act="skill-wire"]');
     ({x:cameraX,y:cameraY,zoom:skillZoom}=fitCanvasContent(net,content,{x:0,y:0,zoom:1}));
     applyCamera();return;
   }
@@ -32,8 +32,9 @@ function dropFolderAt(g,x,y){
   for(const el of document.elementsFromPoint(x,y)){
     if(g.card.contains(el))continue;
     if(!g.surface.contains(el))return null;
-    const folder=el.closest('[data-vertex]');
+    const folder=el.closest('[data-vertex],[data-board-entry]');
     if(!folder)return null;
+    if(folder.dataset.boardEntry)return !model.skills[g.id].parent&&model.skills[g.id].directory===folder.dataset.boardEntry?null:folder;
     const id=folder.dataset.vertex;
     return model.skills[g.id].parent===id||skillPath(id).includes(g.id)?null:folder;
   }
@@ -50,7 +51,7 @@ function trackDropFolder(g,x,y){
     clearDropFolder(g);
     if(folder){
       g.folder=folder;folder.classList.add('drop-pending');
-      const name=model.skills[folder.dataset.vertex].name;
+      const name=(model.skills[folder.dataset.vertex]||boardEntry(folder.dataset.boardEntry)).name;
       g.hint=document.createElement('div');g.hint.className='skill-drop-hint';
       g.hint.textContent='停留以移入「'+name+'」';document.body.append(g.hint);
       g.dwell=setTimeout(()=>{
@@ -68,7 +69,7 @@ function trackDropFolder(g,x,y){
 }
 function endGesture(cancel,event){
   const g=skillGesture;if(!g)return;
-  const dest=!cancel&&g.ready&&event&&dropFolderAt(g,event.clientX,event.clientY)===g.folder?g.folder.dataset.vertex:null;
+  const dest=!cancel&&g.ready&&event&&dropFolderAt(g,event.clientX,event.clientY)===g.folder?g.folder:null;
   clearDropFolder(g);skillGesture=null;
   if(g.el.hasPointerCapture(g.pointer))g.el.releasePointerCapture(g.pointer);
   g.net.classList.remove('moving','panning');g.card?.classList.remove('moving');
@@ -85,7 +86,12 @@ function endGesture(cancel,event){
     render();return;
   }
   if(g.kind==='move'){
-    if(dest){moveSkills([g.id],dest);save();notify('已移入「'+model.skills[dest].name+'」')}
+    if(dest){
+      const folder=dest.dataset.boardEntry,parent=dest.dataset.vertex??null;
+      moveSkills([g.id],parent,folder??treeFolder);
+      if(folder){directoryViewState().opened.add(folder);storeDirectoryView();revealDirectory('s',folder)}
+      save();notify('已移入「'+(folder?boardEntry(folder):model.skills[parent]).name+'」');
+    }
     else if(!cancel){
       const skill=model.skills[g.id];
       skill.x+=Math.round(parseFloat(g.card.style.left)-g.left);
@@ -97,6 +103,7 @@ function endGesture(cancel,event){
 document.addEventListener('pointerdown',e=>{
   suppressSkillClick=null;
   const surface=e.target.closest('.skill-surface');
+  if(e.target.closest('[data-board-entry]')&&!e.target.closest('[data-vertex]'))return;
   if(e.target.closest('.skill-rename,.quick-role,.frame-control,.frame-detail,.empty-level'))return;
   if(!surface||e.button!==0||!e.isPrimary||skillGesture)return;
   const port=e.target.closest('.skill-port'),face=e.target.closest('.skill-face,.frame-head');

@@ -1,0 +1,42 @@
+.directory-port{position:relative;flex:1;min-height:0;overflow:clip;touch-action:none;user-select:none;cursor:grab;background-color:#faf9fd;background-image:radial-gradient(#cfc9dc 1px,transparent 1px);background-size:20px 20px}
+.directory-world{position:absolute;inset:0 auto auto 0;transform-origin:0 0;width:1px;height:1px}
+.directory-zoom{font-variant-numeric:tabular-nums;color:#665879}
+.directory-card{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:12px 13px;border:1px solid #cbc2da;border-radius:11px;background:#fff;box-shadow:0 2px 8px #2f224014;color:#312a42;cursor:grab;touch-action:none;outline:none}
+.directory-card.is-folder{background:#f5f1fb;border-left:3px solid #9476b5}
+.directory-card.is-chain{border-left:3px solid #658f90}
+.directory-card.inline-open{border:1.5px dashed #a89ab8;background:#faf8fc;min-width:250px;width:max-content;box-shadow:none}
+.directory-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;width:100%}
+.directory-card-title{display:flex;align-items:center;gap:8px;min-width:0}
+.directory-card-title .ui-icon{width:19px;height:19px;flex:none;color:#77658f}
+.directory-card.is-chain>.directory-card-head .ui-icon{color:#508482}
+.directory-card-title small,.directory-card-title strong{display:block;overflow-wrap:anywhere}
+.directory-card-title small{font:11px/1.4 system-ui;color:#796e87}.directory-card-title strong{font:650 15px/1.45 system-ui}
+.directory-card-meta{display:grid;gap:6px;font:12px/1.5 system-ui;color:#756c82}
+.directory-card-meta .project-progress-track{width:115px;height:4px}
+.directory-children{position:relative;box-sizing:content-box;margin-top:2px;min-height:48px;background-image:radial-gradient(#d9d1e3 1px,transparent 1px);background-size:16px 16px}
+.directory-empty{padding:12px;color:#817589;pointer-events:none}
+.directory-resize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;background:repeating-linear-gradient(135deg,transparent 0 2px,#baaeca 2px 3px);clip-path:polygon(100% 25%,100% 100%,25% 100%)}
+.directory-card.canvas-picked{outline:2px solid #8261ad;outline-offset:2px}
+.directory-card.canvas-cut,.tc-node.canvas-cut{opacity:.65;border-style:dashed}
+.directory-chain-content{min-width:260px;border-top:1px solid #dfd8e9;padding-top:8px}
+.directory-chain-content>.atlas-task-world{position:relative;inset:auto;transform:none;cursor:default}
+
+.directory-card.drop-ready{outline:3px solid #8356ac;background:#eee6f8}
+.atlas-chains{background-color:#121d2c;background-image:radial-gradient(ellipse at 30% 0%,#263f50,transparent 66%),radial-gradient(#7f9daf30 1px,transparent 1px);background-size:auto,20px 20px}
+.atlas-chains .atlas-island:not(.atlas-folder){border-radius:14px;background:linear-gradient(125deg,#25384b,#1c293b);border:1px solid #465f70;box-shadow:0 8px 25px #050e1b36}
+.atlas-chains .atlas-island>header{gap:18px;padding:6px 8px 12px}
+.atlas-chains .atlas-island>header small{font:12px/1.6 system-ui;color:#b6c6d4}
+.atlas-chains .rail-band{fill:#172739;stroke:#3c5167;stroke-dasharray:none}
+.atlas-chains .rail-stop{background:#223346;border:1px solid #3a5060;border-top:2px solid var(--signal);border-radius:6px}
+.atlas-chains .rail-stop:hover{background:#31465a}
+.atlas-chains .rail-stop strong{font-size:14px}
+.atlas-chains .rail-station .pulse-ring{stroke-dasharray:3 3}
+.atlas-forest .atlas-folder{display:flex;flex-direction:column;align-items:stretch}
+.atlas-forest .atlas-folder>header{padding-top:8px}
+
+.atlas-chains .atlas-world{align-items:start;justify-items:start;margin-inline:auto}
+.atlas-chains .atlas-island{width:max-content}
+.atlas-chains .atlas-branches>.atlas-island{width:auto}
+.atlas-chains .atlas-folder>header{border-color:#66848a}
+.atlas-chains .atlas-folder>header h2 button::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:3px;background:#9acac4}
+.tc-node.task-drop-ready{outline:3px solid #8666af;box-shadow:0 0 0 6px #a383bd38}

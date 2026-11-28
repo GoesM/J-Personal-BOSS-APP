@@ -6,7 +6,7 @@ const taskViews=new Map();
 function enterProject(id,restore=true){
   spaceId=id;view=id?'task-canvas':model?.spaces.some(item=>item.archivedAt)?'archives':'canvas';
   taskLevel=null;taskTrail=[];taskAncestry=[];taskViews.clear();taskOpen=new Set();taskCamera=defaultTaskCamera();
-  taskPan=null;taskLinkStart=null;source=null;
+  clearTimeout(taskPan?.timer);taskPan=null;taskLinkStart=null;source=null;
   if(id&&restore)restoreTaskView(lastCanvasLevel('task'));
 }
 function restoreTaskView(level){
@@ -211,7 +211,7 @@ function plainTaskFace(target){
   return card&&!card.classList.contains('tc-expanded')?card:null;
 }
 document.addEventListener('pointerdown',e=>{
-  const surface=e.target.closest('.tc-surface');
+  const surface=e.target.closest('.tc-surface,.atlas-task-world');
   if(!surface||e.button!==0||!e.isPrimary||taskPan)return;
   suppressTaskClick=null;
   const port=e.target.closest('.tc-port'),face=e.target.closest('.tc-face'),resize=e.target.closest('.tc-resize');
@@ -219,8 +219,18 @@ document.addEventListener('pointerdown',e=>{
   if(face&&taskLinkStart)return;
   const cardFace=face||plainTaskFace(e.target);
   const target=resize||port||cardFace||surface,card=target.closest('[data-task]');
+  const inline=surface.matches('.atlas-task-world');
+  if(inline&&!card)return;
+  if(inline)spaceId=findCard(card.dataset.task).space;
   taskPan={surface,target,card,id:e.pointerId,kind:resize?'resize':port?'wire':cardFace?'move':'pan',moved:false,width:card?.offsetWidth,height:card?.offsetHeight,
-    x:e.clientX,y:e.clientY,left:card?.offsetLeft,top:card?.offsetTop,world:surface.querySelector('.tc-world'),camera:{...taskCamera}};
+    x:e.clientX,y:e.clientY,left:card?.offsetLeft,top:card?.offsetTop,world:inline?surface:surface.querySelector('.tc-world'),zoom:inline?directoryCamera().zoom:taskCamera.zoom,camera:{...taskCamera}};
+  if(taskPan.kind==='move'){
+    const ids=pickedCards.has(card.dataset.task)?selectedTaskRoots():[card.dataset.task];
+    taskPan.group=ids.map(id=>{
+      const node=surface.querySelector('[data-task="'+CSS.escape(id)+'"]');
+      return {id,node,left:node.offsetLeft,top:node.offsetTop};
+    });
+  }
   target.setPointerCapture(e.pointerId);
 });
 document.addEventListener('pointermove',e=>{
@@ -232,20 +242,26 @@ document.addEventListener('pointermove',e=>{
     taskCamera.x=g.camera.x+dx;taskCamera.y=g.camera.y+dy;applyTaskCamera();return;
   }
   if(g.kind==='resize'){
-    const width=Math.max(180,Math.min(900,Math.round(g.width+dx/taskCamera.zoom)));
-    const height=Math.max(64,Math.min(640,Math.round(g.height+dy/taskCamera.zoom)));
+    const width=Math.max(180,Math.min(900,Math.round(g.width+dx/g.zoom)));
+    const height=Math.max(64,Math.min(640,Math.round(g.height+dy/g.zoom)));
     g.size={width,height};g.card.style.width=width+'px';g.card.style.minHeight=height+'px';
-    layoutTaskCards(g.world);drawTaskEdges(g.world);return;
+    layoutTaskCards(g.world);drawTaskEdges(g.world,g.zoom);return;
   }
   if(g.kind==='move'){
     g.card.classList.add('tc-moving');
-    g.card.style.left=(g.left+dx/taskCamera.zoom)+'px';g.card.style.top=(g.top+dy/taskCamera.zoom)+'px';
-    drawTaskEdges(g.world);return;
+    for(const n of g.group){n.node.style.left=n.left+dx/g.zoom+'px';n.node.style.top=n.top+dy/g.zoom+'px'}
+    const target=document.elementsFromPoint(e.clientX,e.clientY).filter(el=>!g.group.some(n=>n.node.contains(el)))
+      .map(el=>el.closest('[data-task]')).find(el=>el&&g.surface.contains(el));
+    if(target!==g.folder){
+      clearTimeout(g.timer);g.folder?.classList.remove('task-drop-ready');g.ready=false;g.folder=target;
+      if(target)g.timer=setTimeout(()=>{if(taskPan===g){target.classList.add('task-drop-ready');g.ready=true}},550);
+    }
+    drawTaskEdges(g.world,g.zoom);return;
   }
   const layers=g.world.querySelector('.tc-wires');
   let preview=layers.querySelector('.tc-wire-preview');
   if(!preview){preview=document.createElementNS('http://www.w3.org/2000/svg','path');preview.setAttribute('class','tc-wire-preview');layers.append(preview)}
-  const rect=g.world.getBoundingClientRect(),z=taskCamera.zoom;
+  const rect=g.world.getBoundingClientRect(),z=g.zoom;
   const port=g.target.getBoundingClientRect();
   preview.setAttribute('d',taskWirePreview((port.left+port.width/2-rect.left)/z,(port.top+port.height/2-rect.top)/z,(e.clientX-rect.left)/z,(e.clientY-rect.top)/z));
   const hovered=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el.matches('[data-task]'));
@@ -254,7 +270,7 @@ document.addEventListener('pointermove',e=>{
 });
 function finishTaskGesture(e){
   const g=taskPan;if(!g||g.id!==e.pointerId)return;
-  taskPan=null;
+  clearTimeout(g.timer);g.folder?.classList.remove('task-drop-ready');taskPan=null;
   if(g.target.hasPointerCapture(g.id))g.target.releasePointerCapture(g.id);
   g.world.querySelector('.tc-wire-preview')?.remove();g.over?.classList.remove('tc-link-target');
   if(!g.moved||!g.world.isConnected)return;
@@ -266,9 +282,13 @@ function finishTaskGesture(e){
   }
   if(g.kind==='move'){
     if(!cancelled){
-      const x=Number(g.card.dataset.localX)+parseFloat(g.card.style.left)-g.left;
-      const y=Number(g.card.dataset.localY)+parseFloat(g.card.style.top)-g.top;
-      findCard(g.card.dataset.task).canvasPosition={x:Math.round(x),y:Math.round(y)};
+      if(g.ready&&g.folder){
+        pasteTaskSelection(g.folder.dataset.task,{roots:g.group.map(n=>n.id),cut:true});render();return;
+      }
+      for(const {id,node,left,top} of g.group){
+        const x=Number(node.dataset.localX)+parseFloat(node.style.left)-left,y=Number(node.dataset.localY)+parseFloat(node.style.top)-top;
+        findCard(id).canvasPosition={x:Math.round(x),y:Math.round(y)};
+      }
       save();
     }
     render();
@@ -288,6 +308,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(view!=='task-canvas'||e.key!=='Escape'||dialog.open)return;
+  if(cardClipboard?.kind==='task'&&cardClipboard.cut&&cardClipboard.team===teamCanvasKey()){cardClipboard=null;paintCardSelection();notify('已取消剪切');return}
   if(taskPan){finishTaskGesture({type:'pointercancel',pointerId:taskPan.id});return}
   if(taskLinkStart){taskLinkStart=null;render()}else if(taskLevel)handleTaskCanvas('tc-back');
 });

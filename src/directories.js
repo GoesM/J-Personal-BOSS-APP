@@ -37,7 +37,7 @@ function revealDirectory(kind,id){
   for(const ancestor of dirIndex(kind).path(id))setDirExpanded(kind,ancestor.id,true);
 }
 function directoryView(kind,id,plain=false){
-  if(kind==='s'){treeFolder=id;view='atlas-skills'}
+  if(kind==='s'){treeFolder=id;view=plain?'skills':'atlas-skills';if(plain){resetSkillCanvas();skillLevel=null;restoreSkillDirectoryCamera()}}
   else{projectFolder=id;view=plain?'project-board':'atlas-projects'}
   taskLinkStart=null;source=null;revealDirectory(kind,id);render();
 }
@@ -48,36 +48,40 @@ function directoryTrail(kind,id){
 }
 function dirToggle(kind,id,name){
   const open=dirExpanded(kind,id);
-  return '<button class="dir-toggle" type="button" data-act="dir-'+kind+'-toggle" data-id="'+h(id||'')+'" aria-expanded="'+open+'" aria-label="'+h((open?'收起':'展开')+name)+'">'+(open?'▾':'▸')+'</button>';
+  return '<button class="dir-toggle" type="button" data-act="dir-'+kind+'-toggle" data-id="'+h(id||'')+'" aria-expanded="'+open+'" aria-label="'+h((open?'收起':'展开')+name)+'">'+uiIcon('chevron')+'</button>';
 }
 function directoryRow(kind,item,leaf=false){
   const skill=kind==='s',scope=skill?treeFolder:projectFolder;
   const atlas=view===(skill?'atlas-skills':'atlas-projects')||(!skill&&view==='project-board');
   const id=item.id,isFolder=skill?!leaf:item.grouped;
-  const kids=isFolder?directoryChildren(kind,id):[];
   const expanded=isFolder&&dirExpanded(kind,id);
   const selected=atlas&&scope===id;
   const body=skill?navButton(leaf?'branch-enter':'dir-s-open',item.name,leaf?'domain':'folder',id,leaf?view==='skills'&&skillLevel&&skillPath(skillLevel)[0]===id:selected):
     projectNav(item,isFolder?selected:view==='task-canvas'&&spaceId===id,folderProgress.get(id));
-  let nested='';
-  if(expanded){
-    nested+=kids.map(c=>directoryRow(kind,c)).join('');
-    if(skill)nested+=skillEntries(id).map(s=>directoryRow(kind,s,true)).join('');
-  }
+  const nested=expanded?directoryContents(kind,id):'';
   const type=skill?(leaf?'skill':'folder'):(isFolder?'folder':'chain');
-  return '<div class="dir-item"><div class="dir-line" '+(type==='skill'?'draggable="true" title="拖动到子技能树或团队技能树" ':'')+'data-dir-kind="'+kind+'" data-dir-type="'+type+'" data-dir-id="'+h(id)+'">'+
+  return '<div class="dir-item"><div class="dir-line" '+(type==='skill'||!skill?'draggable="true" ':'')+'data-dir-kind="'+kind+'" data-dir-type="'+type+'" data-dir-id="'+h(id)+'">'+
     (isFolder?dirToggle(kind,id,item.name):'<span class="dir-spacer"></span>')+body+'</div>'+
     (nested?'<div class="nav-children">'+nested+'</div>':'')+'</div>';
+}
+function directoryContents(kind,id){
+  const folders=directoryChildren(kind,id).map(item=>directoryRow(kind,item)).join('');
+  return folders+(kind==='s'?skillEntries(id).map(s=>directoryRow(kind,s,true)).join(''):'');
+}
+function sidebarIcon(action,icon,label,active=false){
+  return '<button type="button" class="sidebar-action'+(active?' active':'')+'" data-act="'+action+'" title="'+label+'" aria-label="'+label+'">'+uiIcon(icon)+'</button>';
 }
 function directorySidebar(type){
   const kind=type==='skill'?'s':'p',skill=kind==='s',scope=skill?treeFolder:projectFolder;
   const atlas=view===(skill?'atlas-skills':'atlas-projects')||(!skill&&view==='project-board');
   const label=dirName(kind),rootAct=skill?'atlas-skills':'atlas-projects';
   const rootOpen=dirExpanded(kind,null);
-  const contents=rootOpen?directoryChildren(kind,null).map(s=>directoryRow(kind,s)).join('')+(skill?skillEntries(null).map(s=>directoryRow(kind,s,true)).join(''):''):'';
-  return '<section class="nav-group dir-section"><h2 data-dir-kind="'+kind+'" data-dir-type="root" data-dir-id="">'+dirToggle(kind,null,label)+
-    navButton(rootAct,label,skill?'domain':'project','',atlas&&!scope)+'</h2><div class="nav-children '+(skill?'branch-list':'')+'">'+contents+'</div>'+
-    (!skill&&rootOpen?'<div class="nav-secondary">'+navButton('space-new','新建任务链','add')+navButton('dir-p-new','新建子项目','folder')+navButton('archives','归档历史','archive','',view==='archives')+'</div>':'')+'</section>';
+  const contents=rootOpen?directoryContents(kind,null):'';
+  const actions=sidebarIcon('dir-'+kind+'-menu','add',skill?'新建技能或子技能树':'新建任务链或子项目')+
+    (skill?'':sidebarIcon('archives','archive','归档历史',view==='archives'));
+  return '<section class="nav-group dir-section"><h2 data-dir-kind="'+kind+'" data-dir-type="root" data-dir-id="">'+
+    navButton(rootAct,label,skill?'domain':'project','',atlas&&!scope)+actions+dirToggle(kind,null,label)+'</h2>'+
+    '<div class="nav-children '+(skill?'branch-list':'')+'">'+contents+'</div></section>';
 }
 function skillEntries(dir){return Object.entries(model.skills).filter(([,s])=>!s.parent&&(s.directory??null)===dir).map(([id,s])=>({...s,id}))}
 function projectCanvas(id){revealDirectory('p',projectDirs.nodes.get(id)?.directory);enterProject(id);render()}
@@ -150,7 +154,7 @@ document.addEventListener('submit',e=>{
   save();dialog.close();refreshDirectoryIndexes();
   if(!skill&&action==='edit'&&view==='task-canvas'&&id===spaceId&&type==='chain'){render();return}
   if(!skill&&action==='chain'){projectCanvas(next);return}
-  directoryView(kind,next);
+  directoryView(kind,next,(view==='project-board'&&kind==='p')||(view==='skills'&&kind==='s'));
 });
 function directoryCommands(kind,type,id){
   const group=type==='folder'||type==='root',skill=kind==='s';
@@ -181,7 +185,7 @@ function handleDirectory(act,id,b){
   const [,kind,action]=act.split('-'),type=b.closest('[data-dir-type]')?.dataset.dirType||'folder';
   if(action==='toggle'){setDirExpanded(kind,id,!dirExpanded(kind,id));render();return true}
   closeCanvasMenu();
-  if(action==='open')directoryView(kind,id||null);
+  if(action==='open')directoryView(kind,id||null,!!b.closest('.dir-trail')&&(view==='project-board'||view==='skills'));
   else if(action==='canvas')projectCanvas(id);
   else if(action==='entry')openProjectEntry(id);
   else if(action==='menu'){const r=b.getBoundingClientRect();showDirectoryMenu(kind,type,id,r.left,r.bottom)}
@@ -203,35 +207,39 @@ function endSidebarDrag(){
   sidebarDrag?.row.classList.remove('dir-drag-source');
   sidebarDrag=null;
 }
-function skillDropRow(target){
-  const row=target.closest?.('[data-dir-kind="s"]');
-  if(!sidebarDrag||!sidebarDrag.row.isConnected||!row||!['folder','root'].includes(row.dataset.dirType))return null;
-  const dest=row.dataset.dirId||null,skill=model.skills[sidebarDrag.id];
-  return skill&&!skill.parent&&(skill.directory??null)!==dest&&(!dest||skillDirs.nodes.has(dest))?row:null;
+function sidebarDropRow(target){
+  const row=target.closest?.('[data-dir-kind]');
+  if(!sidebarDrag?.row.isConnected||!row||row.dataset.dirKind!==sidebarDrag.kind)return null;
+  if(!['folder','root'].includes(row.dataset.dirType))return null;
+  const {kind,id}=sidebarDrag,dest=row.dataset.dirId||null,index=dirIndex(kind);
+  const item=kind==='s'?model.skills[id]:index.nodes.get(id);
+  if(!item||(item.directory??null)===dest)return null;
+  if(dest&&!index.nodes.has(dest))return null;
+  if(kind==='p'&&dest&&(!index.nodes.get(dest).grouped||index.path(dest).some(p=>p.id===id)))return null;
+  return row;
 }
 document.addEventListener('dragstart',e=>{
-  const row=e.target.closest('.dir-line[data-dir-type="skill"]');
+  const row=e.target.closest('.dir-line[draggable="true"]');
   if(!row||!e.dataTransfer)return;
-  endSidebarDrag();sidebarDrag={id:row.dataset.dirId,row};
-  e.dataTransfer.setData('application/x-boss-sidebar-skill',sidebarDrag.id);
+  endSidebarDrag();sidebarDrag={id:row.dataset.dirId,kind:row.dataset.dirKind,row};
+  e.dataTransfer.setData('application/x-boss-sidebar-'+(sidebarDrag.kind==='s'?'skill':'project'),sidebarDrag.id);
   e.dataTransfer.effectAllowed='move';
   row.classList.add('dir-drag-source');
 });
 document.addEventListener('dragover',e=>{
   if(!sidebarDrag)return;
-  const row=skillDropRow(e.target);
+  const row=sidebarDropRow(e.target);
   if(dropRow!==row){
     clearSidebarTarget();
     if(row){
       dropRow=row;row.classList.add('dir-drop-target');
-      const id=row.dataset.dirId;
-      if(id&&!dirExpanded('s',id))expandTimer=setTimeout(()=>{
+      const id=row.dataset.dirId,kind=sidebarDrag.kind;
+      if(id&&!dirExpanded(kind,id))expandTimer=setTimeout(()=>{
         if(!row.isConnected||dropRow!==row)return;
-        setDirExpanded('s',id,true);
-        const folder=skillDirs.nodes.get(id);
-        row.querySelector('.dir-toggle').outerHTML=dirToggle('s',id,folder.name);
-        const children=directoryChildren('s',id).map(s=>directoryRow('s',s)).join('')+
-          skillEntries(id).map(s=>directoryRow('s',s,true)).join('');
+        setDirExpanded(kind,id,true);
+        const folder=dirIndex(kind).nodes.get(id);
+        row.querySelector('.dir-toggle').outerHTML=dirToggle(kind,id,folder.name);
+        const children=directoryContents(kind,id);
         if(children)row.insertAdjacentHTML('afterend','<div class="nav-children">'+children+'</div>');
       },520);
     }
@@ -243,15 +251,19 @@ document.addEventListener('dragleave',e=>{
 });
 document.addEventListener('drop',e=>{
   if(!sidebarDrag)return;
-  const row=skillDropRow(e.target),id=sidebarDrag.id;
+  const row=sidebarDropRow(e.target),{kind,id}=sidebarDrag;
   endSidebarDrag();
   if(!row)return;
   e.preventDefault();
   const dest=row.dataset.dirId||null;
-  model.skills[id].directory=dest;
-  save();
-  if(view==='skills'&&skillLevel&&skillPath(skillLevel)[0]===id)treeFolder=dest;
-  revealDirectory('s',dest);render();
-  notify('已将「'+model.skills[id].name+'」移入「'+(skillDirs.nodes.get(dest)?.name||dirName('s'))+'」');
+  const index=dirIndex(kind),item=kind==='s'?model.skills[id]:index.nodes.get(id);
+  item.directory=dest;save();
+  if(kind==='s'&&view==='skills'&&skillLevel&&skillPath(skillLevel)[0]===id)treeFolder=dest;
+  revealDirectory(kind,dest);
+  if(['member-profile','people','agent-settings'].includes(view)){
+    refreshDirectoryIndexes();
+    row.closest('.dir-section').outerHTML=directorySidebar(kind==='s'?'skill':'project');
+  }else render();
+  notify('已将「'+item.name+'」移入「'+(index.nodes.get(dest)?.name||dirName(kind))+'」');
 });
 document.addEventListener('dragend',endSidebarDrag);

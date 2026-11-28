@@ -284,7 +284,7 @@ async function run(win,seedUsage){
       return true;
     }finally{model=snapshot;save();render()}
   })()`),'wide directory pins header, name and profile; team column preferences and cell highlight');
-  await click('space-new');await submit('项目甲',{due:'2026-12-30'});
+  await click('dir-p-menu');await evaluate("canvasMenu.querySelector('[data-act=dir-p-chain]').click()");await submit('项目甲',{due:'2026-12-30'});
   await expectTaskCanvas('项目甲');
   await expectProjectProgress('empty');
   const main=await evaluate('current().main');
@@ -397,7 +397,10 @@ async function run(win,seedUsage){
   })()`);
   assert.ok(attachmentRoundtrip,'multimodal chat and template review');
   await evaluate("dialog.close()");
-  await click('plain-projects');assert.ok(await evaluate("!!board.querySelector('.atlas-task-world [data-task]')"));
+  await click('plain-projects');
+  const boardChain=await evaluate("board.querySelector('[data-board-entry]').dataset.boardEntry");
+  await click('board-toggle',boardChain);
+  assert.ok(await evaluate("!!board.querySelector('.directory-port .atlas-task-world [data-task]')"));
   await click('atlas-skills');await click('plain-skills');await expectHeading('团队技能树');await rightClickNew('.skill-surface');await submit('项目评审',{note:'评估里程碑与交付质量'});
   const skill=await evaluate('Object.keys(model.skills)[0]'),person=await evaluate('model.people[0].id');
   assert.ok(await evaluate("board.querySelector('.skill-vertex.vacant').textContent.includes('掌握 · 待分配')"));
@@ -659,7 +662,7 @@ async function run(win,seedUsage){
   assert.equal(await evaluate("document.activeElement.closest('[data-task]').dataset.task"),task);
   await click('tc-focus',task);
   await expectProjectProgress('推进中',{'已完成':1,'推进中':1});
-  await click('space-new');await submit('项目乙');await expectTaskCanvas('项目乙');
+  await click('dir-p-menu');await evaluate("canvasMenu.querySelector('[data-act=dir-p-chain]').click()");await submit('项目乙');await expectTaskCanvas('项目乙');
   assert.equal(await evaluate("board.querySelectorAll('.tc-node').length"),0);
   await expectProjectProgress('empty');
   // A parent stops contributing its own status when it gains a child.
@@ -846,7 +849,7 @@ async function run(win,seedUsage){
       win.webContents.sendInputEvent({type,...pos,button:'left',clickCount:1,modifiers:['control']});await waitFrame();
     }
   }
-  assert.deepEqual(await evaluate('[...pickedSkills]'),['one','folder']);
+  assert.deepEqual(await evaluate('[...pickedCards]'),['one','folder']);
   assert.equal(await evaluate('expandedSkills.size'),0);
   await shortcut('.skill-surface','c',true);await shortcut('.skill-surface','v',true);
   assert.equal(await evaluate('Object.keys(model.skills).length'),10);
@@ -922,10 +925,10 @@ async function run(win,seedUsage){
   await evaluate(`{const f=dialog.querySelector('#directory-form');f.elements.dest.value=${JSON.stringify(dirA)};f.requestSubmit()}`);
   assert.equal(await evaluate('model.skills['+JSON.stringify(filedSkill)+'].directory'),dirA);
   // Drive Chromium's sidebar drag handlers with the same DataTransfer across the gesture.
-  const dragSidebar=async(dest,finish='drop',hover=false)=>{
+  const dragSidebar=async(dest,finish='drop',hover=false,kind='s',sourceId=filedSkill,targetKind=kind)=>{
     return evaluate(`(async()=>{
-      const row=id=>board.querySelector('[data-dir-kind="s"][data-dir-id="'+id+'"]');
-      const source=row(${JSON.stringify(filedSkill)}),target=row(${JSON.stringify(dest)}),transfer=new DataTransfer();
+      const row=(k,id)=>board.querySelector('[data-dir-kind="'+k+'"][data-dir-id="'+id+'"]');
+      const source=row(${JSON.stringify(kind)},${JSON.stringify(sourceId)}),target=row(${JSON.stringify(targetKind)},${JSON.stringify(dest)}),transfer=new DataTransfer();
       const send=(el,type)=>el.dispatchEvent(new DragEvent(type,{dataTransfer:transfer,bubbles:true,cancelable:true}));
       if(!source.draggable)throw Error('Skill row must be draggable');
       send(source,'dragstart');const accepted=!send(target,'dragover');
@@ -935,7 +938,9 @@ async function run(win,seedUsage){
       }
       if(${JSON.stringify(finish)}==='drop')send(target,'drop');
       send(source,'dragend');
-      return {accepted,dest:window.leader.state().value.model.skills[${JSON.stringify(filedSkill)}].directory??null,
+      const m=window.leader.state().value.model,id=${JSON.stringify(sourceId)};
+      const moved=${kind==='s'}?m.skills[id]:m.spaces.find(s=>s.id===id);
+      return {accepted,dest:moved.directory??null,
         clean:!board.querySelector('.dir-drop-target,.dir-drag-source')};
     })()`);
   };
@@ -972,12 +977,22 @@ async function run(win,seedUsage){
   await sidebarMenu('p',project);await click('dir-p-move',project);
   await evaluate(`{const f=dialog.querySelector('#directory-form');f.elements.dest.value=${JSON.stringify(sub)};f.requestSubmit()}`);
   await click('dir-p-menu',sub);await click('dir-p-new',sub);await directorySubmit('内层项目');
+  const inner=await evaluate('projectFolder');
+  const dragProject=(id,dest,finish='drop',hover=false)=>dragSidebar(dest,finish,hover,'p',id);
+  assert.deepEqual(await dragProject(sub,inner),{accepted:false,dest:null,clean:true});
+  assert.deepEqual(await dragProject(sub,sub),{accepted:false,dest:null,clean:true});
+  assert.deepEqual(await dragSidebar(dirA,'drop',false,'p',project,'s'),{accepted:false,dest:sub,clean:true});
+  if(await evaluate(`dirExpanded('p',${JSON.stringify(inner)})`))await click('dir-p-toggle',inner);
+  assert.deepEqual(await dragProject(project,inner,'cancel',true),{accepted:true,dest:sub,clean:true});
+  assert.deepEqual(await dragProject(project,inner),{accepted:true,dest:inner,clean:true});
+  assert.deepEqual(await dragProject(inner,''),{accepted:true,dest:null,clean:true});
+  assert.deepEqual(await dragProject(inner,sub),{accepted:true,dest:sub,clean:true});
+  assert.deepEqual(await dragProject(project,inner),{accepted:false,dest:inner,clean:true});
   await click('space',sub);await expectHeading('子项目甲');
   await click('space',project);await expectTaskCanvas('项目甲');
   assert.ok(await evaluate(`folderProgress.get(${JSON.stringify(sub)}).total===1+taskGraph.projectSummary(${JSON.stringify(project)}).total&&
     window.leader.state().value.model.spaces.find(s=>s.id===${JSON.stringify(chainSpace)}).directory===${JSON.stringify(sub)}`));
-  await sidebarMenu('p',project);await click('dir-p-move',project);
-  await evaluate("{const f=dialog.querySelector('#directory-form');f.elements.dest.value='';f.requestSubmit()}");
+  assert.deepEqual(await dragProject(project,''),{accepted:true,dest:null,clean:true});
   assert.equal(await evaluate(`window.leader.state().value.model.spaces.find(s=>s.id===${JSON.stringify(project)}).directory`),null);
   await sidebarMenu('s',dirA);await click('dir-s-delete',dirA);await directorySubmit('技能目录甲');
   assert.ok(await evaluate('!model.skills['+JSON.stringify(filedSkill)+']'));
