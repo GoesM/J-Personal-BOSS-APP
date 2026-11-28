@@ -43,6 +43,14 @@ function validate(model) {
     checkCardSize(skill.cardSize);
     cleanName(skill.name);check([skill.x,skill.y].every(v=>Number.isFinite(v)));
   }
+  const {DirectoryIndex}=require('../src/directory-index.js');
+  const folders=new DirectoryIndex(model.skillFolders??[]);new DirectoryIndex(model.spaces);
+  for(const folder of folders.nodes.values()){cleanName(folder.name);check(!Object.hasOwn(model.skills,folder.id))}
+  for(const skill of Object.values(model.skills))if(skill.directory!=null)check(folders.nodes.has(skill.directory)&&!skill.parent);
+  for(const s of model.spaces){
+    check(s.chainOnly===undefined||typeof s.chainOnly==='boolean');check(s.grouped===undefined||typeof s.grouped==='boolean');
+    if(s.chainOnly)check(!!s.directory&&!s.grouped);
+  }
   check(Array.isArray(model.skillEdges));
   const pairs=new Set();
   for(const e of model.skillEdges){

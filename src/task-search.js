@@ -1,6 +1,6 @@
 'use strict';
 function taskSearchControl(){
-  return '<div class="task-search"><input type="search" aria-label="查找本项目任务" placeholder="查找任务" autocomplete="off">'+
+  return '<div class="task-search"><input type="search" aria-label="查找本任务链的任务" placeholder="查找任务" autocomplete="off">'+
     '<div class="task-search-results" hidden></div></div>';
 }
 function searchProjectTasks(input){

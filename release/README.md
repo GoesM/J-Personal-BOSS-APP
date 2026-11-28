@@ -2,12 +2,12 @@
 
 [返回首页](../README.md) · [开发与仓库管理](../docs/DEVELOPMENT.md) · [更新记录](../docs/CHANGELOG.md)
 
-## 1.0.8 · Windows x64
+## 1.0.11 · Windows x64
 
-技能树和项目任务链的「视图复位」现按当前内容自动缩放居中。双击技能卡标题可直接改名，按 Enter 或点击别处保存，按 Esc 取消。本版同时支持拖动悬停移入、目录选择和批量剪切或复制。连接技能卡会保留两端各自的展开状态。解压后可打开与 EXE 同目录的「用户指南.html」，或从 [v1.0.8 发布页](https://github.com/GoesM/J-Personal-BOSS-APP/releases/tag/v1.0.8) 单独下载指南。
+可以直接把侧栏技能拖入子技能树，悬停可展开目录。项目侧区分项目、子项目、任务链，并分别显示容器汇总进度与本链进度。技能树和项目支持多层目录，左侧导航可逐级收展。技能总览用根脉连接子树，项目总览按实际依赖展示任务线路。父技能卡新增团队和个人覆盖数，并按完整掌握、分项掌握、正在探索分组。点击个人分数可查看具体末级技能。双击技能卡标题可直接改名，按 Enter 或点击别处保存，按 Esc 取消。本版同时支持拖动悬停移入、目录选择和批量剪切或复制。连接技能卡会保留两端各自的展开状态。解压后可打开与 EXE 同目录的「用户指南.html」，或从 [v1.0.11 发布页](https://github.com/GoesM/J-Personal-BOSS-APP/releases/tag/v1.0.11) 单独下载指南。
 
 - 桌面入口统一命名为「J人-老板APP」。也可双击发行目录中的快捷方式 `小老板APP.lnk` 启动，每次打包会自动切换到新版本。
-- 跨机器使用可复制 [Windows x64 ZIP](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.8/J-Personal-BOSS-APP-1.0.8-win-x64.zip)，完整解压后运行「小老板APP.exe」。
+- 跨机器使用可复制 [Windows x64 ZIP](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.0.11/J-Personal-BOSS-APP-1.0.11-win-x64.zip)，完整解压后运行「小老板APP.exe」。
 - 首次选择数据目录，然后新建团队。将数据目录放在解压目录之外，便于以后替换程序。
 - 「数据目录」可重新打开已有工作区。迁移或备份时先关闭应用，再复制整个数据目录。
 

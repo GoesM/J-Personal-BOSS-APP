@@ -36,7 +36,10 @@ async function run(win,seedUsage){
     assert.ok(result,group+' should span narrow and wide inline frames');
   }
   const expectTaskCanvas=async title=>{
-    await expectHeading(title);
+    const namedChain=await evaluate('!!current().chainOnly');
+    await expectHeading(namedChain?title:'主任务链');
+    if(!namedChain)assert.ok((await evaluate("board.querySelector('.dir-trail').textContent")).includes(title));
+    assert.equal(await evaluate("board.querySelector('.project-progress-label').textContent"),'任务链进度');
     assert.ok(await evaluate("!!board.querySelector('.tc-surface')&&!board.querySelector('[data-act=tc-start],[data-act=tc-list],[data-act=tc-links],.tc-surface [data-act=new]')"),
       'Projects open directly on the canvas with one creation toolbar and no relationship list');
   };
@@ -798,7 +801,7 @@ async function run(win,seedUsage){
   await evaluate("dialog.querySelector('[data-owner]').click()");
   assert.equal(await evaluate('model.people[0].skills.length'),2);await click('cancel');
   await click('people');await openProfile(person);await submit('成员甲',{status:'已离队'});
-  await click('atlas-skills');await click('plain-skills');await click('skill-quick-skills',skill);
+  await click('atlas-skills');await click('plain-skills');await click('skill-members',skill);
   assert.ok(await evaluate("!board.querySelector('.skill-surface').textContent.includes('成员甲')&&dialog.textContent.includes('已离队 · 1 人掌握')"));
   await click('cancel');await click('skill-enter',skill);
   if(!await evaluate('expandedSkills.has('+JSON.stringify(secondChild)+')'))await click('skill-open',secondChild);
@@ -810,6 +813,24 @@ async function run(win,seedUsage){
   assert.equal(await evaluate('model.skills[selectedSkill].parent'),null);
   // Exercise directory gestures on an isolated forest in the temporary smoke database.
   const beforeTransfers=await evaluate('structuredClone(model)');
+  await evaluate(`model.skills={root:{name:'综合',note:'',x:0,y:0},branch:{parent:'root',name:'分支',x:0,y:0},
+    a:{parent:'branch',name:'甲项',x:0,y:0},b:{parent:'branch',name:'乙项',x:300,y:0},c:{parent:'root',name:'丙项',x:600,y:0}};
+    model.skillEdges=[];model.people=[{id:'p',name:'甲',status:'在队',skills:['a','b']},{id:'q',name:'乙',status:'在队',skills:['a'],exploring:['c']},
+      {id:'r',name:'离队成员',status:'已离队',skills:['c']}];expandedSkills.clear();render()`);
+  const rootCard='[data-vertex="root"]';
+  const coverage=id=>rootCard+' [data-person="'+id+'"][data-field="skills"]';
+  assert.ok(await evaluate(`board.querySelector('${rootCard}').matches('.exploring')&&board.querySelector('.team-coverage').textContent.includes('2/3')&&
+    !board.querySelector('.holders').textContent.includes('离队成员')&&!(board.querySelector('.holders').textContent.includes('完整掌握'))`));
+  await evaluate(`board.querySelector('${coverage('p')} small').click()`);
+  assert.deepEqual(await evaluate("Array.from(dialog.querySelectorAll('li'),el=>el.textContent)"),['分支 › 甲项','分支 › 乙项']);
+  await click('cancel');
+  await evaluate("board.querySelector('[data-person=q][data-field=exploring]').click()");
+  assert.deepEqual(await evaluate("Array.from(dialog.querySelectorAll('li'),el=>el.textContent)"),['丙项']);
+  await click('cancel');
+  await evaluate("model.people[0].skills.push('c');model.peopleDisplay='avatars';render()");
+  assert.ok(await evaluate(`board.querySelector('${rootCard}').matches('.mastered')&&board.querySelector('${coverage('p')}').closest('.coverage-row').textContent.includes('完整掌握')&&
+    !!board.querySelector('${coverage('p')} .member-avatar')&&board.querySelector('${coverage('q')}').closest('.coverage-row').textContent.includes('分项掌握')`));
+  await evaluate('model='+JSON.stringify(beforeTransfers));
   await evaluate(`model.skills={one:{note:'',name:'甲',x:24,y:24},two:{note:'',name:'乙',x:305,y:24},folder:{note:'',name:'目录',x:24,y:220},leaf:{note:'',name:'子项',parent:'one',x:24,y:24}};
     model.skillEdges=[{from:'one',to:'two',label:'关联'}];for(const p of model.people){p.skills=[];p.exploring=[]}
     model.people[0].skills=['leaf'];model.people[0].exploring=['folder'];
@@ -888,6 +909,69 @@ async function run(win,seedUsage){
   assert.ok(await headingFits(),'Narrow project header and progress strip');
   await expectProjectProgress('推进中',{'已完成':1,'推进中':1});
   win.setContentSize(...normalSize);await waitFrame();
+  // Exercise folder operations through the same menu, forms and navigation used in the sidebar.
+  const directoryBaseline=await evaluate('structuredClone(model)');
+  const directorySubmit=name=>evaluate(`{const f=dialog.querySelector('#directory-form');f.elements.name.value=${JSON.stringify(name)};f.requestSubmit()}`);
+  const sidebarMenu=(kind,id)=>evaluate(`board.querySelector('[data-dir-kind="${kind}"][data-dir-id="${id}"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:30,clientY:120}))`);
+  await click('atlas-skills');await click('dir-s-new');await directorySubmit('技能目录甲');
+  const dirA=await evaluate('treeFolder');
+  await click('dir-s-new',dirA);await directorySubmit('技能目录乙');const dirB=await evaluate('treeFolder');
+  await click('branch-new',dirB);await submit('目录内技能');
+  const filedSkill=await evaluate("Object.keys(model.skills).find(k=>model.skills[k].name==='目录内技能')");
+  assert.equal(await evaluate('model.skills['+JSON.stringify(filedSkill)+'].directory'),dirB);
+  assert.equal(await evaluate("board.querySelectorAll('.skill-network > [data-vertex]').length"),1);
+  await sidebarMenu('s',filedSkill);await click('dir-s-move',filedSkill);
+  await evaluate(`{const f=dialog.querySelector('#directory-form');f.elements.dest.value=${JSON.stringify(dirA)};f.requestSubmit()}`);
+  assert.equal(await evaluate('model.skills['+JSON.stringify(filedSkill)+'].directory'),dirA);
+  // Drive Chromium's sidebar drag handlers with the same DataTransfer across the gesture.
+  const dragSidebar=async(dest,finish='drop',hover=false)=>{
+    return evaluate(`(async()=>{
+      const row=id=>board.querySelector('[data-dir-kind="s"][data-dir-id="'+id+'"]');
+      const source=row(${JSON.stringify(filedSkill)}),target=row(${JSON.stringify(dest)}),transfer=new DataTransfer();
+      const send=(el,type)=>el.dispatchEvent(new DragEvent(type,{dataTransfer:transfer,bubbles:true,cancelable:true}));
+      if(!source.draggable)throw Error('Skill row must be draggable');
+      send(source,'dragstart');const accepted=!send(target,'dragover');
+      if(${hover}){
+        await new Promise(r=>setTimeout(r,650));
+        if(target.querySelector('.dir-toggle').getAttribute('aria-expanded')!=='true')throw Error('Folder did not expand');
+      }
+      if(${JSON.stringify(finish)}==='drop')send(target,'drop');
+      send(source,'dragend');
+      return {accepted,dest:window.leader.state().value.model.skills[${JSON.stringify(filedSkill)}].directory??null,
+        clean:!board.querySelector('.dir-drop-target,.dir-drag-source')};
+    })()`);
+  };
+  if(await evaluate(`dirExpanded('s',${JSON.stringify(dirB)})`))await click('dir-s-toggle',dirB);
+  assert.deepEqual(await dragSidebar(dirB,'cancel',true),{accepted:true,dest:dirA,clean:true});
+  assert.deepEqual(await dragSidebar(dirB),{accepted:true,dest:dirB,clean:true});
+  assert.deepEqual(await dragSidebar(dirB),{accepted:false,dest:dirB,clean:true});
+  assert.deepEqual(await dragSidebar(''),{accepted:true,dest:null,clean:true});
+  assert.deepEqual(await dragSidebar(dirA),{accepted:true,dest:dirA,clean:true});
+  await click('dir-s-toggle',dirA);
+  assert.equal(await evaluate(`!!board.querySelector('.side [data-dir-id="${filedSkill}"]')`),false);
+  await click('dir-s-toggle',dirA);
+  await click('dir-s-open',dirA);await expectHeading('技能目录甲');
+  assert.ok(await evaluate("!!board.querySelector('.forest-roots path')"));
+  await sidebarMenu('p',project);await click('dir-p-new',project);
+  assert.equal(await evaluate("dialog.querySelector('h2').textContent"),'新建子项目');
+  await directorySubmit('子项目甲');
+  const sub=await evaluate('projectFolder');
+  await click('dir-p-chain',sub);await directorySubmit('验收链');
+  const chainSpace=await evaluate('spaceId');await expectTaskCanvas('验收链');
+  await click('dir-p-edit',chainSpace);await directorySubmit('验收链改名');
+  await expectTaskCanvas('验收链改名');
+  assert.equal(await evaluate(`projectDirs.nodes.get(${JSON.stringify(sub)}).name`),'子项目甲');
+  await click('dir-p-edit',chainSpace);await directorySubmit('验收链');
+  await createTask('new',await evaluate('current().main'),'子目录测试任务');
+  await click('space',sub);await expectTaskCanvas('验收链');
+  await click('dir-p-menu',sub);await click('dir-p-new',sub);await directorySubmit('内层项目');
+  await click('space',sub);await expectHeading('子项目甲');
+  await click('space',project);await expectHeading('项目甲');
+  assert.ok(await evaluate(`folderProgress.get(${JSON.stringify(project)}).total===1+taskGraph.projectSummary(${JSON.stringify(project)}).total&&
+    window.leader.state().value.model.spaces.find(s=>s.id===${JSON.stringify(chainSpace)}).directory===${JSON.stringify(sub)}`));
+  await sidebarMenu('s',dirA);await click('dir-s-delete',dirA);await directorySubmit('技能目录甲');
+  assert.ok(await evaluate('!model.skills['+JSON.stringify(filedSkill)+']'));
+  await evaluate('model='+JSON.stringify(directoryBaseline)+';treeFolder=null;projectFolder=null;enterProject('+JSON.stringify(project)+');save();render()');
   if(process.env.LEADER_PREVIEW_DIR){
     win.setContentSize(1350,1000);
     await evaluate("clearTimeout(messageTimer);document.getElementById('msg').textContent=''");

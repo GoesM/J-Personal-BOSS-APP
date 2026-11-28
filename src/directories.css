@@ -1,0 +1,67 @@
+/* Directory rows share a single disclosure column at every depth. */
+.side .dir-section{min-width:0}
+.side .dir-section h2{display:flex;gap:0}
+.side .dir-section h2 .nav-item:after{display:none}
+.dir-line{display:flex;align-items:baseline;min-width:0}
+.side .dir-section .dir-toggle,.dir-spacer{width:20px;flex:0 0 20px}
+.side .dir-section .dir-toggle{align-self:flex-start;margin-top:4px;padding:3px 0;color:#bfb5d5;background:transparent;border:0;line-height:1.4}
+.side .dir-section .dir-toggle:hover{background:#635675;border-radius:4px}
+.side .dir-line .nav-item{flex:1;min-width:0;text-align:left}
+.side .dir-line .nav-item>.ui-icon{display:block;flex:none;width:13px;height:13px;opacity:.77}
+.side .dir-item>.nav-children{margin-left:12px;padding-left:5px}
+.dir-menu{z-index:25;min-width:145px}
+.dir-trail{flex-wrap:wrap}
+.atlas-forest .atlas-world{position:relative;min-height:0;padding:32px 32px 124px;gap:28px}
+.forest-roots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.forest-roots path,.grove-trunk,.grove-twig{fill:none;stroke:#78b29a;stroke-linecap:round}
+.forest-roots path{opacity:.75}
+.forest-origin{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);font:650 15px/1.3 system-ui;color:#e7f7df;background:#183c36;border:1px solid #668d78;border-radius:20px;padding:6px 16px;white-space:nowrap}
+.grove-trunk{stroke-width:9}.grove-twig{stroke-width:3.5}
+.atlas-forest .atlas-island{position:relative;z-index:1;padding:0;min-width:205px}
+.atlas-forest .atlas-island>header{padding:0 6px 5px;border:0;gap:1px;justify-content:center}
+.atlas-forest .atlas-island>header>div{min-width:0;text-align:center}
+.atlas-island h2 button{font:inherit;color:inherit;background:none;border:0;padding:0;max-width:100%;overflow-wrap:anywhere}
+.atlas-forest .atlas-island h2 button{color:#f4f9e9;font:700 20px/1.25 system-ui;letter-spacing:.015em}
+.atlas-forest .atlas-island>header>div+div button{font-size:11px;color:#cfdfd4}
+.atlas-forest .tree-label{background:#17392fdc;color:#f1f4de;line-height:1.35}
+.atlas-chains{color:#e7ecfb;background:#11182a;background-image:radial-gradient(ellipse at 26% 0%,#3040529c,transparent 61%),radial-gradient(#60759732 1px,transparent 1px);background-size:auto,22px 22px}
+.atlas-chains .atlas-world{gap:20px;padding:28px}
+.atlas-chains .atlas-island{min-width:360px;border:1px solid #415269;border-radius:16px;padding:16px;background:linear-gradient(125deg,#233143,#182337 78%);box-shadow:0 14px 34px #070b1638}
+.atlas-chains .atlas-island>header{padding:0 6px 12px;border-bottom:1px solid #48587088}
+.atlas-chains .atlas-island h2 button{font:700 19px/1.4 system-ui;color:#f5f6fc}
+.rail-band{fill:#142235;stroke:#43536b;stroke-width:.7}
+.rail-caption{font:600 12px system-ui;fill:#b8c9db}
+.rail-wire{fill:none;stroke:#bdcfe0;stroke-width:2.4}
+.rail-stop{display:grid;align-content:center;gap:3px;text-align:left;width:100%;height:69px;padding:5px 11px;border:1px solid #53647b;border-left:4px solid var(--signal);border-radius:8px;color:#f8f9ff;background:linear-gradient(125deg,#304153,#233045);box-sizing:border-box}
+.rail-stop>span{font:600 10px/1.2 system-ui;color:var(--signal);display:flex;align-items:center;gap:5px}
+.rail-stop i{width:6px;height:6px;border-radius:50%;background:var(--signal)}
+.rail-stop strong,.rail-stop small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail-stop strong{font:650 15px/1.4 system-ui}.atlas-island .rail-stop small{font-size:11px;color:#b9c6d8}
+.project-contents{display:grid;gap:6px;padding:12px 4px 0}
+.project-contents button{display:flex;align-items:center;gap:8px;color:inherit;border:1px solid #778ba455;border-radius:8px;padding:9px;background:#7686a315;text-align:left}
+.project-contents .ui-icon{width:15px}.project-contents small{margin-left:auto}
+
+.atlas-forest .atlas-island>header{position:relative;padding-bottom:8px}
+.atlas-forest .atlas-island>header>div+div{position:absolute;right:0;bottom:0}
+.atlas-chains .atlas-island{border-color:#3c4e64;background:linear-gradient(115deg,#233849,#18273b 55%,#202a40)}
+.atlas-chains .atlas-island>header{padding:2px 8px 15px}
+.atlas-chains .atlas-island h2 button{font-size:23px;letter-spacing:.02em}
+.atlas-chains .atlas-island>header .project-progress-track{width:145px;height:4px;margin-top:5px}
+.rail-band{fill:#16283a;stroke:#3e5267;stroke-dasharray:2 3}
+.track-bed{fill:none;stroke:#111d2c;stroke-width:9}
+.rail-wire{stroke-width:3.5;stroke-linecap:round}
+.rail-station circle{fill:#172636;stroke:var(--signal);stroke-width:3}
+.rail-station circle:last-child{fill:var(--signal);stroke:none}
+.rail-station .pulse-ring{fill:none;stroke-width:2;opacity:.32}
+.rail-stop{height:55px;grid-template-columns:auto auto;grid-template-rows:auto auto;align-content:center;justify-content:center;align-items:center;gap:3px 7px;text-align:center;border:0;border-radius:7px;background:transparent;color:#eef3ff}
+.rail-stop:hover,.rail-stop:focus-visible{background:#2c4054}
+.rail-stop strong{grid-column:1/-1;font-weight:670;font-size:16px}
+.rail-stop span{justify-content:flex-end;font:650 11px system-ui}
+.rail-stop small{justify-self:start}
+.rail-stop small:empty{display:none}.rail-stop:has(small:empty) span{grid-column:1/-1;justify-content:center}
+
+.side .dir-line[draggable=true]{cursor:grab}
+.side .dir-drag-source{opacity:.55}
+.side .dir-drop-target{border-radius:7px;background:#56496e;outline:2px solid #d2b9ff;outline-offset:-2px}
+.side .dir-drop-target .nav-item{background:transparent}
+.side .nav-entity-kind{font-size:10px;font-weight:500;color:#c8bedc;margin-right:6px;white-space:nowrap}

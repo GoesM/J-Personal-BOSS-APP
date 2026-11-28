@@ -3,7 +3,7 @@ let skillLevel=null,skillIndex=null,cameraX=0,cameraY=0;
 const levelViews=new Map();
 let expandedSkills=new Set();
 const focusHistory=[];
-const levelItems=()=>skillIndex.children.get(skillLevel).map(id=>[id,model.skills[id]]);
+const levelItems=()=>skillIndex.children.get(skillLevel).filter(id=>skillLevel||(model.skills[id].directory??null)===treeFolder).map(id=>[id,model.skills[id]]);
 function skillPath(id){
   const path=[];
   while(id!=null){path.push(id);id=model.skills[id].parent??null}
@@ -46,7 +46,7 @@ function nextSkillPosition(parent){
   const surface=board.querySelector('.skill-surface');
   const x=surface&&parent===skillLevel?Math.round(-cameraX/skillZoom)+24:24;
   const y=surface&&parent===skillLevel?Math.round(-cameraY/skillZoom)+24:24;
-  const occupied=Object.values(model.skills).filter(s=>(s.parent??null)===parent);
+  const occupied=Object.values(model.skills).filter(s=>(s.parent??null)===parent&&(parent||(s.directory??null)===treeFolder));
   let i=0,px,py;
   do{px=x+(i%3)*280;py=y+Math.floor(i++/3)*330}while(occupied.some(s=>Math.abs(px-s.x)<235&&Math.abs(py-s.y)<220));
   return {x:px,y:py};
@@ -85,7 +85,7 @@ function moveSkills(ids,parent){
   const roots=skillTransferRoots(ids);
   if(parent!==null&&(!Object.hasOwn(model.skills,parent)||skillPath(parent).some(id=>roots.includes(id))))
     throw Error('技能不能移入自身、自己的子项或已移除的位置。');
-  const moving=new Set(roots.filter(id=>(model.skills[id].parent??null)!==parent));
+  const moving=new Set(roots.filter(id=>(model.skills[id].parent??null)!==parent||(!parent&&(model.skills[id].directory??null)!==treeFolder)));
   if(!moving.size)return 0;
   preserveSkillLeafRoster(parent);
   const previous=new Set([...moving].map(id=>model.skills[id].parent).filter(Boolean));
@@ -93,7 +93,7 @@ function moveSkills(ids,parent){
     for(const p of model.people)for(const r of skillRoles)
       if(skillIndex.stats.get(old)[r.set].has(p.id))(p[r.field]??=[]).push(old);
   }
-  for(const id of moving)Object.assign(model.skills[id],nextSkillPosition(parent),{parent});
+  for(const id of moving)Object.assign(model.skills[id],nextSkillPosition(parent),{parent,directory:parent?null:treeFolder});
   return moving.size;
 }
 

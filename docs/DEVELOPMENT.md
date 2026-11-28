@@ -52,3 +52,7 @@
 形成可用版本后，更新 [更新记录](CHANGELOG.md) 和 [发布说明](../release/README.md)，完成测试并验证交付包，再为对应提交打版本标签。如启用 GitHub 发行，安装包通过 GitHub Release 分发。本地输出放在 `release/`，由 Git 忽略。
 
 Windows 打包依次执行临时发行包冒烟测试、归档、更新发行目录与已有桌面快捷方式、保留最近两个版本。若旧版解压目录中含额外文件，清理脚本会报告路径并停止，以便迁出数据后重跑 `scripts/retain-releases.ps1 -Version <最新版号>`。
+
+## 多层目录
+
+团队 JSON 的可选 `skillFolders` 记录技能目录，目录和顶层技能通过 `directory` 引用父目录。技能卡的 `parent` 继续表示能力拆分。项目和独立任务画布均沿用 `spaces`，可选 `directory` 引用父项目；`chainOnly` 表示任务链入口，`grouped` 表示作为分组使用的项目。缺少这些字段的旧数据保留原入口和主链 ID。保存时校验父对象和循环，目录变更与卡片在同一次团队修订中写入。

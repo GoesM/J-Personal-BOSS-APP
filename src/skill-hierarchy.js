@@ -12,7 +12,7 @@ class SkillHierarchy {
     const ids=Object.keys(model.skills);
     for(const id of ids){
       this.children.set(id,[]);
-      this.stats.set(id,{members:new Set(),explorers:new Set(),uniform:true,uniformExplorers:true,gaps:0,exploringLeaves:0,leaves:0});
+      this.stats.set(id,{members:new Set(),explorers:new Set(),counts:{skills:new Map(),exploring:new Map()},uniform:true,uniformExplorers:true,gaps:0,exploringLeaves:0,leaves:0});
     }
     for(const id of ids){
       const siblings=this.children.get(model.skills[id].parent??null);
@@ -26,6 +26,7 @@ class SkillHierarchy {
       for(const id of p[role.field]||[]){
         if(this.children.get(id)?.length!==0)throw Error(role.label+'记录必须指向叶子技能');
         this.stats.get(id)[role.set].add(p.id);
+        this.stats.get(id).counts[role.field].set(p.id,1);
       }
     }
     for(const id of order.reverse()){
@@ -48,6 +49,8 @@ class SkillHierarchy {
             for(const person of list){
               if(!base.has(person))summary[role.uniform]=false;
               summary[role.set].add(person);
+              const counts=summary.counts[role.field];
+              counts.set(person,(counts.get(person)||0)+child.counts[role.field].get(person));
             }
           }
         }

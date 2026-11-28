@@ -23,20 +23,21 @@ function applyCompletionTime(card,status,form){
   else if(card.status!=='已完成')card.completedAt=new Date().toISOString();
 }
 
-function projectNav(space,selected){
-  const {counts,total}=taskGraph.projectSummary(space.id);
+function projectNav(space,selected,summary=taskGraph.projectSummary(space.id),action='space'){
+  const {counts,total}=summary;
   const progress=total?progressTrack(counts)+'<span>'+counts['已完成']+' / '+total+'</span>':'暂无任务';
-  return button('space',uiIcon('project')+'<span class="nav-project-copy">'+h(space.name)+(space.due?'<small class="nav-ddl">截止 '+h(space.due)+'</small>':'')+'<span class="nav-progress">'+progress+'</span></span>',space.id,'nav-item'+(selected?' active':''));
+  const main=action==='dir-p-canvas',kind=main?'任务链':projectKind(space);
+  return button(action,uiIcon(kind==='任务链'?'file':'folder')+'<span class="nav-project-copy"><span><small class="nav-entity-kind">'+kind+'</small>'+h(space.name)+'</span>'+(!main&&space.due?'<small class="nav-ddl">截止 '+h(space.due)+'</small>':'')+'<span class="nav-progress">'+progress+'</span></span>',space.id,'nav-item'+(selected?' active':''));
 }
 function archiveButton(space){
   const archived=!!space.archivedAt;
-  return button(archived?'archive-restore':'archive-project',uiIcon(archived?'restore':'archive')+(archived?'移出归档':'归档项目'),space.id,'project-archive-action');
+  return button(archived?'archive-restore':'archive-project',uiIcon(archived?'restore':'archive')+(archived?'移出归档':'归档'+projectKind(space)),space.id,'project-archive-action');
 }
 function archiveHistory(){
   const archived=model.spaces.filter(s=>s.archivedAt).sort((a,b)=>b.archivedAt.localeCompare(a.archivedAt));
   return archived.map(space=>'<article class="archive-row"><div>'+button('space',h(space.name),space.id,'work-link')+
-    '<small>归档于 '+localMinutes(space.archivedAt).replace('T',' ')+'</small>'+projectProgress(taskGraph.projectSummary(space.id))+
-    '</div>'+archiveButton(space)+'</article>').join('')||'<p class="empty">暂无归档项目。</p>';
+    '<small>'+projectKind(space)+' · 归档于 '+localMinutes(space.archivedAt).replace('T',' ')+'</small>'+projectProgress(folderProgress.get(space.id),projectKind(space)+'进度')+
+    '</div>'+archiveButton(space)+'</article>').join('')||'<p class="empty">暂无归档记录。</p>';
 }
 
 let workPerson='',workRange=4,workUnit='week';
@@ -70,7 +71,7 @@ function workTree(ids,kind,projects,detail){
     else{
       const project=projects.get(taskGraph.cards.get(id).space),projectKey='project:'+project.id;
       if(!nodes.has(projectKey)){
-        const folder={name:project.name+(project.archivedAt?'（归档）':''),children:[]};
+        const folder={name:[...projectDirs.path(canvasOwner(project).id).map(p=>p.name),canvasName(project)].join(' › ')+(project.archivedAt?'（归档）':''),children:[]};
         nodes.set(projectKey,folder);roots.push(folder);
       }
       siblings=nodes.get(projectKey).children;

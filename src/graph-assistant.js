@@ -4,7 +4,7 @@ function openGraphAssistant(member=false,fresh=false){
   const skill=view==='skills'||view==='atlas-skills',area=skill?'skill':'task';
   const root=skill?(view==='skills'?skillLevel:null):(view==='task-canvas'?spaceId:null);
   const focus=!skill&&view==='task-canvas'?taskLevel:null;
-  const title=member?'成员信息智能体':focus?findCard(focus).name:skill?(root?model.skills[root].name:'团队技能树'):(root?current().name:'项目总览');
+  const title=member?'成员信息智能体':focus?findCard(focus).name:skill?(root?model.skills[root].name:'团队技能树'):(root?canvasOwner(current()).name+' › '+canvasName(current()):'项目总览');
   const p=startPanel(member?'member-chat':'graph');
   const key=JSON.stringify([p.scope.token,p.scope.active,member?'member':area,root,focus]);
   const chat=(!fresh&&assistantSessions.get(key))||{history:[],images:[],files:[],originals:[],lines:[],review:null,draft:''};

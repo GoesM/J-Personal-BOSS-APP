@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小老板APP · v1.0.8 用户指南</title>
+<title>小老板APP · v1.0.11 用户指南</title>
 <style>
 :root{color-scheme:light;font:16px/1.75 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#302d40;background:#f7f6fa}
 *{box-sizing:border-box}body{max-width:56rem;margin:0 auto;padding:2rem clamp(1rem,4vw,3rem) 4rem;background:white}
@@ -17,7 +17,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 </style>
 </head>
 <body>
-<header><small>Windows x64 · v1.0.8</small><h1>小老板APP 用户指南</h1>
+<header><small>Windows x64 · v1.0.11</small><h1>小老板APP 用户指南</h1>
 <p>用项目画布跟踪交付，用团队技能树记录能力传承，再从成员工作台查看一个人的分工和成果。</p></header>
 <nav aria-label="目录"><ul>
 <li><a href="#start">首次使用与团队切换</a></li><li><a href="#people">建立成员档案</a></li>
@@ -52,8 +52,8 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 <ul><li><strong>绿色 · 已掌握</strong>　该末级技能至少有一位在队掌握人。</li>
 <li><strong>黄色 · 探索中</strong>　已有在队探索人，目前仍缺在队掌握人。</li>
 <li><strong>红色 · 空缺</strong>　当前在队成员中，掌握和探索这项技能的都为空。</li></ul>
-<p>父卡分别汇总所有末级子技能的掌握人和探索人。任何一项空缺会使父卡标红，其次是探索黄，全部掌握才标绿。画布展示在队人员；在「成员详情」可以同时查到已离队人员。</p>
-<p>点击卡上的掌握人或探索人即可调整该类名单。如果所有末级子技能的该类名单完全一致（包括都为空），可直接修改父项，同步到各子项。名单有差异时，展开后在相应子卡修改，以保留各人的实际分工。</p></section>
+<p>父卡按末级技能汇总覆盖情况。「团队已掌握 2/3 项」表示三项中有两项至少有一位在队掌握人。姓名旁的分数表示该成员掌握或探索的项数，点击即可查看具体技能。掌握全部末级技能的成员列在「完整掌握」，其余掌握者列在「分项掌握」，探索记录单独列在「正在探索」。任何一项空缺会使父卡标红，其次是探索黄，全部掌握才标绿。画布展示在队人员；在「成员详情」可以同时查到已离队人员。</p>
+<p>在叶子卡点击人员名单，或在父卡点击分组标签或团队覆盖数，可查看并调整名单。如果所有末级子技能的该类名单完全一致（包括都为空），可直接修改父项，同步到各子项。名单有差异时，展开后在相应子卡修改，以保留各人的实际分工。</p></section>
 <section id="canvas"><h2>画布操作速查</h2>
 <table><thead><tr><th scope="col">想做什么</th><th scope="col">操作</th></tr></thead><tbody>
 <tr><td>查看相邻任务和子图</td><td>点卡上的 ⊞ 原位展开，点 − 收起。多个分支可以同时打开；每个虚线框内还能继续展开。标题铺满本层宽度，收起和聚焦按钮位于右上角。</td></tr>
@@ -62,6 +62,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 <tr><td>调整卡片或人员显示</td><td>拖动卡面移动。折叠时拖右下角调整尺寸，位置和大小会保存。画布工具栏可切换简练姓名或头像加姓名，该偏好在本团队两种画布间共用。</td></tr>
 <tr><td>新建、改名、改派</td><td>右键画布空白处可在该位置新建卡片。单击任务名直接改名，回车保存，Esc 取消。点人员或任务状态可快捷编辑。</td></tr>
 <tr><td>修改技能名称</td><td>双击卡片标题，输入新名称，按 Enter 或点击别处保存。按 Esc 取消。名称限 1–80 个字符，同级技能改名时应避免重名。</td></tr>
+<tr><td>整理团队目录</td><td>点击侧栏箭头收展，点击目录名称进入本级总览。右键目录可新建、改名、移动或删除；删除含内容的目录须输入完整名称。子技能树用于分组，人员覆盖按技能卡汇总。项目可同时包含任务链与子项目，项目进度按下属末级任务计数。只有一张任务画布时点击项目可直达画布，点击画布上方路径中的项目名称可返回所属总览。将侧栏中的技能拖到子技能树即可移动整项技能；悬停在收起的目录上会自动展开，也可以拖回「团队技能树」根目录。</td></tr>
 <tr><td>调整技能归属</td><td>拖动技能标题到另一张卡或展开的技能框上，出现「松开移入」后放手。也可以从「更多 → 调整归属」展开目录，选择目标并保存。选择「团队根画布」可将子技能提升为主干。</td></tr>
 <tr><td>一次整理多张技能卡</td><td>按住 Ctrl 单击可多选，再次单击可取消该项。按 Ctrl+X 剪切，选择目标技能后按 Ctrl+V 移入，或在目标画布空白处单击后粘贴到本层。Esc 取消剪切。Ctrl+C 后直接粘贴会生成同级副本，选择其他技能后粘贴会复制到该技能内。父项和子项同时选中时只处理一次。</td></tr>
 <tr><td>复制或删除</td><td>选中卡片后按 <kbd>Ctrl+C</kbd>、<kbd>Ctrl+V</kbd>，可复制卡片及其子树。按 <kbd>Delete</kbd> 删除选中的卡片；确认前留意子项。选中连线后按 <kbd>Delete</kbd> 可移除该连接。</td></tr>

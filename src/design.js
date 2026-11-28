@@ -21,10 +21,10 @@ function navButton(act,label,icon,id,selected){
   return button(act,uiIcon(icon)+'<span>'+h(label)+'</span>',id||'','nav-item'+(selected?' active':''));
 }
 function brandMark(){return '<span class="brandmark" aria-hidden="true"><i></i><i></i><i></i></span>'}
-function pageHeading(title,subtitle,actions='',summary=null){
+function pageHeading(title,subtitle,actions='',summary=null,progressLabel='项目进度'){
   const name='<h1 title="'+h(title)+'">'+h(title)+'</h1>';
   const meta=subtitle?'<p>'+h(subtitle)+'</p>':'';
-  const copy=summary?'<div class="project-title-line">'+name+meta+'</div>'+projectProgress(summary):name+meta;
+  const copy=summary?'<div class="project-title-line">'+name+meta+'</div>'+projectProgress(summary,progressLabel):name+meta;
   return '<header class="page-heading'+(summary?' project-heading':'')+'"><div class="page-heading-copy">'+copy+'</div>'+
     (actions?'<div class="page-actions">'+actions+'</div>':'')+'</header>';
 }
@@ -36,8 +36,8 @@ function progressTrack(counts){
     '<span class="'+taskStateStyles[state]+'" data-state="'+state+'" style="flex-grow:'+counts[state]+'"></span>').join('');
   return '<span class="project-progress-track task-states" title="'+breakdown+'" role="img" aria-label="'+breakdown+'">'+segments+'</span>';
 }
-function projectProgress({status,counts,total}){
-  const label='<span class="project-progress-label">项目进度</span>';
+function projectProgress({status,counts,total},progressLabel='项目进度'){
+  const label='<span class="project-progress-label">'+h(progressLabel)+'</span>';
   if(!total)return '<div class="project-progress" data-state="empty">'+label+'<span>暂无任务</span></div>';
   return '<div class="project-progress" data-state="'+status+'"><span class="project-progress-caption">'+label+
     '<strong class="project-progress-state '+taskStateStyles[status]+'">'+status+'</strong></span>'+
@@ -46,6 +46,6 @@ function projectProgress({status,counts,total}){
 }
 function projectHeading(space,actions){
   const summary=taskGraph.projectSummary(space.id);
-  const meta=[summary.total?summary.cardCount+' 张任务卡':'',space.due?'截止 '+space.due:'',space.archivedAt?'已归档':'',summary.status==='已完成'?completionLabel(summary.completedAt):''].filter(Boolean).join(' · ');
-  return pageHeading(space.name,meta,actions,summary);
+  const meta=['任务链',summary.total?summary.cardCount+' 张任务卡':'',space.due?projectKind(space)+'截止 '+space.due:'',space.archivedAt?'已归档':'',summary.status==='已完成'?completionLabel(summary.completedAt):''].filter(Boolean).join(' · ');
+  return pageHeading(canvasName(space),meta,actions,summary,'任务链进度');
 }

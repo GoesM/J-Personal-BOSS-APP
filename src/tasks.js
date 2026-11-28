@@ -138,7 +138,7 @@ function render(){
   const old=document.querySelector('.surface'),offset=old?.dataset.space===surfaceId?[old.scrollLeft,old.scrollTop]:[0,0];
   taskGraph=model?new TaskGraph(model):null;
   if(view==='skills')skillIndex=new SkillHierarchy(model);
-  renderWorkspace();
+  refreshDirectoryIndexes();renderWorkspace();
   if(view==='skills'){showSkillResults();layoutSkillFrames()}
   if(view==='task-canvas')applyTaskCamera();
   const surf=document.querySelector('.surface');

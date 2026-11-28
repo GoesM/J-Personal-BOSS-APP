@@ -20,6 +20,19 @@ test('recursive vacancy and union include former holders and ignore ordinary con
   m.people[1].status='在队';tree=new SkillHierarchy(m);assert.equal(tree.stats.get('root').gaps,0);
   assert.equal(tree.stats.get('root').uniform,false);
 });
+test('personal coverage counts distinct leaves per role independently of team coverage',()=>{
+  const m=fixture(),[one,two]=m.people;
+  one.skills=['a','a','b'];one.exploring=['d'];
+  two.skills=['c','d'];
+  m.people.push({id:'three',status:'在队',skills:['a','c'],exploring:['a']});
+  let root=new SkillHierarchy(m).stats.get('root');
+  assert.deepEqual(Object.fromEntries(root.counts.skills),{one:2,two:2,three:2});
+  assert.deepEqual(Object.fromEntries(root.counts.exploring),{one:1,three:1});
+  assert.equal(root.leaves-root.gaps-root.exploringLeaves,3);
+  assert.equal(root.state,'exploring');
+  one.skills=['a','b','c','d'];root=new SkillHierarchy(m).stats.get('root');
+  assert.equal(root.counts.skills.get('one'),root.leaves);assert.equal(root.state,'mastered');
+});
 test('bulk edit traverses all leaves; equality includes people who left',()=>{
   const m=fixture();for(const p of m.people)p.skills=[];
   const leaves=['a','b','c','d'];

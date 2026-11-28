@@ -110,7 +110,7 @@ function propose(original,scope,ops){
         if(scope.root&&(!parent||id===scope.root))throw Error('此移动超出当前技能主干');
         if(create||parent!==(obj.parent||null)){
           if(!create){const index=new SkillHierarchy(m);if(index.subtree(id).includes(parent))throw Error('技能归属不能循环');restoreSkillParent([id])}
-          prepareSkillParent(parent);obj.parent=parent;obj.x=24;obj.y=24+112*Object.values(m.skills).filter(s=>s!==obj&&(s.parent||null)===parent).length;
+          prepareSkillParent(parent);if(parent)delete obj.directory;obj.parent=parent;obj.x=24;obj.y=24+112*Object.values(m.skills).filter(s=>s!==obj&&(s.parent||null)===parent).length;
         }
       }else{
         if(parent&&card(parent).space!==obj.space)throw Error('任务必须属于同一项目');

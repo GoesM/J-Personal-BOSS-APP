@@ -5,7 +5,7 @@ let pickedCard=null,cardClipboard=null;
 const viewWrites=new Map();
 let viewWriteTimer;
 function teamCanvasKey(){return JSON.stringify([session.dir,session.active])}
-function canvasKey(kind){return JSON.stringify(['leader.canvas',teamCanvasKey(),kind,kind==='task'?spaceId:null])}
+function canvasKey(kind){return JSON.stringify(['leader.canvas',teamCanvasKey(),kind,kind==='task'?spaceId:treeFolder])}
 function canvasKind(){return view==='skills'?'skill':view==='task-canvas'?'task':null}
 function fitCanvasContent(world,elements,emptyCamera){
   const surface=world.parentElement,width=surface.clientWidth,height=surface.clientHeight;
@@ -144,7 +144,7 @@ function pasteCanvasCard(kind,anchor){
     preserveSkillLeafRoster(parent);
     const roots=new Set(clip.roots);
     for(const {key,card} of clip.cards){
-      model.skills[ids.get(key)]=roots.has(key)?{...card,parent,...nextSkillPosition(parent)}:{...card,parent:ids.get(card.parent)};
+      model.skills[ids.get(key)]=roots.has(key)?{...card,parent,directory:parent?null:treeFolder,...nextSkillPosition(parent)}:{...card,directory:null,parent:ids.get(card.parent)};
     }
     for(const record of clip.members){
       const p=model.people.find(person=>person.id===record.id);if(!p)continue;
