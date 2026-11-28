@@ -72,11 +72,23 @@ function renderWorkspace(){
   }
   const s=current(), people=view==='people',teams=view==='teams',usage=view==='usage',canvas=view==='canvas'||view==='task-canvas',skills=view==='skills';
   const nav=session.active?'<label class="team-label">当前团队<select id="team-picker">'+options(session.teams.map(t=>[t.id,t.name]),session.active)+'</select></label>'+
-    navButton('people','成员信息管理','people','',people)+navButton('work','成员工作台','work','',view==='work')+navButton('skills','团队技能树','domain','',skills)+navButton('usage','智能体用量','activity','',usage)+'<small>项目</small>'+
-    model.spaces.filter(item=>!item.archivedAt).map(item=>projectNav(item,canvas&&item.id===spaceId)).join('')+
-    navButton('space-new','新建项目','add')+navButton('archives','归档历史','folder','',view==='archives'):'';
+    '<nav class="module-nav" aria-label="团队工作区"><section class="nav-group"><h2>'+uiIcon('people')+'团队成员</h2><div class="nav-children">'+
+    navButton('people','成员信息管理','people','',people||view==='member-profile')+navButton('work','成员工作台','work','',view==='work')+'</div></section>'+
+    '<section class="nav-group"><h2>'+navButton('atlas-skills','团队技能树','domain','',view==='atlas-skills'||(skills&&!skillLevel))+'</h2>'+skillBranches()+'</section>'+
+    '<section class="nav-group"><h2>'+navButton('atlas-projects','项目','project','',view==='atlas-projects'||view==='project-board')+'</h2><div class="nav-children">'+
+    model.spaces.filter(item=>!item.archivedAt).map(item=>projectNav(item,canvas&&item.id===spaceId)).join('')+'</div>'+
+    '<div class="nav-secondary">'+navButton('space-new','新建项目','add')+navButton('archives','归档历史','archive','',view==='archives')+'</div></section><section class="nav-group"><h2>'+uiIcon('sparkle')+'智能体</h2><div class="nav-children">'+navButton('agent-settings','API 设置','teams')+navButton('usage','智能体用量','activity','',usage)+'</div></section></nav>':'';
   const sidebar='<aside class="side"><button type="button" class="brand persona-brand" data-act="appearance" title="选择应用图标"><img src="team-icons/'+personas.selected+'.png" alt="">小老板APP</button>'+nav+
-    '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside>';
+    '<div class="side-bottom">'+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside><div class="side-grip" role="separator" aria-label="调整侧栏宽度" aria-orientation="vertical" tabindex="0"></div>';
+  if(view==='member-profile'){
+    const person=model.people.find(m=>m.id===profileId);
+    if(person){renderMemberProfile(sidebar,person);return}
+    view='people';renderWorkspace();return;
+  }
+  if(view.startsWith('atlas-')||view==='project-board'){
+    board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+atlasView()+'</main></div>';
+    restoreAtlasScroll();return;
+  }
   if(canvas&&s){
     board.innerHTML='<div class="shell canvas-shell">'+sidebar+'<main class="canvas-workspace">'+taskCanvasView()+'</main></div>';return;
   }
@@ -88,7 +100,7 @@ function renderWorkspace(){
   const title=work?'成员工作台':archives?'归档历史':teams?'团队管理':people?'成员信息管理':usage?'智能体用量':s?.name||'项目';
   const subtitle=work||archives?teamName():teams?session.teams.length+' 个团队':people?model.people.length+' 位成员　·　'+model.memberFields.length+' 个自定义栏目':
     usage?'当前团队的模型调用与费用记录':'新建项目或添加成员档案';
-  const actions=usage?memberBtn('settings','API 设置'):'';
+  const actions='';
   const heading=pageHeading(title,subtitle,actions);
   board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+heading+'<section class="'+(work?'work-shell':'sheet')+'">'+
     (work?memberOverview():archives?archiveHistory():teams?manager():people?directory():usage?usageView():'<div class="start-project">'+uiIcon('project')+'<h2>开始第一条任务链</h2><p>创建项目后，把要交付的工作拆成环节，再为环节添加并行子链。</p>'+button('space-new','新建项目','','primary')+'</div>')+'</section></main></div>';
@@ -99,8 +111,13 @@ const managementLabels={
   'space-new':'新建项目','space-edit':'编辑项目','space-remove':'删除项目',
   'directory-info':'本地数据目录'
 };
+function memberProfileFields(p){
+  return portraitEditor(p)+field('姓名','<input name="name" required maxlength="80" value="'+h(p?.name)+'">')+field('性别（必填）','<select name="gender" required>'+options([['','请选择'],...genderChoices.map(g=>[g,g])],p?.gender||'')+'</select>')+
+      field('在队状态','<select name="status">'+options(statusChoices.map(v=>[v,v]),p?.status||'在队')+'</select>')+
+      model.memberFields.map(f=>field(h(f.name),'<input name="'+h(f.id)+'" value="'+h(p?.info?.[f.id])+'">')).join('')+field('职责 / 备注','<textarea name="note" rows="3">'+h(p?.note)+'</textarea>');
+}
 function manageDialog(act,id){
-  closePortraitEditor();
+  if(view!=='member-profile')closePortraitEditor();
   management={act,id};
   const p=model?.people.find(x=>x.id===id),s=model?.spaces.find(x=>x.id===id);
   const input=(label,value='')=>field(label,'<input name="name" required maxlength="80" value="'+h(value)+'" autofocus>');
@@ -119,9 +136,7 @@ function manageDialog(act,id){
     body=input('名称',s?.name)+field('项目截止日（选填）','<input type="date" name="due" value="'+h(s?.due)+'">');
     if(s)extra=button('space-remove','删除',s.id,'danger');
   }else{
-    body=portraitEditor(p)+input('姓名',p?.name)+field('性别（必填）','<select name="gender" required>'+options([['','请选择'],...genderChoices.map(g=>[g,g])],p?.gender||'')+'</select>')+
-      field('在队状态','<select name="status">'+options(statusChoices.map(v=>[v,v]),p?.status||'在队')+'</select>')+
-      model.memberFields.map(f=>field(h(f.name),'<input name="'+h(f.id)+'" value="'+h(p?.info?.[f.id])+'">')).join('')+field('职责 / 备注','<textarea name="note" rows="3">'+h(p?.note)+'</textarea>');
+    body=memberProfileFields(p);
     if(p)extra=button('person-remove','删除',p.id,'danger');
   }
   dialog.innerHTML='<form id="workspace-form"><h2>'+h(managementLabels[act])+'</h2>'+body+
@@ -172,10 +187,12 @@ function submitWorkspace(values){
     enterProject(model.spaces.find(item=>!item.archivedAt)?.id||null);
   }
   save(avatarChange);
-  if(act==='person-remove')forgetMemberAvatar(id);
+  if(act==='person-remove'){forgetMemberAvatar(id);if(view==='member-profile')view='people'}
   dialog.close();management=null;render();
 }
 function handleWorkspaceClick(act,id){
+  if(act==='person-edit'){showProfile(id);return true}
+  if(act==='agent-settings'){void perform('settings').catch(err=>notify(err.message));return true}
   if(act==='archives'||act==='work'){view=act;render();return true}
   if(act==='archive-project'||act==='archive-restore'){
     const project=model.spaces.find(item=>item.id===id);

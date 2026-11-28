@@ -67,7 +67,7 @@ function taskDetails(c,focused=false){
     button('tc-edit','编辑任务',c.id)+(focused?'':button('child','添加子任务',c.id))+'</div></div>';
 }
 function taskCanvasNode(c){
-  const expanded=taskOpen.has(c.id),branches=children(c.id),kids=taskGraph.get(c.id).children.length;
+  const expanded=(view==='project-board'?atlasState().opened:taskOpen).has(c.id),branches=children(c.id),kids=taskGraph.get(c.id).children.length;
   const issue=taskIssue(c);
   const size=!expanded&&c.cardSize?' style="width:'+c.cardSize.width+'px;min-height:'+c.cardSize.height+'px"':'';
   const name=h(c.name),id=h(c.id);
@@ -78,7 +78,7 @@ function taskCanvasNode(c){
     '" aria-label="修改任务名称：'+name+'" title="点击改名，拖动移动任务">'+
     '<strong>'+name+'</strong></button></div>'+
     canvasFrameActions(c.id,c.name,expanded,'task')+'</div>'+
-    progressStrip(summarize([c.id]))+'<div class="tc-meta">'+taskOwnerButton(c)+(c.due?'<time>'+uiIcon('calendar')+h(c.due)+'</time>':'')+'</div>'+
+    progressStrip(summarize([c.id]))+'<div class="tc-meta">'+taskOwnerButton(c)+taskDueButton(c)+'</div>'+
     (expanded?taskDetails(c)+branches.map(taskCanvasLane).join(''):
       '<button type="button" class="tc-resize" data-act="tc-size" data-id="'+id+'" aria-label="调整卡片尺寸" title="拖动调整尺寸，点击输入尺寸"></button>')+
     '<button type="button" class="tc-port" data-act="tc-port" data-id="'+id+'" title="拖到或点选另一张卡以连线" aria-label="从'+name+'连线"><i aria-hidden="true"></i></button></article>';
@@ -101,11 +101,11 @@ function taskCanvasView(){
   const waiting=c?[]:localCards().filter(card=>!locationOf(card.id));
   const actions=taskSearchControl()+canvasPeopleControl()+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
     '<button data-act="tc-minus" aria-label="缩小画布">−</button><output class="tc-scale"></output><button data-act="tc-plus" aria-label="放大画布">＋</button></div>'+
-    button('tc-reset','视图复位')+button('space-edit','编辑项目',spaceId)+archiveButton(current())+
+    graphAssistantButton()+button('tc-reset','视图复位')+button('space-edit','编辑项目',spaceId)+archiveButton(current())+
     (c?button('child','＋ 新建子任务',c.id,'primary'):button('new','＋ 新建任务',current().main,'primary'));
   const focused=c?'<details class="tc-focus-info" '+(!taskGraph.get(c.id).children.length?'open':'')+'><summary>任务详情 <span>'+
     h(taskStatusText(c))+'</span></summary><div class="tc-focus-content"><div class="tc-meta">'+taskStatusButton(c)+taskOwnerButton(c)+
-    (c.due?'<time>'+uiIcon('calendar')+h(c.due)+'</time>':'')+'</div>'+taskDetails(c,true)+'</div></details>':'';
+    taskDueButton(c)+'</div>'+taskDetails(c,true)+'</div></details>':'';
   const links=taskLinkStart?'<div class="tc-link-hint">从「'+h(findCard(taskLinkStart)?.name)+'」连到哪张卡？可点击卡片或查找任务。'+button('tc-link-stop','取消')+'</div>':'';
   const staging=waiting.length?'<section class="tc-lane"><div class="tc-lane-name">待编排</div><div class="tc-row">'+waiting.map(taskCanvasNode).join('')+'</div></section>':'';
   const empty=!waiting.length&&!branches.some(ch=>ch.order.length);

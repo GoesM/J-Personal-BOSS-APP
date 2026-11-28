@@ -79,7 +79,7 @@ function portraitEditor(person){
 function closePortraitEditor(){
   portraitDraft?.bitmap?.close();portraitDraft=null;
 }
-dialog.addEventListener('close',()=>{if(!dialog.open)closePortraitEditor()});
+dialog.addEventListener('close',()=>{if(!dialog.open&&!portraitDraft?.box.closest('#profile-form'))closePortraitEditor()});
 function drawPortrait(draft){
   const {canvas,bitmap}=draft,size=canvas.width;
   const scale=size/Math.min(bitmap.width,bitmap.height)*Number(draft.zoom.value);
@@ -106,7 +106,7 @@ function updatePortraitPreview(draft){
 }
 async function selectPortrait(draft,file){
   const serial=++draft.serial;
-  const current=()=>portraitDraft===draft&&draft.serial===serial&&dialog.open&&draft.box.isConnected;
+  const current=()=>portraitDraft===draft&&draft.serial===serial&&draft.box.isConnected;
   const submit=draft.box.closest('form').querySelector('footer button.primary');
   draft.loading=true;submit.disabled=true;draft.status.textContent='正在读取照片…';
   try{

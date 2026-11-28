@@ -39,7 +39,7 @@ function renameTaskInline(id){
       c.name=name;save();btn.querySelector('strong').textContent=name;btn.setAttribute('aria-label','修改任务名称：'+name);
     }
     input.replaceWith(btn);
-    if(!focus){const world=board.querySelector('.tc-world');if(world){layoutTaskCards(world);drawTaskEdges(world)}}
+    if(!focus){const world=btn.closest('.tc-world');if(world){layoutTaskCards(world);drawTaskEdges(world,view==='project-board'?Number(world.closest('.atlas-world').style.zoom):taskCamera.zoom)}}
     if(focus){render();board.querySelector('[data-act="tc-name"][data-id="'+CSS.escape(id)+'"]')?.focus({preventScroll:true})}
   }
   input.addEventListener('input',()=>input.setCustomValidity(''));

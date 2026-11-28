@@ -26,7 +26,7 @@ function applyCompletionTime(card,status,form){
 function projectNav(space,selected){
   const {counts,total}=taskGraph.projectSummary(space.id);
   const progress=total?progressTrack(counts)+'<span>'+counts['已完成']+' / '+total+'</span>':'暂无任务';
-  return button('space',uiIcon('project')+'<span class="nav-project-copy">'+h(space.name)+'<span class="nav-progress">'+progress+'</span></span>',space.id,'nav-item'+(selected?' active':''));
+  return button('space',uiIcon('project')+'<span class="nav-project-copy">'+h(space.name)+(space.due?'<small class="nav-ddl">截止 '+h(space.due)+'</small>':'')+'<span class="nav-progress">'+progress+'</span></span>',space.id,'nav-item'+(selected?' active':''));
 }
 function archiveButton(space){
   const archived=!!space.archivedAt;

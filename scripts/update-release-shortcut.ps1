@@ -67,9 +67,12 @@ try {
             $entry.IconLocation = $icon + ',0'
             $entry.Save()
             if ($shell.CreateShortcut($item.FullName).TargetPath -ne $exe.FullName) { throw 'Desktop shortcut verification failed' }
-            if ($item.BaseName -in @($oldName,'J人-老板APP')) {
-                $newPath = Join-Path $desktop ($exe.BaseName + '.lnk')
-                if (!(Test-Path -LiteralPath $newPath)) { [IO.File]::Move($item.FullName, $newPath) }
+            if ($item.BaseName -in @($oldName,$exe.BaseName)) {
+                $newPath = Join-Path $desktop 'J人-老板APP.lnk'
+                if (Test-Path -LiteralPath $newPath) {
+                    if (!(Test-AppTarget ($shell.CreateShortcut($newPath).TargetPath))) { throw "Desktop name already in use: $newPath" }
+                    [IO.File]::Replace($item.FullName, $newPath, [System.Management.Automation.Language.NullString]::Value)
+                } else { [IO.File]::Move($item.FullName, $newPath) }
             }
             $updated++
         }

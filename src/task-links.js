@@ -36,7 +36,7 @@ function layoutTaskCards(world){
     let cursor=0;
     const boxes=Array.from(row.children).filter(el=>el.matches('[data-task]')).map(el=>{
       const card=findCard(el.dataset.task),saved=card.canvasPosition;
-      const expanded=taskOpen.has(card.id),x=saved?.x??cursor,y=saved?.y??0;
+      const expanded=el.classList.contains('tc-expanded'),x=saved?.x??cursor,y=saved?.y??0;
       const w=el.offsetWidth,height=el.offsetHeight;
       // The default position of a neighbour starts at the folded width.
       cursor=Math.max(cursor,x+(expanded?(card.cardSize?.width||foldedWidth):w)+64);
@@ -69,10 +69,10 @@ function layoutTaskCards(world){
     row.style.height=Math.max(0,...boxes.map(box=>insetY+box.y+box.height))+'px';
   }
 }
-function drawTaskEdges(world){
+function drawTaskEdges(world,zoom=taskCamera.zoom){
   const svg=world.querySelector(':scope>.tc-wires');
   const nodes=new Map(Array.from(world.querySelectorAll('[data-task]'),el=>[el.dataset.task,el]));
-  const records=measureWireNodes(nodes,world.getBoundingClientRect(),taskCamera.zoom,'tc-group',':scope>.tc-heading');
+  const records=measureWireNodes(nodes,world.getBoundingClientRect(),zoom,'tc-group',':scope>.tc-heading');
   const parentOf=id=>taskGraph.get(id)?.parent;
   const rows=[];
   model.taskEdges.forEach((edge,index)=>{

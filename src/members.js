@@ -7,14 +7,7 @@ function memberBtn(action,label,id='',cls=''){
   return '<button type="button" data-member="'+action+'" data-key="'+h(id)+'" class="'+cls+'">'+label+'</button>';
 }
 function directory(){
-  const columns=memberColumns();
-  const head=columns.map(f=>'<th>'+h(f.name)+'</th>').join('');
-  const rows=model.people.map(p=>'<tr>'+columns.map(f=>'<td>'+(f.id==='name'?memberAvatar(p):'')+(f.id==='status'?'<select class="member-state '+(p.status==='已离队'?'left':'')+'" data-person-status="'+h(p.id)+'" aria-label="'+h(p.name)+'的在队状态">'+options(statusChoices.map(v=>[v,v]),p.status)+'</select>':h(profileValue(p,f.id)||(f.id==='gender'?'待补充':'—')))+'</td>').join('')+
-    '<td>'+memberBtn('profile','查看',p.id)+' '+button('person-edit','编辑',p.id)+'</td></tr>').join('');
-  return '<div class="bar"><strong>成员档案 · '+model.people.length+'</strong><div class="tools">'+memberBtn('fields','团队栏目')+memberBtn('settings','API 设置')+button('person-new','＋ 添加成员','','primary')+'</div></div>'+
-    '<div class="agent-bar"><div class="agent-symbol">'+uiIcon('sparkle')+'</div><div><strong>成员信息智能体</strong><p>整理成员材料，或用已有档案填写模板。</p></div><div class="tools">'+memberBtn('import','从材料整理')+memberBtn('export','按模板填表')+'</div></div>'+
-    '<div class="member-scroll"><table class="members"><thead><tr>'+head+'<th>操作</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-    (!rows?'<p class="manage">可以手动添加成员，或让成员信息智能体按要求整理材料。</p>':'');
+  return '<div class="agent-bar"><div class="agent-symbol">'+uiIcon('sparkle')+'</div><div><strong>成员信息智能体</strong><p>整理成员材料，或用已有档案填写模板。</p></div><div class="tools">'+memberBtn('member-chat','对话','','primary')+memberBtn('import','从材料整理')+memberBtn('export','按模板填表')+'</div></div>'+memberGrid();
 }
 let panel=null;
 function startPanel(type){
@@ -43,14 +36,40 @@ function editField(id,remove){
   pane(remove?'删除团队栏目':'修改栏目名称',remove?'<p>删除「'+h(f.name)+'」将同时删除本团队成员在该栏中的值。</p>':
     field('名称','<input maxlength="80" id="column-name" value="'+h(f.name)+'">'),memberBtn(remove?'field-remove':'field-save',remove?'确认删除':'保存'));
 }
+let profileId=null;
 function showProfile(id){
-  const p=model.people.find(p=>p.id===id),tasks=model.cards.filter(c=>c.owners.includes(id));
-  const skills=new SkillHierarchy(model);
+  profileId=id;view='member-profile';if(dialog.open)dialog.close();render();
+}
+function renderMemberProfile(sidebar,p){
+  const tasks=model.cards.filter(c=>c.owners.includes(p.id)),skills=new SkillHierarchy(model);
   const mastered=[...skills.stats].filter(([,s])=>s.members.has(p.id)).map(([id])=>id);
   const exploring=[...skills.stats].filter(([,s])=>s.explorers.has(p.id)).map(([id])=>id);
-  pane(p.name,'<dl class="profile-values">'+memberColumns().map(f=>'<dt>'+h(f.name)+'</dt><dd>'+h(profileValue(p,f.id)||(f.id==='gender'?'待补充':'—'))+'</dd>').join('')+'</dl><h3>已掌握技能</h3><p>'+ (mastered.map(id=>button('skill-profile',h(model.skills[id].name),id)).join(' ')||'尚未登记技能')+'</p><h3>负责探索的技能</h3><p>'+(exploring.map(id=>button('skill-profile',h(model.skills[id].name),id)).join(' ')||'尚未登记探索任务')+'</p><h3>负责的任务</h3>'+
-    (tasks.map(c=>memberBtn('task-link',h(c.name+' · '+taskStatusText(c)),c.id)).join(' ')||'<p>暂无分工</p>'),'',p);
+  const links='<h3>已掌握技能</h3><p>'+ (mastered.map(id=>button('skill-profile',h(model.skills[id].name),id)).join(' ')||'尚未登记技能')+'</p><h3>负责探索的技能</h3><p>'+(exploring.map(id=>button('skill-profile',h(model.skills[id].name),id)).join(' ')||'尚未登记探索任务')+'</p><h3>负责的任务</h3>'+
+    (tasks.map(c=>button('jump',h(c.name+' · '+taskStatusText(c)),c.id)).join(' ')||'<p>暂无分工</p>');
+  board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace">'+pageHeading(p.name,'个人档案 · '+teamName(),button('people','返回成员表'))+
+    '<div class="profile-page"><form id="profile-form">'+memberProfileFields(p)+'<footer>'+button('person-remove','删除成员',p.id,'danger')+'<button class="primary">保存档案</button></footer></form><section class="profile-links">'+links+'</section></div></main></div>';
+  const form=board.querySelector('#profile-form');startPortraitEditor(form,p);
+  form.onsubmit=e=>{
+    e.preventDefault();e.stopPropagation();if(portraitDraft?.loading)return;
+    const values=new FormData(form),name=values.get('name').trim();
+    if(!name){form.elements.name.focus();notify('请输入姓名');return}
+    p.name=name;p.gender=values.get('gender');p.status=values.get('status');p.note=values.get('note');
+    p.info=Object.fromEntries(model.memberFields.map(f=>[f.id,values.get(f.id).trim()]).filter(([,v])=>v));
+    save(portraitChange(p.id));form.dataset.changed='';view='people';closePortraitEditor();render();notify('成员档案已保存');
+  };
+  form.oninput=form.onchange=()=>{form.dataset.changed='yes'};
 }
+function canLeaveProfile(){
+  const form=board.querySelector('#profile-form');return !form||!(form.dataset.changed||portraitDraft?.removed||portraitDraft?.bitmap)||window.confirm('离开个人档案将放弃未保存的修改，继续吗？');
+}
+document.addEventListener('click',e=>{
+  if(view!=='member-profile'||dialog.open||!e.target.closest('[data-act]'))return;
+  if(e.target.closest('[data-act="agent-settings"],[data-act="appearance"],[data-act="directory-info"]'))return;
+  if(!canLeaveProfile()){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+document.addEventListener('change',e=>{
+  if(e.target.id==='team-picker'&&view==='member-profile'&&!canLeaveProfile()){e.target.value=session.active;e.stopImmediatePropagation()}
+},true);
 async function settings(){
   const p=startPanel('settings');pane('大模型 API 设置','正在读取本机配置…');
   const s=await api('settings');if(!validPanel(p))return;
@@ -148,11 +167,13 @@ async function configure(action){
 function showImport(previous){
   const p=startPanel('import');
   p.request=previous||{text:'',instructions:'',allowNewFields:true};
-  pane('成员信息智能体 · 整理档案',field('读取本地材料（可选）','<input type="file" id="source-file" accept=".txt,.md,.csv,.tsv,.docx,.xlsx">')+
+  pane('成员信息智能体 · 整理档案',attachmentInput('source-file')+
     field('成员材料','<textarea id="material" rows="6" maxlength="60000" placeholder="粘贴成员资料，或读取文件后核对。">'+h(p.request.text)+'</textarea>')+
     field('你的处理要求','<textarea id="instructions" rows="3" maxlength="8000" placeholder="例如：工号单独建栏，保留前导零。本批次默认加入研发组，材料注明其他组的按原文填。">'+h(p.request.instructions)+'</textarea>')+
     '<label><input id="allow-new" type="checkbox" '+(p.request.allowNewFields?'checked':'')+'> 允许智能体建议新增团队栏目</label>'+
-    '<p>生成方案时，将提交这两栏内容和当前团队的栏目名称。</p>',memberBtn('extract','生成整理方案','','primary'));
+    '<p>发送时会提交文字、附件和团队栏目名。图片及其他文件由支持相应输入的模型读取。</p>',memberBtn('extract','发送并整理','','primary'));
+  p.attachments=bindAttachments('source-file');
+  dialog.querySelector('#instructions').onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();dialog.querySelector('[data-member=extract]').click()}};
 }
 function importPreview(plan){
   const p=panel;p.plan=plan;
@@ -174,7 +195,7 @@ function importPreview(plan){
       }).join('')+'<p class="previous"></p></details>';
   }).join('');
   pane('核对整理方案',(proposals?'<h3>建议新增团队栏目</h3>'+proposals:'')+questions+
-    '<p>'+plan.rows.length+' 位候选成员。可修改字段、跳过成员或取消新增栏目。更新时空白项保留档案原值。</p>'+body,
+    field('继续补充要求','<textarea id="import-followup" rows="2" placeholder="例如：上面两位成员的组别都填研发组"></textarea>')+memberBtn('refine-import','按补充要求重新整理')+'<p>'+plan.rows.length+' 位候选成员。可修改字段、跳过成员或取消新增栏目。更新时空白项保留档案原值。</p>'+body,
     memberBtn('revise','调整材料与要求')+((plan.rows.length||proposals)?memberBtn('apply','确认写入当前团队','','primary'):''));
   dialog.querySelectorAll('.candidate').forEach(previousValues);
 }
@@ -207,17 +228,61 @@ function applyRows(){
   if(!count&&!approved.size)throw Error('请选择要写入的成员或新增栏目。');
   model.memberFields=fields;model.people=people;finish('新增 '+approved.size+' 个栏目，写入 '+count+' 条成员记录');
 }
-function showExport(){
+function showExport(seed={}){
   if(!model.people.length)throw Error('请先为本团队添加成员。');
-  startPanel('export');
-  pane('按模板填写成员表',field('选择模板','<input type="file" id="template-file" accept=".xlsx,.docx,.csv,.tsv">')+
-    '<p>支持每人一行的 Excel、Word 空白表格及 UTF-8 CSV / TSV 表头模板。可指定工作表或 Word 表格及表头行。</p><div id="template-options"></div>'+
-    '<h3>选择成员</h3><div class="person-choices">'+model.people.map(p=>'<label><input type="checkbox" name="selected-person" value="'+h(p.id)+'"> '+h(p.name)+' · '+h(p.gender||'待补充')+(model.people.some(other=>other.id!==p.id&&other.name===p.name)?' · '+h(p.note||p.id.slice(0,6)):'')+'</label>').join('')+'</div>',
+  const p=startPanel('export');p.initialInstructions=seed.instructions||'';
+  pane('按模板填写成员表',attachmentInput('template-file',false)+
+    '<p>普通 Word、Excel、CSV、TSV 可回填原格式。图片可在原图上填写，其他模板可识别表头并导出 CSV。</p><div id="template-options"></div>'+
+    '<h3>选择成员</h3><div class="person-choices">'+model.people.map(p=>'<label><input type="checkbox" name="selected-person" value="'+h(p.id)+'" '+(seed.ids?.includes(p.id)?'checked':'')+'> '+h(p.name)+' · '+h(p.gender||'待补充')+(model.people.some(other=>other.id!==p.id&&other.name===p.name)?' · '+h(p.note||p.id.slice(0,6)):'')+'</label>').join('')+'</div>',
     memberBtn('mapping','匹配栏目并预览','','primary'));
+  const optionsBox=dialog.querySelector('#template-options');
+  let request=0;
+  const tray=bindAttachments('template-file',{single:true,onChange:async items=>{
+    const ticket=++request, file=items[0];p.file=null;optionsBox.replaceChildren();message('');
+    if(!file)return;
+    const current=()=>validPanel(p)&&ticket===request;
+    const recognize=()=>{
+      optionsBox.innerHTML='<button type="button">发送模板 · 识别表头</button>'+
+        (file.type.startsWith('image/')?'<button type="button" class="primary image-layout">按原图填写</button>':'');
+      const locate=optionsBox.querySelector('.image-layout');
+      if(locate)locate.onclick=async()=>{
+        const token=++request;
+        const live=()=>validPanel(p)&&request===token;
+        optionsBox.querySelectorAll('button').forEach(b=>b.disabled=true);message('正在识别图片中的填写区域…');
+        try{
+          const url=await readMaterialImage(file);if(!live())return;
+          if(!url)throw Error('当前图片无法解码，可选择识别表头。');
+          const fields=await api('image-layout',{...p.scope,images:[url]});
+          if(!live())return;const template=await ImageForms.read(file,fields);if(!live())return;
+          p.file=template;optionsBox.textContent='已定位 '+fields.length+' 个栏目。选择成员后可在预览中调整位置。';message('');
+        }catch(err){if(live()){message(err.message);recognize()}}
+      };
+      optionsBox.firstChild.onclick=async()=>{
+        const thisRequest=++request;const current=()=>validPanel(p)&&request===thisRequest;optionsBox.querySelectorAll('button').forEach(b=>b.disabled=true);message('正在识别表头…');
+        try{
+          const data=await readMaterials([file]);if(!current())return;
+          const headers=await api('headers',{...p.scope,text:data.docs.map(d=>d.text).join('\n'),images:data.images,files:data.files});
+          if(!current())return;
+          p.file={ext:'csv',rows:[headers]};optionsBox.innerHTML=field('核对表头（每行一列，按此顺序导出 CSV）','<textarea id="recognized-headers" rows="4">'+h(headers.join('\n'))+'</textarea>');message('');
+        }catch(err){if(current()){message(err.message);optionsBox.querySelectorAll('button').forEach(b=>b.disabled=false)}}
+      };
+    };
+    try{
+      if(!/\.(csv|tsv|docx|xlsx)$/i.test(file.name)){recognize();return}
+      const parsed=await MemberFiles.read(file);if(!current())return;
+      if(parsed.sheets&&!parsed.sheets.length){recognize();return}
+      p.file=parsed;
+      if(parsed.sheets)optionsBox.innerHTML=field(parsed.ext==='docx'?'Word 表格':'工作表','<select id="template-sheet">'+options(parsed.sheets.map((s,i)=>[String(i),s.name]),'0')+'</select>')+
+        field('表头行号','<input id="template-row" type="number" min="1" value="'+(parsed.sheets[0].rows.find(r=>r.cells.some(Boolean))?.number||1)+'">');
+    }catch(err){if(current()){message(err.message);recognize()}}
+  }});
+  if(seed.file)tray.add([seed.file]);
 }
 function exportSelection(){
   const file=panel.file;if(!file)throw Error('请选择模板。');
   const sheet=Number(dialog.querySelector('#template-sheet')?.value||0),row=Number(dialog.querySelector('#template-row')?.value||1);
+  const recognized=dialog.querySelector('#recognized-headers');
+  if(recognized)file.rows[0]=recognized.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   const headers=file.sheets?file.sheets[sheet].rows.find(r=>r.number===row)?.cells:file.rows[0];
   if(!headers?.some(Boolean)||headers.length>120)throw Error('请选择含有效列名的表头行（最多 120 列）。');
   const ids=[...dialog.querySelectorAll('[name=selected-person]:checked')].map(el=>el.value);
@@ -228,10 +293,11 @@ function drawMapping(){
   const p=panel,cols=memberColumns();
   const fields=p.headers.map((header,i)=>'<div>'+field(h(header||'空标题'),'<select data-map="'+i+'">'+options([['','无来源栏目'],...cols.map(c=>[c.id,c.name])],p.mapping[i])+'</select>')+
     field('缺值时填写','<input data-fallback="'+i+'" value="'+h(p.fallbacks[i])+'">')+(p.overrides[i].length?'<p>点名例外 · '+p.overrides[i].map(o=>h(o.name)+' → '+h(o.value)+(o.mode==='ifEmpty'?'（仅空值）':'')).join(' / ')+'</p>':'')+'</div>').join('');
-  pane('核对模板栏目',field('填表要求','<textarea id="export-instructions" maxlength="8000" rows="2" placeholder="例如：单位统一填第一研究室；联系电话缺失时填待补充。">'+h(p.instructions)+'</textarea>')+
-    '<div class="mappings">'+fields+'</div><p>智能匹配会发送表头、栏目名称和填表要求。无来源栏目的补充值用于整列，填写结果仅用于本次导出。</p><div class="member-scroll" id="output-preview"></div>',
+  pane('核对模板栏目',field('填表要求','<textarea id="export-instructions" maxlength="8000" rows="2" placeholder="例如：单位统一填第一研究室；联系电话缺失时填待补充。">'+h(p.instructions||p.initialInstructions)+'</textarea>')+
+    '<div class="mappings">'+fields+'</div><p>智能匹配会发送表头、栏目名称和填表要求。无来源栏目的补充值用于整列，填写结果仅用于本次导出。</p><div class="member-scroll" id="output-preview"></div>'+(p.file.ext==='png'?'<div id="image-form-preview"></div>':''),
     memberBtn('smart-map','按要求智能匹配')+memberBtn('write','另存填写结果','','primary'));
-  outputPreview();
+  p.redrawImage=null;outputPreview();
+  if(p.file.ext==='png')p.redrawImage=ImageForms.bind(p,dialog.querySelector('#image-form-preview'));
 }
 function exportKeys(){return panel.mapping.map((id,i)=>(panel.fallbacks[i]||panel.overrides[i].length)?'output:'+i:id)}
 function records(){
@@ -245,30 +311,14 @@ function records(){
   });
 }
 function outputPreview(){
+  panel.redrawImage?.();
   dialog.querySelector('#output-preview').innerHTML='<table class="members"><thead><tr>'+panel.headers.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+records().map(r=>'<tr>'+exportKeys().map(k=>'<td>'+h(r[k]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 }
 document.addEventListener('change',async e=>{
-  if(e.target.matches('[data-person-status]')){
-    const p=model.people.find(person=>person.id===e.target.dataset.personStatus);
-    if(p&&statusChoices.includes(e.target.value)){p.status=e.target.value;save();render();notify('在队状态已更新')}
-    return;
-  }
   const p=panel;if(!p||!validPanel(p))return;
   const el=e.target;
   try{
-    if(el.id==='source-file'||el.id==='template-file'){
-      const file=el.files[0];if(!file)return;
-      if(el.id==='template-file'){p.file=null;dialog.querySelector('#template-options').replaceChildren()}
-      const parsed=await MemberFiles.read(file);if(!validPanel(p)||el.files[0]!==file)return;
-      if(el.id==='source-file'){dialog.querySelector('#material').value=parsed.text;message('已读取 '+parsed.text.length+' 字。')}
-      else{
-        if(!['csv','tsv','xlsx','docx'].includes(parsed.ext))throw Error('请选择 CSV、TSV、DOCX 或 XLSX 模板。');
-        if(parsed.sheets&&!parsed.sheets.length)throw Error('文档中没有表格。');
-        p.file=parsed;
-        if(parsed.sheets)dialog.querySelector('#template-options').innerHTML=field(parsed.ext==='docx'?'Word 表格':'工作表','<select id="template-sheet">'+options(parsed.sheets.map((s,i)=>[String(i),s.name]),'0')+'</select>')+
-          field('表头行号','<input id="template-row" type="number" min="1" value="'+(parsed.sheets[0].rows.find(r=>r.cells.some(Boolean))?.number||1)+'">');message('');
-      }
-    }else if(el.matches('[data-proposal]')){
+    if(el.matches('[data-proposal]')){
       for(const input of dialog.querySelectorAll('[data-col]'))if(input.dataset.col===el.dataset.proposal)input.disabled=!el.checked;
     }else if(el.matches('[data-map]')){p.mapping[el.dataset.map]=el.value;outputPreview()}
     else if(el.matches('[data-fallback]')){p.fallbacks[el.dataset.fallback]=el.value;outputPreview()}
@@ -277,9 +327,10 @@ document.addEventListener('change',async e=>{
   }catch(err){if(validPanel(p))message(err.message)}
 });
 async function perform(action,id){
+  if(action==='member-chat'){openGraphAssistant(true);return}
   if(action==='dismiss'){dialog.close();panel=null;return}
   if(action==='fields'){startPanel(action);showFields();return}
-  if(action==='profile'){startPanel(action);showProfile(id);return}
+  if(action==='profile'){showProfile(id);return}
   if(action==='settings'){await settings();return}
   if(action==='import'){showImport();return}
   if(action==='export'){showExport();return}
@@ -291,10 +342,14 @@ async function perform(action,id){
   }
   if(action==='field-add'||action==='field-save'){
     const name=dialog.querySelector('#column-name').value.trim();
-    if(!name||name.length>80||[...memberColumns().filter(f=>action==='field-add'||f.id!==p.field).map(f=>f.name),'技能树'].some(v=>v.toLowerCase()===name.toLowerCase()))throw Error('请输入未使用的栏目名称。');
-    if(action==='field-add')model.memberFields.push({id:'f-'+uid(),name});
+    checkColumnName(name,action==='field-save'?p.field:null);
+    if(action==='field-add')appendMemberColumn(name);
     else model.memberFields.find(f=>f.id===p.field).name=name;
     finish('团队栏目已保存');return;
+  }
+  if(action==='refine-import'){
+    const text=dialog.querySelector('#import-followup').value.trim();if(!text)throw Error('请先填写补充要求。');
+    showImport({...p.request,instructions:p.request.instructions+'\n补充：'+text});await perform('extract');return;
   }
   if(action==='revise'){showImport(p.request);return}
   if(action==='apply'){applyRows();return}
@@ -306,6 +361,14 @@ async function perform(action,id){
     if(['configure','connection','forget'].includes(action)){await configure(action);return}
     if(action==='extract'){
       p.request={text:dialog.querySelector('#material').value,instructions:dialog.querySelector('#instructions').value,allowNewFields:dialog.querySelector('#allow-new').checked};
+      if(p.attachments?.items.length){
+        message('正在读取材料…');
+        const data=await readMaterials([...p.attachments.items]);if(!validPanel(p))return;
+        const recognized=data.images.length||data.files.length?await api('transcribe',{...p.scope,images:data.images,files:data.files}):'';
+        if(!validPanel(p))return;
+        p.request.text=[p.request.text,...data.docs.map(d=>d.file+'\n'+d.text),recognized].filter(Boolean).join('\n');
+        dialog.querySelector('#material').value=p.request.text;p.attachments.clear();
+      }
       message('正在生成整理方案…');const plan=await api('extract',{...p.scope,...p.request});
       if(validPanel(p))importPreview(plan);
     }
@@ -323,8 +386,10 @@ async function perform(action,id){
       drawMapping();message('已按要求生成填写预览，请核对后另存。');return;
     }
     if(action==='write'){
-      const bytes=MemberFiles.writeTable(p.file,p.sheet,p.row,p.headers,exportKeys(),records());
-      const saved=await api('export',{...p.scope,ext:p.file.ext,bytes});if(saved&&validPanel(p)){dialog.close();notify('填写结果已保存')}
+      const result=p.file.ext==='png'?await ImageForms.save(p.file,exportKeys(),records()):
+        {ext:p.file.ext,bytes:MemberFiles.writeTable(p.file,p.sheet,p.row,p.headers,exportKeys(),records())};
+      if(!validPanel(p))return;
+      const saved=await api('export',{...p.scope,...result});if(saved&&validPanel(p)){dialog.close();notify('填写结果已保存')}
     }
   }finally{p.busy=false}
 }

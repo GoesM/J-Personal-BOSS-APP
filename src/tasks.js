@@ -256,7 +256,7 @@ document.addEventListener('submit',e=>{
     const point=formCanvasPoint(f,dest);
     if(point)c.canvasPosition=point;
     model.cards.push(c);if(dest)dest.order.push(c.id);
-    if(child)taskOpen.add(id);
+    if(child)(view==='project-board'?atlasState().opened:taskOpen).add(id);
     dialog.close();save();render();locateTask(c.id);return;
   }
   const c=findCard(f.dataset.card);
@@ -284,7 +284,7 @@ function readTaskFields(f,values,c,row){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const {act,id}=b.dataset;
-  if(handleTaskCanvas(act,id)||handleSkillClick(act,id,e)||handleWorkspaceClick(act,id))return;
+  if(handleAtlas(act,id,b)||handleTaskCanvas(act,id)||handleSkillClick(act,id,e)||handleWorkspaceClick(act,id))return;
   if(act==='task-fix'){
     if(!discardDraft())return;
     const row=taskGraph.get(id);

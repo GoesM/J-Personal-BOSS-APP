@@ -1,0 +1,49 @@
+#app .shell{position:relative;grid-template-columns:clamp(134px,var(--side-width,clamp(151px,16vw,218px)),min(470px,42vw)) minmax(0,1fr)}
+.side-grip{position:absolute;left:clamp(134px,var(--side-width,clamp(151px,16vw,218px)),min(470px,42vw));top:0;bottom:0;width:7px;transform:translateX(-50%);cursor:ew-resize;touch-action:none;z-index:8}
+.side-grip:hover,.side-grip:focus-visible{background:#8770ab80}
+.branch-list{padding-left:14px}.branch-list .nav-item{font-size:12px;padding:5px 8px}.branch-list:empty{display:none}
+.side .nav-project-copy>.nav-ddl{display:block;font:11px/1.45 system-ui;color:#c9c5dc;padding:0;margin:0}
+.quick-due{display:inline-flex;align-items:center;gap:4px;padding:2px 4px;background:transparent;border:0;color:#655b70;font-size:11px}
+.quick-due svg{width:13px;height:13px}.tc-node .no-date{opacity:0}.tc-node:hover .no-date,.tc-node:focus-within .no-date{opacity:1}
+.atlas-port{position:relative;flex:1;min-height:0;overflow:auto;touch-action:none;user-select:none;cursor:grab;background-color:#11182a;color:#eaf0ff;background-image:radial-gradient(at 14% 20%,#243b42 0%,transparent 55%),radial-gradient(#7083a431 1px,transparent 1px);background-size:auto,22px 22px}
+.atlas-chains{background-image:radial-gradient(at 78% 24%,#31304f 0%,transparent 65%),radial-gradient(#7083a431 1px,transparent 1px)}
+.atlas-world{display:grid;gap:24px;padding:22px;width:max-content;align-content:start}
+.atlas-island{padding:12px 18px;border-radius:15px;border:1px solid #80b3c251;background:#111c28d9;box-shadow:0 9px 25px #0002;min-width:360px}
+.atlas-island header{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:6px 4px 12px;border-bottom:1px solid #8eacc633}
+.atlas-island h2{font:650 20px/1.4 system-ui;margin:0;color:inherit}.atlas-island small{color:#aabccb;font-size:12px}
+.atlas-island>header button{background:transparent;color:inherit;border:0;padding:4px 7px;font-size:13px}.atlas-island>header button:hover{background:#9878aa33}
+.atlas-graph{display:block;overflow:visible}.diagram-card{font:14px/1.4 system-ui;color:inherit}.diagram-card b,.tree-label,.atlas-name{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tree-label{font-weight:650;width:fit-content;background:#14212bdf;border-radius:5px;padding:1px 3px}.tree-label+small{background:#14212be0}
+.atlas-chains .diagram-card,.atlas-plain .diagram-card{padding:6px 10px;border:2px solid #8da0c06b;border-radius:22px;background:#223044;color:#f3f4ff;box-shadow:inset 0 0 0 2px #0b1024}
+.chain-wire{fill:none;stroke:#99afd4;stroke-width:2}.state-dot{display:inline-block;border-radius:50%;height:8px;width:8px;background:var(--ink);margin-right:6px}.node-meta{font-size:11px;color:#aebcd2}.lane-caption{fill:currentColor;font:13px system-ui}.atlas-plain{color:#35304a;background:#f6f5fb radial-gradient(#d1cddd 1px,transparent 1px) 0 0/16px 16px}
+.atlas-plain .atlas-island{background:#faf9fd;border:1px dashed #a199b5;box-shadow:none}.atlas-plain .diagram-card{background:#fff;color:#393544;border-radius:8px;border:1px solid #cbc4d9;box-shadow:none}.atlas-plain small,.atlas-plain .node-meta{color:#665c74}.atlas-plain .diagram-card button{padding:1px 3px;max-width:100%}.atlas-plain .node-meta button{font-size:11px}.atlas-empty{padding:14px}
+.graph-chat{display:grid;gap:10px}.graph-log{max-height:28vh;overflow:auto}.graph-log p,.graph-review li{white-space:pre-wrap;overflow-wrap:anywhere}.graph-review{max-height:30vh;overflow:auto;background:#f2eff8;border-radius:8px;padding:10px}.graph-chat textarea{width:100%}
+
+.attachment-tray{border:1px dashed #b6a9ce;padding:9px 12px;border-radius:10px;background:#faf8fd}
+.attachment-tray.dragging{border-color:#74559f;background:#eee8fa}
+.attachment-pick{cursor:pointer;position:relative;display:flex;gap:15px;align-items:baseline;font-weight:600}
+.attachment-pick small{color:#746882;font-weight:400}.attachment-pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.attachment-list{display:flex;flex-wrap:wrap;gap:6px}.attachment-chip{font-size:12px;margin-top:5px;border-radius:20px}
+.graph-log:empty{display:none}.graph-log p{padding:8px 10px;background:#f6f4fa;border-radius:9px}.graph-log p:nth-child(odd){margin-left:22px;background:#ede8f6}
+
+.atlas-task-world{position:relative;width:max-content;min-width:280px;padding:15px 0}
+.atlas-plain .tc-node button{font:inherit}.atlas-plain .tc-node .tc-state{font-size:11px}
+
+.chain-links rect{fill:none;stroke:#b9b9ee;stroke-opacity:.29;stroke-width:3}
+.atlas-forest .tree-label{color:#eef4e8}.atlas-forest .atlas-island{background:linear-gradient(110deg,#152b2b,#14252bd9 65%,#172b36)}
+.atlas-chains .atlas-island{background:linear-gradient(130deg,#242640,#191e32 70%)}
+.atlas-chains .diagram-card{background:linear-gradient(#34415b,#202d46);border-color:#7884a9;box-shadow:inset 0 0 0 2px #182238}
+
+.atlas-forest{background-size:100% 100%;background-repeat:no-repeat;background-color:#0e2026;background-image:radial-gradient(ellipse at 50% 70%,#28584a99,transparent 66%),linear-gradient(163deg,#101d2d 6%,#163c3b 69%,#0e282b)}
+.atlas-forest .atlas-world{display:flex;align-items:flex-end;gap:20px;padding:50px 30px 28px;margin:auto;min-height:76%}
+.atlas-forest .atlas-island{min-width:205px;display:flex;align-items:center;flex-direction:column-reverse;background:radial-gradient(ellipse at 50% 64%,#9febad0c,transparent 70%);border:0;border-radius:0;box-shadow:none;padding:0 12px}
+.atlas-forest .atlas-island>header{display:grid;justify-items:center;text-align:center;gap:4px;border:0;border-top:1px solid #9ce7c22e;width:100%;padding:13px 2px;color:#e1f3de}
+.atlas-forest .tree-label{font:600 13px/1.4 system-ui;white-space:normal;overflow-wrap:anywhere;text-align:center;margin:auto;max-height:54px;padding:2px 6px;background:#132c29e3;border-radius:8px}
+.atlas-forest .atlas-island>header small{color:#accabe}.atlas-forest .atlas-graph{filter:drop-shadow(0 2px 9px #a1ffaf20)}
+.atlas-chains .chain-wire{stroke:#c6bfff;filter:drop-shadow(0 0 3px #a8a1ff)}
+.atlas-chains .diagram-card b{font-weight:650}
+
+.chat-submit{align-items:center;justify-content:flex-end}.chat-submit small{color:#726b83;font-size:.78rem}
+.form-image-controls{display:flex;gap:16px;flex-wrap:wrap}.form-image{display:block;max-width:100%;max-height:52vh;cursor:crosshair;touch-action:none;background:#fff;outline:1px solid #c2b8d2;margin:8px auto 2px}
+.form-image:focus-visible{outline:2px solid #7050a8}.image-layout{margin-left:8px}
+
+.chat-session{display:flex;align-items:center;justify-content:space-between;gap:10px}.chat-session small{color:#726887;font-weight:600}.chat-session button{font-size:12px}

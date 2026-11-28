@@ -75,6 +75,7 @@ async function run(win,seedUsage){
       await new Promise(resolve=>setTimeout(resolve,25));
     }
   })()`);
+  const openProfile=id=>evaluate(`board.querySelector('[data-member=profile][data-key="${id}"]').click()`);
   async function uploadPortrait(color){
     await evaluate(`(async()=>{
       const canvas=document.createElement('canvas');canvas.width=440;canvas.height=330;
@@ -83,10 +84,10 @@ async function run(win,seedUsage){
       g.fillStyle='#3b495b';g.beginPath();g.ellipse(220,335,118,115,0,0,Math.PI*2);g.fill();
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       const transfer=new DataTransfer();transfer.items.add(new File([blob],'测试头像.png',{type:'image/png'}));
-      const input=dialog.querySelector('#portrait-file');input.files=transfer.files;
+      const input=document.querySelector('#portrait-file');input.files=transfer.files;
       input.dispatchEvent(new Event('change',{bubbles:true}));
     })()`);
-    await waitFor("dialog.querySelector('.portrait-editor')?.dataset.photo==='draft'");
+    await waitFor("document.querySelector('.portrait-editor')?.dataset.photo==='draft'");
   }
   const setPeopleMode=mode=>evaluate(`{
     const control=board.querySelector('#canvas-people-mode');control.value=${JSON.stringify(mode)};
@@ -94,7 +95,7 @@ async function run(win,seedUsage){
   }`);
   const photoLoaded=scope=>waitFor(`Array.from(document.querySelectorAll(${JSON.stringify(scope+' .member-avatar img')})).some(img=>img.complete&&img.naturalWidth===256&&img.naturalHeight===256)`);
   const submit=(name,extras={})=>evaluate(`{
-    const f=dialog.querySelector('form');
+    const f=document.querySelector('#profile-form')||dialog.querySelector('form');
     for(const [key,val] of Object.entries(${JSON.stringify({name,...extras})})) f.elements.namedItem(key).value=val;
     f.requestSubmit();
   }`);
@@ -143,14 +144,14 @@ async function run(win,seedUsage){
   await uploadPortrait('#a9b5b2');await submit('成员甲',{gender:'女'});await waitFor('!dialog.open');
   const portraitOwner=await evaluate('model.people[0].id'),initialPhoto=await evaluate('model.people[0].avatarVersion');
   assert.match(initialPhoto,/^[a-f0-9]{64}$/);await photoLoaded('.members');
-  await click('person-edit',portraitOwner);await uploadPortrait('#ddab9e');await click('cancel');
+  await openProfile(portraitOwner);await uploadPortrait('#ddab9e');await evaluate("window.confirm=()=>true;true");await click('people');
   assert.equal(await evaluate('window.leader.state().value.model.people[0].avatarVersion'),initialPhoto);
-  await click('person-edit',portraitOwner);
-  await evaluate("dialog.querySelector('[data-portrait-action=remove]').click();dialog.querySelector('form').requestSubmit()");
+  await openProfile(portraitOwner);
+  await evaluate("board.querySelector('[data-portrait-action=remove]').click();board.querySelector('#profile-form').requestSubmit()");
   await waitFor('!dialog.open');assert.ok(!(await evaluate('model.people[0].avatarVersion')));
   assert.equal(await evaluate("board.querySelector('.members .member-avatar').textContent.trim()"),'成');
-  await click('person-edit',portraitOwner);await uploadPortrait('#a5b8a7');
-  await evaluate("dialog.querySelector('form').requestSubmit()");await waitFor('!dialog.open');await photoLoaded('.members');
+  await openProfile(portraitOwner);await uploadPortrait('#a5b8a7');
+  await evaluate("board.querySelector('#profile-form').requestSubmit()");await waitFor('!dialog.open');await photoLoaded('.members');
   await click('usage');
   await evaluate("loadUsage('24h')");
   await expectHeading('智能体用量');
@@ -220,6 +221,58 @@ async function run(win,seedUsage){
   assert.equal(exported,true);
   assert.ok(require('node:fs').existsSync(require('node:path').join(await evaluate('session.dir'),'filled.docx')));
   await click('people');await click('person-new');await submit('成员乙',{gender:'男'});
+  assert.ok(await evaluate(`(()=>{
+    const snapshot=structuredClone(model),key=sortKey();
+    const action=id=>board.querySelector('[data-grid="'+id+'"]').click();
+    const emit=(el,value,kind)=>{el.value=value;el.dispatchEvent(new Event(kind,{bubbles:true}))};
+    try{
+      action('column');board.querySelector('.column-entry input').value='工位';action('column-save');
+      const field=model.memberFields.at(-1).id;
+      action('row');action('save');if(model.people.length!==2)return false;
+      const draft=board.querySelector('[data-grid-draft]');
+      emit(draft.querySelector('[data-cell=name]'),'成员丙','input');emit(draft.querySelector('[data-cell=gender]'),'女','input');
+      emit(draft.querySelector('[data-cell="'+field+'"]'),'10','input');action('save');
+      if(window.leader.state().value.model.people.at(-1).info[field]!=='10')return false;
+      const first=board.querySelector('[data-grid-id]'),p=model.people[0];
+      emit(first.querySelector('[data-cell="'+field+'"]'),'002','change');
+      emit(first.querySelector('[data-cell=name]'),'','change');if(p.name!=='成员甲')return false;
+      emit(first.querySelector('[data-cell=note]'),'排班备注','change');
+      const sort=()=>board.querySelector('[data-sort="'+field+'"]').click();
+      sort();const ids=()=>Array.from(board.querySelectorAll('[data-grid-id]'),r=>r.dataset.gridId);
+      if(ids()[0]!==p.id||ids().at(-1)!==model.people[1].id)return false;
+      sort();if(ids()[0]!==model.people[2].id)return false;
+      const stored=window.leader.state().value.model.people;
+      return stored[0].id===p.id&&stored[0].info[field]==='002'&&stored[0].note==='排班备注';
+    }finally{localStorage.removeItem(key);memberRowDraft=null;model=snapshot;save();render()}
+  })()`),'editable directory, required values, team columns, natural sorting, durable rows');
+  assert.ok(await evaluate(`(async()=>{
+    const snapshot=structuredClone(model);
+    try{
+      for(let i=0;i<16;i++)appendMemberColumn('测试栏'+i);
+      for(let i=0;i<32;i++)model.people.push({...structuredClone(model.people[0]),id:uid(),name:'测试'+i});
+      save();render();
+      const menu=key=>board.querySelector('th[data-column="'+key+'"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:100,clientY:100}));
+      const choose=(action,id)=>board.querySelector('#column-menu [data-option="'+action+'"]'+(id?'[data-key="'+id+'"]':'')).click();
+      menu('note');choose('hide');menu('name');choose('show','note');menu('note');choose('hide');
+      const source=board.querySelector('[data-sort=status]'),target=source.closest('th').nextElementSibling;
+      const dt=new DataTransfer(),x=target.getBoundingClientRect().right-1;
+      source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));
+      target.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,clientX:x,dataTransfer:dt}));
+      target.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,clientX:x,dataTransfer:dt}));
+      const table=board.querySelector('.member-grid'),port=table.parentElement;
+      const cols=[...table.querySelectorAll('[data-sort]')].map(el=>el.dataset.sort);
+      if(cols.includes('note')||cols[0]!=='name'||cols[1]!=='gender'||cols.indexOf('status')!==3||!window.leader.state().value.model.memberGridLayout.hidden.includes('note'))throw Error('columns '+cols.join(','));
+      const cell=table.rows[1].cells[2];cell.querySelector('input').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
+      if(!cell.classList.contains('grid-current')||!table.rows[2].cells[2].classList.contains('grid-axis'))throw Error('missing focus highlight');
+      const rect=()=>[table.rows[0].getBoundingClientRect().top,table.rows[1].cells[0].getBoundingClientRect().left,table.rows[1].cells[cols.length].getBoundingClientRect().right];
+      const first=rect();const head=table.rows[0].cells[0].getBoundingClientRect().top;
+      port.scrollLeft=450;port.scrollTop=170;
+      await new Promise(r=>requestAnimationFrame(r));
+      const after=rect();
+      if(!(port.scrollLeft>0&&port.scrollTop>0&&Math.abs(table.rows[0].cells[0].getBoundingClientRect().top-head)<2&&Math.abs(first[1]-after[1])<2&&Math.abs(first[2]-after[2])<2))throw Error('sticky geometry '+JSON.stringify({scroll:[port.scrollLeft,port.scrollTop],head,top:table.rows[0].cells[0].getBoundingClientRect().top,first,after,client:[port.clientWidth,port.clientHeight],size:[port.scrollWidth,port.scrollHeight]}));
+      return true;
+    }finally{model=snapshot;save();render()}
+  })()`),'wide directory pins header, name and profile; team column preferences and cell highlight');
   await click('space-new');await submit('项目甲',{due:'2026-12-30'});
   await expectTaskCanvas('项目甲');
   await expectProjectProgress('empty');
@@ -294,7 +347,47 @@ async function run(win,seedUsage){
   assert.equal(await evaluate('findCard('+JSON.stringify(workTask)+').completedAt'),undefined);
   await click('tc-owner',workTask);await evaluate("dialog.querySelectorAll('[name=owner]').forEach((el,i)=>el.checked=i===0);dialog.querySelector('form').requestSubmit()");
   await expandTask(workTask,false);
-  await click('skills');await expectHeading('团队技能树');await rightClickNew('.skill-surface');await submit('项目评审',{note:'评估里程碑与交付质量'});
+  await click('edit-due',workTask);
+  await evaluate("dialog.querySelector('#due-form input').value='2027-03-12';dialog.querySelector('#due-form').requestSubmit()");
+  assert.equal(await evaluate('findCard('+JSON.stringify(workTask)+').due'),'2027-03-12');
+  await click('atlas-projects');
+  assert.ok(await evaluate("!!board.querySelector('.atlas-chains .atlas-graph')"));
+  await click('graph-chat');assert.ok(await evaluate("dialog.open&&!!dialog.querySelector('#graph-files')"));
+  const attachmentRoundtrip=await evaluate(`(async()=>{
+    const orig=api,scope=identity(),members=model.people.length;
+    const form=document.createElement('canvas');form.width=480;form.height=240;
+    const ctx=form.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,480,240);ctx.fillStyle='black';ctx.fillText('姓名',12,20);
+    const file=new File([await new Promise(resolve=>form.toBlob(resolve,'image/png'))],'模板.png',{type:'image/png'});
+    let received=false;
+    try{
+      api=async(op,args)=>{if(op!=='graph-turn')return orig(op,args);received=args.images.length===1&&args.files.length===0;return {reply:'请补充负责人',ops:[],notes:[],plan:null}};
+      const sendFile=(el)=>{const t=new DataTransfer();t.items.add(file);el.files=t.files;el.dispatchEvent(new Event('change',{bubbles:true}))};
+      sendFile(dialog.querySelector('#graph-files'));dialog.querySelector('#graph-input').value='读图';
+      await dialog.querySelector('#graph-send').onclick();
+      if(!received||!dialog.querySelector('.graph-log').textContent.includes('请补充负责人'))return false;
+      openGraphAssistant();if(!dialog.querySelector('.graph-log').textContent.includes('请补充负责人'))return false;
+      dialog.querySelector('#chat-new').click();if(dialog.querySelector('.graph-log').textContent)return false;
+      showExport();
+      api=async(op,args)=>op==='headers'?['姓名','组别']:orig(op,args);
+      sendFile(dialog.querySelector('#template-file'));await dialog.querySelector('#template-options button').onclick();
+      dialog.querySelector('[name=selected-person]').checked=true;await perform('mapping');
+      if(panel.file.ext!=='csv'||panel.headers.join(',')!=='姓名,组别')return false;
+      showExport();api=async(op,args)=>op==='image-layout'?[{name:'姓名',x:4,y:10,w:500,h:100}]:orig(op,args);
+      sendFile(dialog.querySelector('#template-file'));await dialog.querySelector('.image-layout').onclick();
+      dialog.querySelector('[name=selected-person]').checked=true;await perform('mapping');
+      if(!dialog.querySelector('.form-image')||panel.file.ext!=='png')return false;
+      const canvas=dialog.querySelector('.form-image');
+      canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+      if(panel.file.fields[0].x!==5)return false;
+      const result=await ImageForms.save(panel.file,exportKeys(),records());
+      const batch=await ImageForms.save(panel.file,['name'],[{name:'人数一'},{name:'人数二'}]);
+      return result.ext==='png'&&result.bytes[0]===137&&batch.ext==='zip'&&Object.keys(fflate.unzipSync(batch.bytes)).length===2&&members===model.people.length&&scope.revision===session.revision;
+    }finally{api=orig}
+  })()`);
+  assert.ok(attachmentRoundtrip,'multimodal chat and template review');
+  await evaluate("dialog.close()");
+  await click('plain-projects');assert.ok(await evaluate("!!board.querySelector('.atlas-task-world [data-task]')"));
+  await click('atlas-skills');await click('plain-skills');await expectHeading('团队技能树');await rightClickNew('.skill-surface');await submit('项目评审',{note:'评估里程碑与交付质量'});
   const skill=await evaluate('Object.keys(model.skills)[0]'),person=await evaluate('model.people[0].id');
   assert.ok(await evaluate("board.querySelector('.skill-vertex.vacant').textContent.includes('掌握 · 待分配')"));
 
@@ -330,12 +423,17 @@ async function run(win,seedUsage){
   assert.equal(await evaluate("!!board.querySelector('.tc-person .member-avatar')"),false);
   await evaluate(`board.querySelector('${toggleSelector}').click()`);
   await setPeopleMode('avatars');
-  await click('people');await click('person-edit',person);await submit('成员甲',{status:'已离队'});
-  await click('skills');
+  await click('people');await openProfile(person);await submit('成员甲',{status:'已离队'});
+  await click('atlas-skills');await click('plain-skills');
   assert.ok(await evaluate("board.querySelector('.vacant .skill-face').title.includes('掌握者均已离队')"));
   await click('people');
-  await evaluate("const stateSelect=board.querySelector('[data-person-status]');stateSelect.value='在队';stateSelect.dispatchEvent(new Event('change',{bubbles:true}))");
-  await click('skills');
+  assert.ok(await evaluate(`(()=>{
+    const el=board.querySelector('[data-person-status]'),before=getComputedStyle(el).backgroundColor;
+    if(el.value!=='已离队'||before!=='rgb(251, 231, 234)')return false;
+    el.focus();el.value='在队';el.dispatchEvent(new Event('change',{bubbles:true}));
+    return getComputedStyle(el).backgroundColor==='rgb(225, 243, 232)'&&model.people[0].status==='在队';
+  })()`),'membership colors change with the saved status');
+  await click('atlas-skills');await click('plain-skills');
   assert.equal(await evaluate("board.querySelectorAll('.vacant').length"),0);
   await click('skill-add');await submit('报告写作');
   const otherSkill=await evaluate('Object.keys(model.skills)[1]');
@@ -364,6 +462,7 @@ async function run(win,seedUsage){
   await evaluate('selectedSkill=null');
   const face=id=>'[data-vertex="'+id+'"] .skill-face';
   if(await evaluate('expandedSkills.has('+JSON.stringify(skill)+')'))await click('skill-open',skill);
+  await click('skill-reset');
   const grip=await point('[data-vertex="'+skill+'"] .skill-resize');
   await gesture(grip,{x:grip.x+28,y:grip.y+18});
   const savedSize=await evaluate('window.leader.state().value.model.skills['+JSON.stringify(skill)+'].cardSize');
@@ -550,10 +649,10 @@ async function run(win,seedUsage){
   assert.equal(await evaluate('localCards().some(c=>c.id==='+JSON.stringify(extra)+')'),false);
   await click('people');
   await evaluate(`board.querySelector('[data-member=profile][data-key="${person}"]').click()`);
-  await evaluate(`dialog.querySelector('[data-member=task-link][data-key="${task}"]').click()`);
+  await evaluate(`board.querySelector('.profile-links [data-act=jump][data-id="${task}"]').click()`);
   await expectTaskCanvas('项目甲');
   assert.ok(await evaluate(`board.querySelector('[data-task="${task}"] [data-act=tc-toggle]').getAttribute('aria-expanded')==='true'&&!dialog.open`));
-  await click('skills');
+  await click('atlas-skills');await click('plain-skills');
   await evaluate("const search=board.querySelector('#skill-search');search.value='报告';search.dispatchEvent(new Event('input',{bubbles:true}))");
   assert.equal(await evaluate("board.querySelectorAll('[data-act=skill-find]').length"),1);
   await click('skill-find',otherSkill);await click('skill-remove',otherSkill);
@@ -571,7 +670,7 @@ async function run(win,seedUsage){
   const rootView=await evaluate('[cameraX,cameraY,skillZoom]');
   await click('skill-enter',skill);
   assert.equal(await evaluate('skillLevel'),skill);
-  await click('people');await click('skills');assert.equal(await evaluate('skillLevel'),skill);
+  await click('people');await click('branch-enter',skill);assert.equal(await evaluate('skillLevel'),skill);
   await click('skill-add');await submit('需求验收');
   const firstChild=await evaluate('selectedSkill');
   assert.ok(await evaluate('model.people[0].skills.includes(selectedSkill)&&!model.people[0].skills.includes(skillLevel)'));
@@ -619,8 +718,8 @@ async function run(win,seedUsage){
   assert.equal(await evaluate('model.people[0].skills.length'),0);
   await evaluate("dialog.querySelector('[data-owner]').click()");
   assert.equal(await evaluate('model.people[0].skills.length'),2);await click('cancel');
-  await click('people');await click('person-edit',person);await submit('成员甲',{status:'已离队'});
-  await click('skills');await click('skill-quick-skills',skill);
+  await click('people');await openProfile(person);await submit('成员甲',{status:'已离队'});
+  await click('atlas-skills');await click('plain-skills');await click('skill-quick-skills',skill);
   assert.ok(await evaluate("!board.querySelector('.skill-surface').textContent.includes('成员甲')&&dialog.textContent.includes('已离队 · 1 人掌握')"));
   await click('cancel');await click('skill-enter',skill);
   if(!await evaluate('expandedSkills.has('+JSON.stringify(secondChild)+')'))await click('skill-open',secondChild);
@@ -636,7 +735,7 @@ async function run(win,seedUsage){
   await click('people');
   assert.equal(await evaluate('model.memberFields.length'),0);
   assert.ok(!(await evaluate("board.textContent.includes('成员甲')")));
-  await click('skills');assert.equal(await evaluate("board.querySelector('#canvas-people-mode').value"),'compact');
+  await click('atlas-skills');await click('plain-skills');assert.equal(await evaluate("board.querySelector('#canvas-people-mode').value"),'compact');
   assert.equal(await evaluate('Object.keys(model.skills).length'),0);await click('skill-add');await submit('技能乙');
   await click('manage-teams');await click('team-rename');await submit('团队乙');
   const second=await evaluate('session.active');
@@ -687,7 +786,7 @@ async function run(win,seedUsage){
       for(const i of [0,3])model.cards[i].completedAt=new Date(Date.now()-(i===0?12:3)*86400000).toISOString();
       model.taskEdges=[{from:'c0',to:'c1',kind:'dependency',label:''},{from:'c1',to:'c2',kind:'dependency',label:''},{from:'c3',to:'c4',kind:'dependency',label:'接口交付'}];
       const main=current().main;
-      model.chains=[{id:main,name:'主任务链',space:spaceId,parent:null,order:['c0','c1','c2']},
+      model.chains=[...model.spaces.filter(s=>s.id!==spaceId).map(s=>({id:s.main,name:'主任务链',parent:null,space:s.id,order:[]})),{id:main,name:'主任务链',space:spaceId,parent:null,order:['c0','c1','c2']},
         {id:'delivery',name:'研发交付',space:spaceId,parent:'c1',order:['c3','c4','c5']},
         {id:'modules',name:'模块实现',space:spaceId,parent:'c4',order:['c6','c7','c8']}];
       render();
@@ -705,6 +804,8 @@ async function run(win,seedUsage){
     assert.deepEqual(await evaluate("taskGraph.get('c4').counts"),{'未开始':0,'推进中':1,'阻塞':1,'已完成':1});
     await capture('项目聚焦');
     await click('people');await capture('成员信息管理');
+    await openProfile(await evaluate('model.people[0].id'));await capture('个人档案');await click('people');
+    await evaluate("board.querySelector('th[data-column=note]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:540,clientY:290}))");await capture('表头菜单');await evaluate("board.querySelector('#column-menu').hidePopover()");
     await click('usage');await evaluate("loadUsage('7d')");
     await capture('智能体用量');
     await evaluate(`(()=>{
@@ -729,11 +830,21 @@ async function run(win,seedUsage){
     assert.equal(await evaluate("board.querySelector('[data-id=integration][data-act=skill-profile]').closest('.work-tree-row').dataset.depth"),'1');
     await capture('成员工作台');
     await evaluate("board.querySelector('#work-person').click()");await photoLoaded('#work-roster');await capture('工作台成员选择');
-    await evaluate("board.querySelector('#work-roster').hidePopover()");await click('skills');
+    await evaluate("board.querySelector('#work-roster').hidePopover()");await click('atlas-skills');await click('plain-skills');
     await click('skill-open','arch');
     await click('skill-fit');
     await capture('团队技能树');
     await click('skill-open','design');await click('skill-fit');await capture('嵌套技能框');
+    await click('atlas-skills');
+    assert.ok(await evaluate(`(()=>{const tier=id=>Number(board.querySelector('[data-skill-pin="'+id+'"]').dataset.tier);
+      return tier('research')<tier('arch')&&tier('arch')===tier('review')&&tier('arch')<tier('test')&&board.querySelectorAll('.forest-links .skill-flow').length===3})()`));
+    await capture('技能树超级可视化');
+    await click('graph-chat');await evaluate("dialog.querySelector('[data-suggest]').click()");
+    assert.ok(await evaluate("dialog.querySelector('#graph-input').value.includes('技能')"));
+    await capture('技能树智能体');await evaluate("dialog.close()");
+    await click('atlas-projects');await capture('项目超级可视化');
+    await click('plain-projects');await capture('项目总览编辑画布');
+    await click('atlas-skills');await click('plain-skills');
     win.setContentSize(805,700);await waitFrame();
     await click('skill-fit');
     assert.ok(await headingFits(),'Narrow skill header');

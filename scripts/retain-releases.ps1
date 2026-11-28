@@ -1,8 +1,9 @@
-param([Parameter(Mandatory)][string]$Version)
+param([Parameter(Mandatory)][string]$Version, [string]$Supersedes)
 $ErrorActionPreference = 'Stop'
 $release = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../release')).Path
 $dirs = @(Get-ChildItem -LiteralPath $release -Directory | Where-Object { $_.Name -match '^windows-\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Name.Substring(8) } -Descending)
-if (!$dirs.Count -or $dirs[0].Name -ne "windows-$Version") { throw 'Expected the new package to be the newest version.' }
+$candidates = @($dirs | Where-Object { $_.Name -ne "windows-$Supersedes" })
+if (!$candidates.Count -or $candidates[0].Name -ne "windows-$Version") { throw 'Expected the new package to be the newest version.' }
 function Assert-ReleaseChild($item) {
     $target = (Resolve-Path -LiteralPath $item.FullName).Path
     if ([IO.Path]::GetDirectoryName($target) -ne $release -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -17,7 +18,7 @@ foreach ($dir in $dirs) {
     $zip = Get-Item -LiteralPath (Join-Path $release $archiveName)
     Assert-ReleaseChild $dir
     Assert-ReleaseChild $zip
-    if ($dir -in @($dirs | Select-Object -First 2)) { continue }
+    if ($dir -in @($candidates | Select-Object -First 2)) { continue }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
     try {
         $manifest = @{}
