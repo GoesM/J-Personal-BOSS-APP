@@ -119,6 +119,15 @@ function launch(){
         return {ok:true,value:report(library.db,library.active,args.range)};
       }
       library.scope(args,true);
+      if(op==='archive-extract'){
+        const {validateExtractionSource,extractArchiveMaterial}=require('./archive-agent.cjs');
+        validateExtractionSource(library.state().model.archive,args);
+        archiveRequest++;archiveDraft=null;
+        const material=await track(path.join(library.dir,filename),library.active,op,api.credentials(),
+          config=>extractArchiveMaterial(config,args));
+        library.scope(args,true);
+        return {ok:true,value:material};
+      }
       if(op==='archive-turn'){
         const request=++archiveRequest;archiveDraft=null;
         const model=library.state().model;
@@ -176,7 +185,7 @@ function launch(){
       });
       library.scope(args,true);
       return {ok:true,value};
-    }catch(err){return {ok:false,error:err.message}}
+    }catch(err){return {ok:false,error:err.message,code:err.code}}
   });
   sync('library:update',(op,args)=>{
     if(!library||choosing)throw Error('请先完成数据目录选择。');

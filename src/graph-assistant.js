@@ -1,13 +1,15 @@
 'use strict';
 const assistantSessions=new Map();
-function openGraphAssistant(member=false,fresh=false){
-  const skill=view==='skills'||view==='atlas-skills',area=skill?'skill':'task';
-  const root=skill?(view==='skills'?skillLevel:null):(view==='task-canvas'?spaceId:null);
-  const focus=!skill&&view==='task-canvas'?taskLevel:null;
-  const title=member?'成员信息智能体':focus?findCard(focus).name:skill?(root?model.skills[root].name:'团队技能树'):(root?projectDirs.path(root).map(p=>p.name).join(' › '):'项目总览');
-  const p=startPanel(member?'member-chat':'graph');
-  const key=JSON.stringify([p.scope.token,p.scope.active,member?'member':area,root,focus]);
-  const chat=(!fresh&&assistantSessions.get(key))||{history:[],images:[],files:[],originals:[],lines:[],review:null,draft:''};
+function openGraphAssistant(member=false,fresh=false,contextScope=null){
+  const area=contextScope?.area??(view==='skills'||view==='atlas-skills'?'skill':'task'),skill=area==='skill';
+  const root=contextScope?contextScope.root:skill?(view==='skills'?skillLevel:null):(view==='task-canvas'?spaceId:null);
+  const focus=contextScope?contextScope.focus:(!skill&&view==='task-canvas'?taskLevel:null);
+  const paneKey=member?'member-chat':JSON.stringify(['graph',area,root,focus]);
+  if(!fresh&&resumeAgentPane(paneKey))return;
+  const title=member?'成员信息智能体':focus?(findCard(focus)?.name||'原任务已移除'):skill?(root?(model.skills[root]?.name||'原技能已移除'):'团队技能树'):(root?(projectDirs.path(root).map(p=>p.name).join(' › ')||'原任务链已移除'):'项目总览');
+  const p=startPanel(member?'member-chat':'graph',paneKey);
+  const key=JSON.stringify([p.scope.token,p.scope.active,paneKey]);
+  const chat=(!fresh&&assistantSessions.get(key))||{history:[],images:[],files:[],originals:[],lines:[],review:null,draft:'',queued:[]};
   assistantSessions.delete(key);assistantSessions.set(key,chat);
   if(assistantSessions.size>4)assistantSessions.delete(assistantSessions.keys().next().value);
   const originals=chat.originals;
@@ -23,18 +25,18 @@ function openGraphAssistant(member=false,fresh=false){
     ['从材料拆任务','我想从材料中拆出任务、负责人和依赖，请先和我核对方案。']
   ];
   const starters=!member?'<div class="graph-start"><strong>'+(skill?'梳理技能路径与团队覆盖情况':'梳理任务依赖与分工')+'</strong><div>'+suggestions.map(([name],i)=>'<button type="button" data-suggest="'+i+'">'+h(name)+'</button>').join('')+'</div></div>':'';
-  const context=!member?'<div class="chat-context"><span class="agent-symbol">'+uiIcon('sparkle')+'</span><div><strong>'+h(title)+'</strong><small>'+h(teamName())+' · 当前画布</small></div></div>':'<small>当前会话</small>';
+  const context='<div class="chat-context"><span class="agent-symbol">'+uiIcon('sparkle')+'</span><div><strong>'+h(member?teamName():title)+'</strong><small>'+h(member?'成员信息':teamName())+'</small></div></div>';
   pane(member?title:role,'<div class="graph-chat'+(member?'':' canvas-chat')+'"><div class="chat-session">'+context+'<button type="button" id="chat-new">新对话</button></div>'+starters+
     '<div class="graph-log" aria-live="polite"></div><div class="graph-review" hidden></div><div class="chat-compose">'+
     '<textarea id="graph-input" rows="3" placeholder="'+(member?'输入整理或填表要求，或先讨论你有哪些材料…':skill?'描述想梳理的技能、人员或学习顺序…':'描述项目目标、已有分工或遇到的问题…')+'"></textarea>'+
     attachmentInput('graph-files')+
     '<div class="tools chat-submit"><small>Enter 发送 · Shift+Enter 换行</small><button type="button" id="graph-send" class="primary">发送</button></div></div>'+
     '<small class="chat-disclosure">发送时会提交会话和附件，以及'+(member?'团队栏目和成员姓名':'当前范围的卡片与成员姓名')+'。图片和原始文件需模型服务支持。</small></div>');
-  const active=()=>panel===p&&dialog.open&&session.active===p.scope.active&&session.token===p.scope.token;
-  const q=id=>dialog.querySelector(id),input=q('#graph-input'),log=q('.graph-log'),review=q('.graph-review');
-  const tray=bindAttachments('graph-files'),attachments=tray.items;
+  const active=()=>sameAgentTeam(p);
+  const q=id=>agentPane.querySelector(id),input=q('#graph-input'),log=q('.graph-log'),review=q('.graph-review');
+  const tray=bindAttachments('graph-files',{initial:chat.queued,onChange:items=>{chat.queued=[...items]}}),attachments=tray.items;
   function line(label,body){
-    const node=document.createElement('p');node.dataset.speaker=label==='你'?'user':'assistant';const heading=document.createElement('b');heading.textContent=label+'　';node.append(heading,document.createTextNode(body));log.append(node);log.scrollTop=log.scrollHeight;return node;
+    const node=document.createElement('p');node.dataset.speaker=label==='你'?'user':'assistant';const heading=document.createElement('b');heading.textContent=label+'　';node.append(heading,document.createTextNode(body));log.append(node);scrollAgentConversation(log);return node;
   }
   function remember(label,body){chat.lines.push([label,body]);return line(label,body)}
   for(const [label,body] of chat.lines)line(label,body);
@@ -47,14 +49,15 @@ function openGraphAssistant(member=false,fresh=false){
     };
   }
   input.value=chat.draft;
-  q('#chat-new').onclick=()=>{if(!p.busy)openGraphAssistant(member,true)};
-  function syncState(){
-    const r=window.leader.state();if(!r.ok)throw Error(r.error);
-    if(r.value.token!==p.scope.token||r.value.active!==p.scope.active)throw Error('团队已切换，请重新打开梳理智能体。');
-    model=r.value.model;session=r.value;p.scope=identity();
-    if(skillLevel&&!model.skills[skillLevel])skillLevel=null;
-    if(view==='task-canvas')reconcileTaskNavigation();render();
-  }
+  q('#chat-new').onclick=()=>{if(!p.busy)openGraphAssistant(member,true,{area,root,focus})};
+  p.onWorkspaceChange=()=>{
+    if(!active()||p.scope.revision===session.revision)return;
+    p.scope=identity();
+    if(!review.hidden){
+      chat.review=null;p.pending=null;review.hidden=true;review.replaceChildren();
+      message('团队资料已更新，请再次发送要求以核对最新方案。');
+    }
+  };
   async function send(){
     if(p.busy||(!input.value.trim()&&!attachments.length))return;
     chat.review=null;p.pending=null;review.hidden=true;review.replaceChildren();p.busy=true;q('#graph-send').disabled=true;
@@ -65,7 +68,7 @@ function openGraphAssistant(member=false,fresh=false){
     input.value='';input.style.height='';input.readOnly=true;
     message('正在读取材料…');
     try{
-      syncState();
+      p.onWorkspaceChange();const scope={...p.scope};
       if(member&&[...originals,...sent].reduce((n,f)=>n+f.size,0)>48*1024*1024)throw Error('本次对话材料较多，请开启新对话后分批处理。');
       const {docs,images,files:native}=await readMaterials(sent);
       if(!active())return;
@@ -73,14 +76,15 @@ function openGraphAssistant(member=false,fresh=false){
       const user={role:'user',text,documents:docs,attachments:sent.map(f=>f.name),imageNumbers:images.map((_,i)=>chat.images.length+i+1),fileNumbers:native.map((_,i)=>chat.files.length+i+1)};
       const dialogue=[...chat.history,user],allImages=[...chat.images,...images];
       message(member?'正在整理成员信息…':'正在梳理当前画布…');
-      const result=await api(member?'member-talk':'graph-turn',{...p.scope,area,root,focus,dialogue,images:allImages,files:[...chat.files,...native]});
+      const result=await api(member?'member-talk':'graph-turn',{...scope,area,root,focus,dialogue,images:allImages,files:[...chat.files,...native]});
       if(!active())return;
+      if(scope.revision!==session.revision)throw Error('回复期间团队资料已更新，请重新发送。');
       if(member)originals.push(...attachments);
       chat.images=allImages;chat.files.push(...native);chat.history=[...dialogue,{role:'assistant',reply:result.reply,ops:result.ops,intent:result.intent,instructions:result.instructions,ids:result.ids}];p.pending=result.plan;
       chat.lines.push(['你',posted]);remember('智能体',result.reply);chat.draft='';
-      input.value='';tray.clear();message('');
-      chat.review={result,revision:p.scope.revision};drawReview(result);
-    }catch(err){if(active()){node.remove();if(startersBox)startersBox.hidden=chat.lines.length>0;input.value=text;message(err.message)}}finally{p.busy=false;if(active()){q('#graph-send').disabled=false;input.readOnly=false;input.focus()}}
+      input.value='';tray.clear();chat.queued=[];message('');
+      chat.review={result,revision:scope.revision};drawReview(result);
+    }catch(err){if(active()){node.remove();if(startersBox)startersBox.hidden=chat.lines.length>0;input.value=text;message(err.message)}}finally{p.busy=false;if(active()){q('#graph-send').disabled=false;input.readOnly=false}}
   }
   function drawReview(result){
       p.pending=result.plan;
@@ -101,9 +105,21 @@ function openGraphAssistant(member=false,fresh=false){
         q('#graph-apply').onclick=async()=>{
           if(!p.pending||p.busy)return;p.busy=true;
           try{
-            await api('graph-apply',{...p.scope,plan:p.pending});if(!active())return;
-            syncState();review.hidden=true;p.pending=null;chat.review=null;chat.history.push({role:'user',text:'上份方案已确认并写入，请以最新画布为准'});
-            remember('画布','已保存修改。');message('');
+            const scope={...p.scope};
+            if(chat.review?.revision!==session.revision)throw Error('团队资料已变更。');
+            await api('graph-apply',{...scope,plan:p.pending});
+            if(!archiveScopeMatches(scope))return;
+            const state=window.leader.state();
+            if(!state.ok)throw Error(state.error);
+            session=state.value;model=session.model;
+            if(skillLevel&&!model.skills[skillLevel])skillLevel=null;
+            if(view==='task-canvas')reconcileTaskNavigation();
+            chat.review=null;chat.history.push({role:'user',text:'上份方案已确认并写入，请以最新画布为准'});
+            if(active()){
+              p.scope=identity();review.hidden=true;p.pending=null;
+              remember('画布','已保存修改。');message('');
+            }
+            refreshWorkspaceAfterAgentWrite();
           }catch(err){if(active()){p.pending=null;chat.review=null;review.hidden=true;message(err.message+' 请发送要求重新生成方案。')}}finally{p.busy=false}
         };
       }

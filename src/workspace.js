@@ -16,6 +16,9 @@ document.addEventListener('input',e=>{
 });
 function applyState(s,preferred){
   if(dialog.open)dialog.close();
+  if(s.active!==session.active||s.token!==session.token){
+    dismissAgentPane();assistantSessions.clear();
+  }
   resetMemberAvatars();
   archiveTab='home';recordQuery='';recordFolder=null;
   usageTicket++;usageData=null;usageError='';
@@ -26,6 +29,14 @@ function applyState(s,preferred){
   render();
 }
 function fail(text){window.alert(text)}
+function refreshWorkspaceAfterAgentWrite(){
+  // Preserve unsaved fields on the left while an assistant finishes on the right.
+  if(board.querySelector('#profile-form,.api-page,.member-grid :focus')){
+    panel?.onWorkspaceChange?.();
+    return;
+  }
+  render();
+}
 function save(avatarChange){
   const args={...identity(),model};
   if(avatarChange)args.avatarChange=avatarChange;
@@ -44,6 +55,7 @@ function save(avatarChange){
     else delete person.avatarVersion;
     forgetMemberAvatar(person.id);
   }
+  panel?.onWorkspaceChange?.();
 }
 function mutate(op,extra,preferred){
   const r=window.leader.update(op,{...identity(),...extra});

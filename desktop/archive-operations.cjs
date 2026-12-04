@@ -135,7 +135,7 @@ function applyOperations(archive,plan,indices){
     const impact=createHash('sha256').update(JSON.stringify([beforeRow,changes,removed])).digest('hex');
     if(plan.impacts&&plan.impacts[index]!==impact)throw Error('勾选的步骤改变了原预览中的影响范围。请勾选相关前置步骤，或调整要求后重新预览。');
     impacts.push(impact);
-    reviews.push({title:verb+labels[kind]+(row?.name?' · '+row.name:''),detail:changes.join('\n'),sources:step.sources,uploads:[...uploads],destructive});
+    reviews.push({kind,title:verb+labels[kind]+(row?.name?' · '+row.name:''),detail:changes.join('\n'),sources:step.sources,uploads:[...uploads],destructive});
   }
   const normalized=checkedArchive(a,plan.people);
   const kept=new Set(normalized.files.map(f=>f.id));

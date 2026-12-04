@@ -116,7 +116,7 @@ function pasteDirectoryEntries(dest){
 }
 function entryKeyboard(e){
   const target=e.target instanceof Element?e.target:document.activeElement;
-  if(!['project-board','skills'].includes(view)||dialog.open||e.isComposing||target?.closest('input,textarea,select,[contenteditable=true],.side'))return;
+  if(!['project-board','skills'].includes(view)||dialog.open||e.isComposing||target?.closest('input,textarea,select,[contenteditable=true],.side,#agent-dock,#agent-dock-reopen'))return;
   if(!entrySelection.size&&!target?.closest('.directory-port,.skill-surface'))return;
   if(!entrySelection.size&&target?.closest('[data-task],[data-vertex]'))return;
   const key=e.key.toLowerCase(),kind=boardKind();

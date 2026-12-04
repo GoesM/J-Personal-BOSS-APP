@@ -31,4 +31,12 @@
 .archive-proposal.is-destructive summary{color:#9a403a}
 .archive-review .archive-proposal>summary label{display:inline-flex;align-items:center;gap:6px}
 .archive-review .archive-proposal p{max-height:13em;overflow:auto}
+.archive-batch-progress{display:grid;gap:7px;min-width:0;padding:9px 12px;color:#514267;background:#f4f1fa;border-radius:8px;font-size:13px}
+.archive-batch-progress[hidden]{display:none}
+.archive-batch-progress span{overflow-wrap:anywhere}
+.archive-batch-progress progress{width:100%;height:5px;accent-color:#7564ad;border:0;border-radius:4px;overflow:hidden}
+.archive-batch-progress progress::-webkit-progress-bar{background:#e3ddee}
+.archive-batch-progress progress::-webkit-progress-value{background:#7564ad}
+.archive-review-group{margin:12px 0}
+.archive-review-group h3{margin:0;padding:4px 8px;border-left:3px solid #b5a4d1;background:#f4f1f9;color:#554369;font-size:13px}
 @media(max-width:640px){.archive-choice{grid-template-columns:minmax(0,1fr)}}

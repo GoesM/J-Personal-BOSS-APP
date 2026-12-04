@@ -32,6 +32,7 @@ const ImageForms=(()=>{
     const canvas=host.querySelector('canvas'),who=host.querySelector('.image-person'),which=host.querySelector('.image-field');
     const fieldAt=()=>panel.file.fields[Number(which.value)];
     function redraw(){
+      if(!validPanel(panel))return;
       const record=records()[panel.ids.indexOf(who.value)];
       paint(canvas,panel.file,exportKeys().map(k=>record?.[k]||''),Number(which.value));
     }

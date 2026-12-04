@@ -84,8 +84,8 @@ function openColumnMenu(th,x,y){
   menu.querySelector('button:not(:disabled)').focus({preventScroll:true});
 }
 function restoreColumns(key,layout,names){
-  const p=startPanel('restore-columns'),selected=new Set();
-  pane('恢复隐藏列','<input type="search" id="column-search" aria-label="搜索隐藏列" placeholder="搜索列名称"><div class="restore-list"></div>',
+  const p=startMemberDialog(),selected=new Set();
+  memberDialog('恢复隐藏列','<input type="search" id="column-search" aria-label="搜索隐藏列" placeholder="搜索列名称"><div class="restore-list"></div>',
     memberBtn('dismiss','取消')+'<button type="button" id="restore-selected" class="primary" disabled>恢复所选列</button>');
   const search=dialog.querySelector('#column-search'),list=dialog.querySelector('.restore-list'),apply=dialog.querySelector('#restore-selected');
   function filter(){
@@ -95,8 +95,8 @@ function restoreColumns(key,layout,names){
   }
   list.onchange=e=>{if(e.target.checked)selected.add(e.target.value);else selected.delete(e.target.value);
     apply.disabled=!selected.size;apply.textContent=selected.size?'恢复所选列（'+selected.size+'）':'恢复所选列'};
-  apply.onclick=()=>{if(!selected.size||!validPanel(p))return;
-    layout.hidden=layout.hidden.filter(id=>!selected.has(id));dialog.close();panel=null;saveGridLayout(layout,key)};
+  apply.onclick=()=>{if(!selected.size||!validMemberDialog(p))return;
+    layout.hidden=layout.hidden.filter(id=>!selected.has(id));dialog.close();saveGridLayout(layout,key)};
   search.oninput=filter;filter();search.focus();
 }
 document.addEventListener('contextmenu',e=>{

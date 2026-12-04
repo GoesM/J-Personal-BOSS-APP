@@ -2,8 +2,8 @@
 function attachmentInput(id,multiple=true){
   return '<div class="attachment-tray"><label class="attachment-pick"><span>＋ 添加附件</span><small>可拖入文件或粘贴截图</small><input type="file" id="'+id+'" '+(multiple?'multiple':'')+'></label><div class="attachment-list"></div></div>';
 }
-function bindAttachments(id,{single=false,initial=[],onChange=()=>{}}={}){
-  const fileInput=dialog.querySelector('#'+id),tray=fileInput.closest('.attachment-tray'),items=[...initial],list=tray.querySelector('.attachment-list');
+function bindAttachments(id,{single=false,initial=[],onChange=()=>{},limits=()=>({count:8,megabytes:24})}={}){
+  const fileInput=agentPane.querySelector('#'+id),tray=fileInput.closest('.attachment-tray'),items=[...initial],list=tray.querySelector('.attachment-list');
   function paint(){
     list.replaceChildren();
     items.forEach((file,i)=>{
@@ -14,7 +14,10 @@ function bindAttachments(id,{single=false,initial=[],onChange=()=>{}}={}){
   function add(files){
     if(panel?.busy||!files.length)return;
     const next=single?[files[0]]:[...items,...files];
-    if(next.length>8||next.some(f=>f.size>12*1024**2)||next.reduce((sum,f)=>sum+f.size,0)>24*1024**2){message('每次最多 8 个附件，每个最多 12 MB，合计最多 24 MB。');return}
+    const {count,megabytes}=limits();
+    if(next.length>count||next.some(f=>f.size>12*1024**2)||next.reduce((sum,f)=>sum+f.size,0)>megabytes*1024**2){
+      message('每次最多 '+count+' 个附件，每个最多 12 MiB，合计最多 '+megabytes+' MiB。');return;
+    }
     items.splice(0,items.length,...next);paint();onChange(items);
   }
   fileInput.onchange=()=>{add([...fileInput.files]);fileInput.value=''};

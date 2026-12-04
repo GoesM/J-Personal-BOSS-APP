@@ -2,7 +2,7 @@
 let usageRange='24h', usageMetric='tokens', usageData=null, usageError='', usageTicket=0;
 const rangeLabels={'24h':'近 24 小时','7d':'近 7 天','30d':'近 30 天'};
 const metricLabels={tokens:'Token',usd:'估算费用',calls:'调用次数'};
-const operationLabels={'archive-turn':'团队档案智能体','member-talk':'成员对话',transcribe:'读取成员材料',headers:'识别模板','image-layout':'定位图片填表区域','graph-turn':'画布梳理',test:'连接测试',extract:'整理档案',map:'模板匹配'};
+const operationLabels={'archive-turn':'团队档案智能体','archive-extract':'识别档案材料','member-talk':'成员对话',transcribe:'读取成员材料',headers:'识别模板','image-layout':'定位图片填表区域','graph-turn':'画布梳理',test:'连接测试',extract:'整理档案',map:'模板匹配'};
 const money=value=>value===0?'$0':'$'+value.toLocaleString('en-US',{maximumFractionDigits:8});
 const measure=(metric,value)=>metric==='usd'?money(value):value.toLocaleString('zh-CN');
 function bucketLabel(at){

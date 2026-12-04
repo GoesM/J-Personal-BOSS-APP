@@ -56,22 +56,57 @@ function settingsFile(file,vault){
     credentials(){const s=read();if(!s.secret)throw Error('请先在 API 设置中保存密钥。');return {...publicPart(s),key:vault.decryptString(Buffer.from(s.secret,'base64'))}}
   };
 }
-async function complete(config,system,payload,send=fetch,images=[],files=[]){
+async function complete(config,system,payload,send=fetch,images=[],files=[],{attachmentNames=[]}={}){
   if(!Array.isArray(files)||files.length>8||files.some(f=>!f||typeof f.filename!=='string'||typeof f.file_data!=='string'||!/^data:[^,]*;base64,/.test(f.file_data))||files.reduce((n,f)=>n+f.file_data.length,0)>34e6)throw Error('文件过大或格式无法传输，请分批发送。');
   if(!Array.isArray(images)||images.length>8||images.some(x=>typeof x!=='string'||x.length>6e6||!/^data:image\/(jpeg|png|webp);base64,/.test(x)))throw Error('图片附件无效，请分批发送。');
-  let data;
+  const modelError=(code,detail)=>Object.assign(new Error('模型「'+config.model+'」'+detail),{code});
+  const signal=AbortSignal.timeout(90000);
+  function transportError(err){
+    if(signal.aborted||err?.name==='TimeoutError'||err?.name==='AbortError')return modelError('timeout','请求超时。请稍后重试或检查服务状态。');
+    return modelError('network','连接中断。请检查网络和 API 设置中的服务地址后重试。');
+  }
+  let response,data;
   try {
-    const response=await send(config.base+'/chat/completions',{method:'POST',redirect:'error',
-    signal:AbortSignal.timeout(90000),headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},
-    body:JSON.stringify({model:config.model,messages:[{role:'system',content:system},{role:'user',content:images.length||files.length?[{type:'text',text:JSON.stringify(payload)},...images.map(url=>({type:'image_url',image_url:{url}})),...files.map(file=>({type:'file',file}))]:JSON.stringify(payload)}],
-      response_format:{type:'json_object'},max_tokens:8192})});
-    if(!response.ok&&(images.length||files.length)&&[400,415,422].includes(response.status))throw Error('服务未接受这组附件，请改用支持相应图片或文件输入和 JSON 输出的模型，或转换附件后重试。');
-    if(!response.ok)throw Error('模型服务返回 HTTP '+response.status+'。请检查地址、密钥、余额及模型权限。');
-    data=await response.json();
+    try{
+      response=await send(config.base+'/chat/completions',{method:'POST',redirect:'error',signal,
+        headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},
+        body:JSON.stringify({model:config.model,messages:[{role:'system',content:system},{role:'user',content:images.length||files.length?[{type:'text',text:JSON.stringify(payload)},...images.map(url=>({type:'image_url',image_url:{url}})),...files.map(file=>({type:'file',file}))]:JSON.stringify(payload)}],
+          response_format:{type:'json_object'},max_tokens:8192})});
+    }catch(err){throw transportError(err)}
+    try{data=await response.json()}catch(err){
+      if(signal.aborted||err?.name==='TimeoutError'||err?.name==='AbortError')throw transportError(err);
+      if(response.ok){
+        if(err instanceof TypeError)throw transportError(err);
+        throw modelError('invalid_response','服务返回了无法解析的响应。请核对 Chat Completions 服务地址。');
+      }
+    }
+    if(!response.ok){
+      const status=response.status,code=data?.error?.code;
+      if(code==='context_length_exceeded')throw modelError('context_length','输入超过服务的上下文容量（HTTP '+status+'）。请减少选材或缩短会话后重试。');
+      if(code==='content_filter'||code==='content_policy_violation')throw modelError('content_filter','请求被服务的内容过滤规则拦截（HTTP '+status+'）。请核对请求内容。');
+      if((images.length||files.length)&&[400,415,422].includes(status)){
+        const names=[...new Set([...attachmentNames,...files.map(f=>f.filename)].filter(Boolean))];
+        const list=names.length?'，本次材料包括'+names.map(n=>'「'+path.basename(n)+'」').join('、'):'';
+        throw modelError('attachment_rejected','服务拒绝了含附件的请求（HTTP '+status+'）'+list+'。请检查模型是否同时支持本次附件类型和 JSON 输出。');
+      }
+      const hint=[401,403].includes(status)?'请检查密钥和模型权限。':status===429?'请检查调用频率及服务额度。':status>=500?'请稍后重试或检查模型服务状态。':'请核对服务地址、所选模型及请求格式。';
+      throw modelError('http','服务返回 HTTP '+status+'。'+hint);
+    }
   } finally {config.recordUsage?.(data?.usage)}
-  const choice=data?.choices?.[0];
-  if(choice?.finish_reason!=='stop')throw Error('模型输出未完成，请缩短材料后重试。');
-  try{return JSON.parse(choice.message.content)}catch{throw Error('模型未返回有效 JSON，请重试或调整模型设置。')}
+  const choice=data?.choices?.[0],reason=choice?.finish_reason;
+  if(reason==='content_filter')throw modelError('content_filter','回复被服务的内容过滤规则拦截（content_filter）。请核对本次请求。');
+  if(choice?.message?.refusal)throw modelError('refusal','明确拒绝了本次请求（refusal）。请核对任务描述。');
+  if(reason==='length')throw modelError('output_length','的回复达到长度上限（length），结果不完整。请减少本轮生成的条目数或要求更简短的结果后重试。');
+  if(!reason)throw modelError('missing_finish_reason','服务未返回结束标记 finish_reason。请检查接口是否兼容 Chat Completions。');
+  if(reason!=='stop'){
+    const marker=typeof reason==='string'&&/^[a-z][a-z0-9_]{0,39}$/.test(reason)?'（'+reason+'）':'';
+    throw modelError('unexpected_finish_reason','返回了不支持的结束标记'+marker+'。请检查服务的 Chat Completions 兼容性。');
+  }
+  try{
+    const result=JSON.parse(choice.message.content);
+    if(!result||typeof result!=='object'||Array.isArray(result))throw Error();
+    return result;
+  }catch{throw modelError('invalid_output','已结束回复，但未返回有效的 JSON 对象。请重试，或选择支持 JSON 输出的模型。')}
 }
 function schema(model){
   return [{id:'name',name:'姓名'},{id:'gender',name:'性别'},{id:'status',name:'在队状态'},{id:'note',name:'备注'},...model.memberFields];
