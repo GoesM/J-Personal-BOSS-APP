@@ -15,6 +15,10 @@ async function run(win,seedUsage){
     const titles=await evaluate("Array.from(board.querySelectorAll('main header.page-heading h1'),el=>el.textContent)");
     assert.deepEqual(titles,[title]);
   };
+  const expectArchiveHome=async()=>{
+    await expectHeading('团队档案馆');
+    assert.equal(await evaluate("board.querySelector('.ar-tabs [aria-current=page]')?.dataset.id"),'home');
+  };
   async function expectExpandedHeader(group,parts){
     const result=await evaluate(`(()=>{
       const frame=board.querySelector(${JSON.stringify(group)});
@@ -101,11 +105,16 @@ async function run(win,seedUsage){
     f.requestSubmit();
   }`);
   await evaluate("window.alert=message=>{throw Error('Unexpected dialog: '+message)};window.smokeErrors=[];window.addEventListener('error',e=>smokeErrors.push(e.error?.stack||e.message))");
+  await expectHeading('小老板APP');
   await click('choose-dir');
   for(let i=0;i<100 && !(await evaluate('Boolean(session.dir)'));i++)await new Promise(r=>setTimeout(r,50));
   assert.ok(await evaluate('session.dir'));
+  await expectHeading('团队管理');
   await click('team-create');await submit('验收甲');
+  await expectArchiveHome();
   const first=await evaluate('session.active');
+  await require('./archive-smoke.cjs').run(evaluate,waitFor);
+  await require('./archive-media-smoke.cjs').run(evaluate,waitFor);
   await click('people');await expectHeading('成员信息管理');
   const picker=await evaluate(`(async()=>{
     const original=api;
@@ -156,7 +165,7 @@ async function run(win,seedUsage){
   await click('usage');
   await evaluate("loadUsage('24h')");
   await expectHeading('智能体用量');
-  assert.ok(await evaluate("board.textContent.includes('这段时间还没有调用')"));
+  assert.ok(await evaluate("usageData.recent.length===2 && usageData.recent.every(r=>r.operation==='archive-turn') && board.textContent.includes('团队档案智能体')"));
   seedUsage();
   await evaluate("loadUsage('7d')");
   assert.equal(await evaluate('usageData.buckets.length'),7);
@@ -876,8 +885,10 @@ async function run(win,seedUsage){
   await click('manage-teams');await expectHeading('团队管理');await click('team-create');await submit('验收乙');
   await click('people');
   assert.equal(await evaluate('model.people.length+model.cards.length+model.spaces.length'),0);
+  assert.equal(await evaluate('teamArchive().entries.length+teamArchive().photos.length+teamArchive().intros.length'),0);
   await click('usage');await evaluate("loadUsage('30d')");
   assert.equal(await evaluate('usageData.recent.length'),0);
+  assert.ok(await evaluate("board.textContent.includes('这段时间还没有调用')"));
   await click('people');
   assert.equal(await evaluate('model.memberFields.length'),0);
   assert.ok(!(await evaluate("board.textContent.includes('成员甲')")));
@@ -886,6 +897,8 @@ async function run(win,seedUsage){
   await click('manage-teams');await click('team-rename');await submit('团队乙');
   const second=await evaluate('session.active');
   await click('team-select',first);
+  await expectArchiveHome();
+  await click('space',project);
   await expectTaskCanvas('项目甲');
   await expectProjectProgress('推进中',{'已完成':1,'推进中':1});
   assert.equal(await evaluate('model.spaces.length'),2);
@@ -902,6 +915,8 @@ async function run(win,seedUsage){
   await evaluate('chooseDirectory()');
   assert.equal(await evaluate('session.active'),first);
   assert.equal(await evaluate('model.cards[0].name'),'任务甲');
+  await expectArchiveHome();
+  await click('space',project);
   await expectTaskCanvas('项目甲');
   await photoLoaded('.tc-person');
   assert.equal(await evaluate("board.querySelector('#canvas-people-mode').value"),'avatars');
@@ -1093,6 +1108,13 @@ async function run(win,seedUsage){
     assert.ok(await headingFits(),'Narrow project header');
   }
   assert.deepEqual(await evaluate('window.smokeErrors'),[],'Renderer raised an uncaught error');
+  await click('space',project);
+  assert.ok(await evaluate("!!board.querySelector('.tc-surface')"));
+  const loaded=require('node:events').once(win.webContents,'did-finish-load');
+  win.webContents.reload();
+  await loaded;
+  await expectArchiveHome();
+  assert.equal(await evaluate('session.active'),first);
 }
 module.exports={run};
 

@@ -1,0 +1,34 @@
+.archive-agent-options,.archive-agent-options>span,#archive-template-info{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.archive-agent-options label{display:inline-flex;align-items:center;gap:6px}
+.archive-agent-options [hidden],#archive-template-info[hidden]{display:none}
+.archive-template-pick{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;background:#fff}
+.archive-template-pick:focus-within{outline:2px solid #7359a4}
+.archive-template-pick input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+#archive-template-info:empty{display:none}
+.archive-source-picker{border-block:1px solid var(--line);padding:8px 0;max-height:210px;overflow:auto}
+.archive-source-picker summary,.archive-review summary{cursor:pointer;font-weight:600;color:#554369}
+.archive-source-picker .tools{margin:6px 0}
+.archive-choice{display:grid;grid-template-columns:minmax(180px,1fr) minmax(100px,.8fr);gap:3px 10px;padding:5px 4px;align-items:baseline}
+.archive-choice small,.archive-proposal small,.archive-review>small{color:#675d71}
+.archive-original{grid-column:1/-1;margin-left:22px;font-size:.9em}
+.archive-proposal{padding:9px 0;border-bottom:1px solid var(--line)}
+.archive-proposal p,.archive-review p{white-space:pre-wrap;overflow-wrap:anywhere}
+.archive-review .field{display:grid;gap:5px}
+.archive-review textarea{width:100%;resize:vertical}
+.archive-review #archive-doc-body{min-height:145px}
+.archive-review [data-value]{min-height:52px}
+.archive-review .tools{justify-content:flex-end}
+.archive-review .primary{margin-top:10px}
+.member-pane .archive-mode-hint{margin:0;color:#625570;font-size:12px}
+.archive-picker-tools{display:flex;align-items:center;gap:6px;margin:10px 0}
+.archive-picker-tools input{min-width:0;flex:1}
+.archive-pick-group{margin:0 0 8px}
+.archive-pick-group header{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:6px;background:#f3f1f7}
+.archive-pick-group header strong{font-size:13px;color:#564865}
+.archive-pick-group header button{border:0;background:transparent;color:#665487;padding:2px 5px;font-size:12px}
+.archive-source-picker [hidden]{display:none}
+.archive-choice label,.archive-choice small{min-width:0;overflow-wrap:anywhere}
+.archive-proposal.is-destructive summary{color:#9a403a}
+.archive-review .archive-proposal>summary label{display:inline-flex;align-items:center;gap:6px}
+.archive-review .archive-proposal p{max-height:13em;overflow:auto}
+@media(max-width:640px){.archive-choice{grid-template-columns:minmax(0,1fr)}}

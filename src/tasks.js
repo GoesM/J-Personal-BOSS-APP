@@ -139,7 +139,7 @@ function render(){
   taskGraph=model?new TaskGraph(model):null;
   if(view==='skills')skillIndex=new SkillHierarchy(model);
   const oldNav=board.querySelector('.module-nav'),navScroll=oldNav&&oldNav.dataset.team===session.active?oldNav.scrollTop:0;
-  refreshDirectoryIndexes();renderWorkspace();
+  refreshDirectoryIndexes();renderWorkspace();hydrateArchiveMedia();
   const nav=board.querySelector('.module-nav');if(nav){nav.dataset.team=session.active;nav.scrollTop=navScroll}
   if(view==='skills'){showSkillResults();layoutSkillFrames()}
   if(view==='task-canvas')applyTaskCamera();

@@ -3,10 +3,14 @@ const defaultTaskCamera=()=>({x:24,y:24,zoom:1});
 let taskLevel=null,taskOpen=new Set(),taskCamera=defaultTaskCamera(),taskTrail=[],taskAncestry=[];
 const taskViews=new Map();
 
-function enterProject(id,restore=true){
-  spaceId=id;view=id?'task-canvas':model?.spaces.some(item=>item.archivedAt)?'archives':'canvas';
+function resetTaskCanvas(){
+  spaceId=null;
   taskLevel=null;taskTrail=[];taskAncestry=[];taskViews.clear();taskOpen=new Set();taskCamera=defaultTaskCamera();
   clearTimeout(taskPan?.timer);taskPan=null;taskLinkStart=null;source=null;
+}
+function enterProject(id,restore=true){
+  resetTaskCanvas();
+  spaceId=id;view=id?'task-canvas':model?.spaces.some(item=>item.archivedAt)?'archives':'canvas';
   if(id&&restore)restoreTaskView(lastCanvasLevel('task'));
 }
 function restoreTaskView(level){

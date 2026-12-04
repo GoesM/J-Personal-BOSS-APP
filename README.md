@@ -2,10 +2,11 @@
 
 [小老板APP](https://github.com/GoesM/J-Personal-BOSS-APP) 是 J 人系列的团队管理工具，帮助负责人维护常用人员信息、给项目拆分任务并分工，随时从项目和人员两个角度查看进度。Windows 本地版支持多团队切换，团队各自维护项目、任务、成员和团队技能树。
 
-[v1.1 离线用户指南（HTML）](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.1/J-Personal-BOSS-APP-User-Guide.html)也随 Windows ZIP 提供，解压后可直接双击「用户指南.html」。
+[v1.2.3 离线用户指南（HTML）](https://github.com/GoesM/J-Personal-BOSS-APP/releases/download/v1.2.3/J-Personal-BOSS-APP-User-Guide.html)也随 Windows ZIP 提供，解压后可直接双击「用户指南.html」。
 
-## 三个工作入口
+## 团队工作区
 
+- **团队档案馆**：维护团队头像、多个版本的简介、相册与照片墙。按目录整理团队履历和原始材料，使用档案智能体整理团队档案，预览并确认修改；也可切换至只读写作，选材起草和导出文档。每次启动应用都会进入当前团队的档案馆首页，可直接查看该团队的全部照片墙。
 - **团队技能树**：每个顶层技能是一个主干。总览默认展示技能树枝与叶节点，可切换到原位编辑画布。
 - **项目与任务链**：总览以链节展示项目，箭头表示真实前置依赖。可进入单个项目管理或在总览编辑，任务卡支持直接修改截止日期。
 - **团队成员管理**：成员信息管理维护档案，成员工作台按当前分工汇总任务、完成记录和探索技能。

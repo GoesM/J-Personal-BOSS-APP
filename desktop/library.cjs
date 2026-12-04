@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {TaskGraph,TASK_STATES}=require('../src/task-graph.js');
 const {avatarTable,savePortraits,attachPortraitVersions,readPortraits}=require('./portraits.cjs');
+const archiveStore=require('./archive-store.cjs');
 
 const filename = 'J-Team-Leader.sqlite';
 function emptyTeam() {
@@ -151,6 +152,7 @@ class Library {
       else if(version!==8)throw Error('此文件的数据格式不受当前版本支持。');
       this.token=randomUUID();
       require('./usage.cjs').initializeUsage(this.db);
+      archiveStore.initializeArchive(this.db);
       const last=this.db.prepare("SELECT value FROM library_settings WHERE key='active'").get()?.value;
       this.active=this.list().find(t=>t.id===last)?.id || this.list()[0]?.id || null;
       this.state();
@@ -206,6 +208,7 @@ class Library {
       validate(model);
       separateLegacyProjectFolders(model);
       attachPortraitVersions(this.db,this.active,model.people);
+      model.archive=archiveStore.readArchive(this.db,this.active);
     }
     return {dir:this.dir,teams,active:this.active,token:this.token,revision:row?.revision||0,model};
   }
@@ -213,6 +216,24 @@ class Library {
     this.scope(args);
     if(!this.active)throw Error('请先选择团队。');
     return readPortraits(this.db,this.active,args.requests);
+  }
+  saveArchive(args,thumbnail){
+    return this.transact(()=>{
+      this.scope(args,true);
+      const team=this.row(this.active),people=JSON.parse(team.model).people;
+      const archive=archiveStore.writeArchive(this.db,team.id,args.archive,args.uploads??[],people,thumbnail);
+      this.db.prepare('UPDATE teams SET revision=revision+1 WHERE id=?').run(team.id);
+      return {revision:team.revision+1,archive};
+    });
+  }
+  readArchiveFile(args){
+    this.scope(args);return archiveStore.readFile(this.db,this.active,args.id);
+  }
+  archiveFileInfo(args){
+    this.scope(args);return archiveStore.readFileInfo(this.db,this.active,args.id);
+  }
+  archiveThumbnail(args){
+    this.scope(args);return archiveStore.readThumbnail(this.db,this.active,args.id);
   }
   scope(args,write=false){
     if(args.token!==this.token||args.active!==this.active)throw Error('数据目录或当前团队已切换，请刷新后重试。');
@@ -249,7 +270,10 @@ class Library {
         const portrait=savePortraits(this.db,this.active,prior.people,args.model.people,args.avatarChange,verifyImage);
         // Avatar versions are derived from the BLOB table and never written from a renderer snapshot.
         const people=args.model.people.map(({avatarVersion,...person})=>person);
-        this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify({...args.model,people}),this.active);
+        const {archive,...teamModel}=args.model;
+        const kept=new Set(people.map(p=>p.id));
+        archiveStore.clearMemberReferences(this.db,this.active,new Set(prior.people.filter(p=>!kept.has(p.id)).map(p=>p.id)));
+        this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify({...teamModel,people}),this.active);
         return {revision:args.revision+1,...portrait};
       }
       if(op==='create'||op==='rename'){

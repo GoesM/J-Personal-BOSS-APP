@@ -5,6 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {randomUUID}=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 const {Library,filename}=require('./library.cjs');
+const {fileName:validArchiveFileName,fileLimit}=require('./archive-store.cjs');
 const {track,report}=require('./usage.cjs');
 const smoke=process.argv.includes('--smoke-test');
 const testRoot=smoke?fs.mkdtempSync(path.join(os.tmpdir(),'leader-smoke-')):null;
@@ -64,6 +65,39 @@ function launch(){
     return {selected:id,missed};
   });
   sync('library:state',state);
+  const archiveThumbnail=bytes=>{
+    const image=nativeImage.createFromBuffer(Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength));
+    // Some platform decoders support only PNG/JPEG. Keep a valid original for Chromium.
+    if(image.isEmpty())return null;
+    const {width,height}=image.getSize();
+    const dimensions=width>=height?{width:Math.min(480,width)}:{height:Math.min(480,height)};
+    return image.resize(dimensions).toPNG();
+  };
+  ipcMain.handle('library:archive',async(e,op,args)=>{
+    try{
+      guard(e);
+      if(!library?.active||choosing)throw Error('请先选择数据目录和团队。');
+      library.scope(args);
+      if(op==='save'){
+        const result=library.saveArchive(args,archiveThumbnail);
+        return {ok:true,value:result};
+      }
+      if(op==='read')return {ok:true,value:library.readArchiveFile(args).bytes};
+      if(op==='thumbnail')return {ok:true,value:library.archiveThumbnail(args)};
+      if(op!=='download'&&op!=='downloadBytes')throw Error('未知团队档案操作。');
+      const file=op==='download'?library.archiveFileInfo(args):args;
+      if(!validArchiveFileName(file.name)||(op==='downloadBytes'&&(!(file.bytes instanceof Uint8Array)||file.bytes.byteLength>fileLimit)))throw Error('文件名或文件内容无效。');
+      const dest=smoke?{filePath:path.join(testRoot,file.name)}:await dialog.showSaveDialog(win,{defaultPath:file.name});
+      if(dest.canceled)return {ok:true,value:false};
+      library.scope(args);
+      const bytes=op==='download'?library.readArchiveFile(args).bytes:file.bytes;
+      const output=path.resolve(dest.filePath),dbfile=path.join(library.dir,filename);
+      if([dbfile,dbfile+'-wal',dbfile+'-shm',dbfile+'-journal'].some(f=>f.toLowerCase()===output.toLowerCase()))throw Error('请将文件导出到团队数据库以外的位置。');
+      const temp=output+'.'+randomUUID()+'.tmp';
+      try{fs.writeFileSync(temp,bytes,{flag:'wx'});fs.renameSync(temp,output)}finally{fs.rmSync(temp,{force:true})}
+      return {ok:true,value:true};
+    }catch(err){return {ok:false,error:err.message}}
+  });
   ipcMain.handle('library:avatars',(e,args)=>{
     try{
       guard(e);
@@ -72,7 +106,7 @@ function launch(){
     }catch(err){return {ok:false,error:err.message}}
   });
   const api=settingsFile(path.join(app.getPath('userData'),'member-api.json'),safeStorage);
-  let graphDraft=null,graphRequest=0;
+  let graphDraft=null,graphRequest=0,archiveDraft=null,archiveRequest=0;
   ipcMain.handle('members:agent',async(e,op,args={})=>{
     try{
       guard(e);
@@ -85,6 +119,30 @@ function launch(){
         return {ok:true,value:report(library.db,library.active,args.range)};
       }
       library.scope(args,true);
+      if(op==='archive-turn'){
+        const request=++archiveRequest;archiveDraft=null;
+        const model=library.state().model;
+        const result=await track(path.join(library.dir,filename),library.active,op,api.credentials(),
+          config=>require('./archive-agent.cjs').archiveTurn(config,model.archive,args,undefined,model.people));
+        library.scope(args,true);
+        if(request!==archiveRequest)throw Error('对话已更新，请重新生成。');
+        if(args.mode==='maintain'&&result.proposal){
+          archiveDraft={id:randomUUID(),token:args.token,active:args.active,revision:args.revision,proposal:result.proposal};
+        }
+        return {ok:true,value:{reply:result.reply,document:result.document,operations:result.operations,plan:archiveDraft?.id||null}};
+      }
+      if(op==='archive-apply'){
+        const draft=archiveDraft;
+        if(args.mode!=='maintain'||!draft||draft.id!==args.plan||draft.active!==args.active||draft.token!==args.token||draft.revision!==args.revision)
+          throw Error('档案方案已失效，请回到维护模式并重新核对。');
+        const current=library.state().model.archive;
+        const update=require('./archive-operations.cjs').confirmedArchive(current,draft.proposal,args.indices,args.uploads||[]);
+        const stored=library.saveArchive({...args,...update},archiveThumbnail);
+        archiveDraft=null;return {ok:true,value:stored};
+      }
+      if(op==='archive-compose'){
+        return {ok:true,value:require('./archive-documents.cjs').compose(args.format,args.title,args.body)};
+      }
       if(op==='graph-apply'){
         const draft=graphDraft;
         if(!draft||draft.id!==args.plan||draft.active!==args.active||draft.token!==args.token||draft.revision!==args.revision)throw Error('方案已失效，请根据最新画布重新生成。');
