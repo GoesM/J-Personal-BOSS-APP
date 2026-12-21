@@ -3,6 +3,7 @@ const {DirectoryIndex}=require('../src/directory-index.js');
 
 const fileLimit=64*1024*1024, batchLimit=2*fileLimit;
 const photoTypes=new Set(['image/jpeg','image/png','image/gif','image/webp']);
+const wallAspects=new Set(['original','1:1','4:3','3:4','16:9','9:16']);
 const emptyArchive=()=>({avatar:null,intros:[],defaultIntro:null,albums:[],photos:[],walls:[],homeWall:null,folders:[],entries:[],files:[]});
 
 function initializeArchive(db){
@@ -18,9 +19,27 @@ function initializeArchive(db){
 }
 function readArchive(db,team){
   const row=db.prepare('SELECT metadata FROM team_archive WHERE team=?').get(team);
-  return row?JSON.parse(row.metadata):emptyArchive();
+  if(!row)return emptyArchive();
+  const archive=JSON.parse(row.metadata);
+  for(const wall of archive.walls)Object.assign(wall,wallLayout(wall));
+  return archive;
 }
 function requireValue(ok,message){if(!ok)throw Error(message)}
+function checkedWallAspect(aspect){
+  requireValue(wallAspects.has(aspect),'照片墙展示比例无效。');
+  return aspect;
+}
+function wallLayout(wall){
+  requireValue(Array.isArray(wall.items),'照片墙内容无效。');
+  let aspect=wall.aspect;
+  if(aspect===undefined){
+    // The previous format stored an optional crop on each item. A missing crop
+    // meant original. Only an identical setting across the wall can be retained.
+    const ratios=new Set(wall.items.map(item=>checkedWallAspect(item?.aspect??'original')));
+    aspect=ratios.size===1?ratios.values().next().value:'original';
+  }
+  return {aspect:checkedWallAspect(aspect),items:wall.items.map(({aspect,...item})=>item)};
+}
 function identifier(id){return typeof id==='string'&&/^[\w-]{1,128}$/.test(id)}
 function textField(text,max){return typeof text==='string'&&text.length<=max}
 function fileName(name){
@@ -69,6 +88,7 @@ function checkedArchive(input,people){
       requireValue(item&&photos.has(item.photo)&&!included.has(item.photo)&&textField(item.caption??'',2000),'照片墙引用或图注无效，请检查重复或已删除的照片。');
       included.add(item.photo);
     }
+    Object.assign(wall,wallLayout(wall));
   }
   new DirectoryIndex(a.folders.map(f=>({id:f.id,directory:f.parent})));
   const members=new Set(people.map(p=>p.id));
@@ -95,7 +115,7 @@ function imageMime(bytes){
   return null;
 }
 // Caller owns the transaction, including the team's optimistic revision check.
-function writeArchive(db,team,input,uploads,people,thumbnail){
+function writeArchive(db,team,input,uploads,people,thumbnail,readSyncedFile){
   const archive=checkedArchive(input,people);
   requireValue(Array.isArray(uploads),'新增附件列表无效。');
   const existing=new Map(db.prepare('SELECT id,name,mime,length(bytes) AS size FROM team_archive_files WHERE team=?').all(team).map(f=>[f.id,f]));
@@ -114,7 +134,7 @@ function writeArchive(db,team,input,uploads,people,thumbnail){
       requireValue(prior.name===f.name&&prior.mime===f.mime&&prior.size===f.size,'附件已变更，请重新上传。');
       existing.delete(f.id);
     }else{
-      const bytes=incoming.get(f.id);
+      const bytes=readSyncedFile?readSyncedFile(f.id):incoming.get(f.id);
       requireValue(bytes&&bytes.byteLength===f.size,'请提供当前团队的附件原件。');
       let thumb=null;
       if(photoTypes.has(f.mime)){
@@ -158,4 +178,4 @@ function readThumbnail(db,team,id){
   const file=readFile(db,team,id);
   return 'data:'+row.mime+';base64,'+Buffer.from(file.bytes).toString('base64');
 }
-module.exports={checkedArchive,initializeArchive,readArchive,writeArchive,clearMemberReferences,readFile,readFileInfo,readThumbnail,fileName,fileLimit};
+module.exports={checkedArchive,initializeArchive,readArchive,writeArchive,clearMemberReferences,readFile,readFileInfo,readThumbnail,fileName,fileLimit,wallLayout,checkedWallAspect};

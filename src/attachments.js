@@ -27,7 +27,7 @@ function bindAttachments(id,{single=false,initial=[],onChange=()=>{},limits=()=>
   area.ondrop=e=>{e.preventDefault();tray.classList.remove('dragging');add([...e.dataTransfer.files])};
   paint();return {items,add,clear(){items.length=0;paint()}};
 }
-async function readMaterials(items){
+async function readMaterials(items,{maxText=85000,maxImages=8,onImage}={}){
   const docs=[],images=[],files=[];
   for(const f of items){
     if(/\.(txt|md|csv|tsv|xlsx|docx)$/i.test(f.name)){
@@ -36,23 +36,23 @@ async function readMaterials(items){
       if(parsed?.text.trim())docs.push({file:f.name,text:parsed.text});
       const media=Object.entries(parsed?.parts||{}).filter(([name])=>/^(word|xl)\/media\//.test(name)&&/\.(png|jpe?g|webp|gif|bmp)$/i.test(name));
       for(const [name,bytes] of media){
-        if(images.length>=8)throw Error('材料内含超过 8 张图片，请拆分文档后发送。');
+        if(images.length>=maxImages)throw Error('材料内含超过 8 张图片，请拆分文档后发送。');
         const ext=name.split('.').pop().toLowerCase(),part=new Blob([bytes],{type:'image/'+(ext==='jpg'?'jpeg':ext)});
         const url=await readMaterialImage(part);
         if(!url)throw Error('无法读取文档中的图片 '+name+'，请单独添加该图片。');
-        images.push(url);
+        images.push(url);onImage?.(part);
       }
       if(parsed?.text.trim()||media.length)continue;
     }
     if(/\.(json|xml|yaml|yml|log|html|rtf)$/i.test(f.name)||f.type.startsWith('text/')){docs.push({file:f.name,text:await f.text()});continue}
     if(f.type.startsWith('image/')){
       const url=await readMaterialImage(f);
-      if(url){images.push(url);continue}
+      if(url){images.push(url);onImage?.(f);continue}
     }
     const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('无法读取 '+f.name));r.readAsDataURL(f)});
     files.push({filename:f.name,file_data:data});
   }
-  if(docs.reduce((n,d)=>n+d.text.length,0)>85000)throw Error('提取的文字超过 85000 字，请分批处理。');
+  if(docs.reduce((n,d)=>n+d.text.length,0)>maxText)throw Error('提取的文字超过 85000 字，请分批处理。');
   return {docs,images,files};
 }
 

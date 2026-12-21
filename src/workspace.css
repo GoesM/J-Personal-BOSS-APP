@@ -79,7 +79,6 @@ button.primary:hover{background:#3e388e}button:focus-visible,select:focus-visibl
 .skill-results{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line)}
 .skill-surface{padding:0;max-height:65vh;min-height:390px}
 .skill-network{min-width:100%}.skill-vertex{width:217px;position:absolute;background:#fff;border:1px solid #d5d1e3;border-top:4px solid #7a86b1;border-radius:11px;box-shadow:0 3px 9px #39335312}
-.skill-vertex.vacant{background:#fff1f0;border-color:#e4aaa8;border-top-color:#c25755}
 .skill-vertex.chosen{outline:3px solid #7972b8}.skill-vertex .grip{top:2px}
 .skill-face{width:100%;display:grid;gap:7px;text-align:left;background:transparent;border:0;padding:13px 14px;min-height:95px}
 .skill-face:hover{background:#60538b08}.skill-face small{color:#576087;font-size:11px;font-weight:600}.vacant .skill-face small{color:#9e3738}.skill-face strong{font-size:17px;line-height:1.35;overflow-wrap:anywhere}
@@ -96,7 +95,7 @@ select.member-state{border:1px solid #c5daca;cursor:pointer}select.member-state.
 .skill-surface{height:clamp(350px,65vh,780px);min-height:0;max-height:none;touch-action:none;overscroll-behavior:contain;cursor:grab}
 .skill-network{min-width:100%;min-height:100%;user-select:none}
 .skill-face{cursor:grab;touch-action:none;padding:14px 15px 13px;gap:6px}
-.skill-vertex{border-top-width:1px;border-left:4px solid #8790b5}.skill-vertex.vacant{border-top-color:#e8c1bd;border-left:4px solid #c15b56}
+.skill-vertex{border-top-width:1px;border-left:4px solid #8790b5}
 .skill-vertex.selected{outline:2px solid #6c5bb0;outline-offset:2px;box-shadow:0 4px 12px #3f37541b}.skill-vertex.selected.vacant{outline-color:#8d6d96}
 .skill-vertex.moving{z-index:3;box-shadow:0 10px 22px #342b5430}.skill-vertex.moving .skill-face,.skill-network.panning,.skill-network.panning *{cursor:grabbing}
 .skill-port{position:absolute;right:-12px;top:calc(50% - 13px);width:26px;height:26px;padding:0;border:1px solid #a69dc4;border-radius:50%;color:#534680;background:#fff;cursor:crosshair;touch-action:none;opacity:0;transition:opacity .12s}
@@ -130,8 +129,8 @@ select.member-state{border:1px solid #c5daca;cursor:pointer}select.member-state.
 .canvas-workspace .canvas-hint{position:absolute;bottom:9px;left:12px;z-index:2;pointer-events:none;background:#ffffffed;border:0;border-radius:6px;padding:4px 8px;color:#665f72}
 .canvas-hint span{margin-right:8px}.canvas-hint span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:4px}
 .legend-mastered:before{background:#4c9c73}.legend-exploring:before{background:#d5a137}.legend-vacant:before{background:#c76058}
-.skill-vertex.mastered{background:#eff9f1;border-color:#b8d8bf;border-left-color:#498a61}.skill-vertex.mastered .skill-face small{color:#356d49}
-.skill-vertex.exploring{background:#fff5d9;border-color:#e9cd82;border-left-color:#bd8c27}.skill-vertex.exploring .skill-face small{color:#785713}
+.skill-vertex.mastered .skill-face small{color:#356d49}
+.skill-vertex.exploring .skill-face small{color:#785713}
 .holder.role-skills{background:#ddeee2;color:#326244}.holder.role-exploring{background:#f8e6b2;color:#74591e}
 .role-switch{display:flex;gap:4px;margin-bottom:9px}.role-switch button.selected{background:#eeeaf9;border-color:#b4a9cf;color:#4f4079}
 
@@ -143,7 +142,7 @@ select.member-state{border:1px solid #c5daca;cursor:pointer}select.member-state.
 .frame-control{width:25px;height:26px;background:transparent;border:0;padding:0;font:18px/1 "Segoe UI Symbol",sans-serif;color:#555967}
 .frame-control:hover{background:#ffffffc9}
 .skill-vertex.unfolded{width:330px}
-.skill-vertex.skill-group{width:max-content;min-width:330px;border:2px dashed #9893a3;background:#f9f9fc;box-shadow:none}
+.skill-vertex.skill-group{width:max-content;min-width:330px;border:2px dashed transparent}
 .skill-group>.frame-head .skill-face strong:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#be5851;margin-right:7px}
 .skill-group.mastered>.frame-head .skill-face strong:before{background:#52885f}
 .skill-group.exploring>.frame-head .skill-face strong:before{background:#ba8b27}
@@ -178,8 +177,6 @@ select.member-state{border:1px solid #c5daca;cursor:pointer}select.member-state.
 .tc-lane{padding:8px 0 12px}.tc-lane-name{font-weight:650;color:#696579;font-size:12px;margin:0 0 8px 2px}
 .tc-row{display:flex;align-items:flex-start;gap:8px}.tc-arrow{color:#79748e;padding-top:33px}
 .tc-node{min-width:220px;width:220px;border:1px solid #d1cedc;background:#fff;border-radius:10px;box-shadow:0 2px 6px #3329500a;overflow:hidden}
-.tc-node.tc-group{width:max-content;border:1.5px dashed #9b96aa;padding:4px;background:#f7f6fb}
-.tc-node.tc-blocked{border-color:#bd695e;background:#fff2ee}
 .tc-group>.tc-lane{margin:0 10px}.tc-heading{display:flex;align-items:flex-start;gap:6px;padding:8px 9px 4px}
 .tc-face{display:grid;gap:3px;flex:1;text-align:left;border:0;background:transparent;padding:2px 4px;color:#343244;max-width:380px}
 .tc-face strong{font-size:16px;overflow-wrap:anywhere}.tc-face small{color:#625e70}.tc-blocked>.tc-heading small{color:#98453e}
@@ -188,10 +185,8 @@ select.member-state{border:1px solid #c5daca;cursor:pointer}select.member-state.
 .tc-person{padding:2px 7px;font-size:12px}.tc-details{padding:6px 12px 10px;border-top:1px solid #d9d6e1;font-size:13px;max-width:420px}
 .tc-details p,.tc-focus-detail p{overflow-wrap:anywhere;white-space:pre-wrap;margin:0 0 6px}.tc-details button{font-size:12px}
 .tc-context{padding:8px 18px;background:#fff;border-bottom:1px solid #e0ddec}.tc-context strong{font-size:18px}.tc-focus-detail{background:#fff;padding:14px;border-radius:8px;min-width:250px;max-width:520px}
-.task-progress{display:flex;height:8px;overflow:hidden;border-radius:3px;background:#f0e6ba;margin:5px 12px 8px}
-.task-progress>span{position:relative;flex:1;min-width:0;border-right:1px solid #fffc;background:linear-gradient(90deg,#78ac88 var(--done),#ead38a var(--done))}
-.task-progress>span:last-child{border:0}.task-progress>span.blocked,.task-progress>.has-marker:before{background:repeating-linear-gradient(135deg,#ce786c 0 4px,#e39a8f 4px 7px)}
-.task-progress>.has-marker:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px}
+.task-progress{display:flex;height:8px;overflow:hidden;border-radius:3px;margin:5px 12px 8px}
+.task-progress>span{flex:1;min-width:0}
 .tc-query{width:100%;margin:8px 0;padding:6px 10px}.tc-context span{font-size:13px}
 
 .tc-person{display:inline-flex;align-items:center;gap:4px}.tc-person svg{width:13px;height:13px}

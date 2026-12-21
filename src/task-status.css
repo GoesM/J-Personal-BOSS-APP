@@ -1,10 +1,5 @@
 /* Task state and staffing are independent. Each leaf owns one equal-width segment. */
-.task-progress.task-states{height:9px;background:#e2e2eb}
-.task-states>span.pending{background:#ccd1dc}
-.task-states>span.active{background:#edc771}
-.task-states>span.done{background:#82b293}
-.task-states>span.blocked{background:repeating-linear-gradient(135deg,#cc776a 0 4px,#df998e 4px 8px)}
-.task-states>span.unassigned{box-shadow:inset 0 -3px 0 #c15a51}
+.task-progress.task-states{height:9px}
 .task-owner-field{min-width:0;margin:7px 0;border:1px solid #dbd8e4;border-radius:7px;padding:4px 9px 7px}
 .task-owner-field legend{font-size:12px;padding:0 4px}
 .task-owner-field .skill-roster{max-height:145px;overflow:auto;margin:0}
@@ -35,7 +30,6 @@
 .project-progress-state.blocked{color:#953e36}.project-progress-state.done{color:#336547}
 .project-progress-track{display:flex;width:clamp(68px,8vw,124px);height:8px;overflow:hidden;border-radius:4px}
 .project-progress-track>span{flex-basis:0;min-width:0}
-.project-progress-track>span+span{box-shadow:inset 1px 0 #ffffffab}
 .project-progress-count{white-space:nowrap;font-variant-numeric:tabular-nums}
 .project-progress-count b{color:#40364f;font-weight:650}
 .project-progress[data-state=empty]{color:#686072}

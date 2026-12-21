@@ -45,8 +45,17 @@ function summarize(ids){
   }
   return {leaves,counts,count:leaves.length};
 }
+// Warnings affect the card tint. The progress strip still reports actual states.
+function taskCardState(row){
+  return row.needsOwner||row.conflict?'阻塞':row.status;
+}
+function taskCardCounts(summary){
+  const counts=emptyTaskCounts();
+  for(const id of summary.leaves)counts[taskCardState(taskGraph.get(id))]++;
+  return counts;
+}
 function progressStrip(summary){
-  return '<div class="task-progress task-states" aria-label="'+h(Object.entries(summary.counts).filter(([,n])=>n).map(([state,n])=>state+' '+n+' 项').join('，'))+'">'+progressOrder.flatMap(state=>summary.leaves.filter(id=>taskGraph.get(id).status===state)).map(id=>{
+  return '<div class="task-progress task-states" style="--track-tone:'+taskProgressTone(summary.counts)+'" aria-label="'+h(Object.entries(summary.counts).filter(([,n])=>n).map(([state,n])=>state+' '+n+' 项').join('，'))+'">'+progressOrder.flatMap(state=>summary.leaves.filter(id=>taskGraph.get(id).status===state)).map(id=>{
     const c=findCard(id),row=taskGraph.get(id),label=h(c.name+' · '+taskStatusText(c)+(row.status==='阻塞'?' · '+c.block:''));
     return '<span class="'+taskStateStyles[row.status]+(row.needsOwner?' unassigned':'')+'" title="'+label+'" aria-label="'+label+'"></span>';
   }).join('')+'</div>';

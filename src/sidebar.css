@@ -47,6 +47,7 @@
 .side .side-bottom{display:flex;flex-wrap:wrap;flex:none;gap:2px 6px;margin: auto 2px 0;padding-top:8px;border-top:1px solid #ffffff20}
 .side .side-bottom .nav-item{padding:5px 4px;gap:5px;font-size:11px;color:#c6c1d3}
 .side .side-bottom .ui-icon{width:13px;height:13px}
+.side .side-bottom [data-act="team-sync"]{flex-basis:100%;padding:7px 6px;font-size:13px;color:#eeeaff}
 .side .dir-line[draggable=true] .nav-item{cursor:grab}
 .side .dir-drag-source{opacity:.55}
 .side .dir-drop-target{border-radius:6px;background:#504261;outline:2px solid #d0b1ff;outline-offset:-2px}

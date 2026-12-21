@@ -26,7 +26,33 @@ function restoreSkillDirectoryCamera(){
 function boardEntry(id){
   return boardKind()==='s'?skillDirs.nodes.get(id)||model.skills[id]:projectDirs.nodes.get(id);
 }
-function directoryCanvasCard(kind,item,folder){
+function directoryCanvasItems(kind,parent){
+  const items=directoryChildren(kind,parent);
+  if(!items.length)return '';
+  const skill=kind==='s',index=dirIndex(kind);
+  const counts=new Map();
+  for(const id of index.nodes.keys())counts.set(id,[0,0,0,0]);
+  function add(id,values){
+    const target=counts.get(id);
+    if(target)values.forEach((value,i)=>target[i]+=value);
+  }
+  if(skill){
+    for(const root of skillIndex.children.get(null)){
+      add(model.skills[root].directory,skillProgressCounts(skillIndex.stats.get(root)));
+    }
+  }else{
+    for(const card of model.cards){
+      const row=taskGraph.get(card.id);
+      if(!row.children.length)counts.get(card.space)[progressOrder.indexOf(taskCardState(row))]++;
+    }
+  }
+  // Fold each directory into its parent once. Empty folders have no progress tint.
+  for(const item of index.descendants(null).reverse()){
+    add(item.directory,counts.get(item.id));
+  }
+  return items.map(item=>directoryCanvasCard(kind,item,skill||item.grouped,counts)).join('');
+}
+function directoryCanvasCard(kind,item,folder,counts){
   const id=item.id,open=directoryViewState().opened.has(id),l=item.boardLayout||{},skill=kind==='s';
   const icon=folder?'folder':'chain',noun=skill?'子技能树':projectKind(item);
   const kids=folder?atlasEntries(kind,id):[],sum=skill?null:folderProgress.get(id);
@@ -34,25 +60,26 @@ function directoryCanvasCard(kind,item,folder){
   const details=[text,sum?.total?sum.counts['已完成']+' / '+sum.total+' 已完成':'',item.due?'截止 '+item.due:''].filter(Boolean).join(' · ');
   let inside='';
   if(open&&folder){
-    const contents=skill?skillScene(skillEntries(id).map(s=>s.id))+directoryChildren('s',id).map(s=>directoryCanvasCard('s',s,true)).join(''):
-      kids.map(({item:s,group})=>directoryCanvasCard(kind,s,group)).join('');
+    const contents=skill?skillScene(skillEntries(id).map(s=>s.id))+directoryChildren('s',id).map(s=>directoryCanvasCard('s',s,true,counts)).join(''):
+      kids.map(({item:s,group})=>directoryCanvasCard(kind,s,group,counts)).join('');
     inside='<div class="frame-children directory-children">'+contents+(!kids.length?'<small class="directory-empty">目录为空</small>':'')+'</div>';
   }else if(open){
     inside='<div data-context="'+h(id)+'" class="directory-chain-content">'+button('new','＋ 任务',item.main)+projectBoardFrame(item)+'</div>';
   }
-  const size=open?'':' style="width:'+Math.max(180,Math.min(900,l.width||236))+'px;min-height:'+Math.max(90,Math.min(640,l.height||96))+'px"';
-  return '<article tabindex="-1" class="directory-card '+(folder?'is-folder ':'is-chain ')+(open?'inline-open':'')+'" data-board-entry="'+h(id)+'" data-folder="'+Number(folder)+'"'+size+'>'+
+  const size=open?null:{width:Math.max(180,Math.min(900,l.width||236)),height:Math.max(90,Math.min(640,l.height||96))};
+  const paint=progressCardStyle(progressTone(counts.get(id)),size);
+  return '<article tabindex="-1" class="directory-card '+(folder?'is-folder ':'is-chain ')+(open?'inline-open':'')+'" data-board-entry="'+h(id)+'" data-folder="'+Number(folder)+'"'+paint+'>'+
     '<header class="directory-card-head"><div class="directory-card-title">'+uiIcon(icon)+'<div><small>'+noun+'</small><strong>'+h(item.name)+'</strong></div></div>'+
     '<span class="frame-actions">'+button('board-toggle',open?'−':'⊞',id,'frame-control')+button('board-focus','⛶',id,'frame-control')+'</span></header>'+
     '<div class="directory-card-meta">'+h(details)+(sum?.total?progressTrack(sum.counts):'')+'</div>'+inside+
     (open?'':'<span class="directory-resize" title="拖动调整尺寸"></span>')+'</article>';
 }
 function projectDirectoryCanvas(){
-  const folder=projectDirs.nodes.get(projectFolder),items=atlasEntries('p',projectFolder);
+  const folder=projectDirs.nodes.get(projectFolder),items=directoryChildren('p',projectFolder);
   const actions=button('dir-p-open','超级可视化',projectFolder||'')+button('board-minus','−')+'<output class="directory-zoom"></output>'+button('board-plus','＋')+button('board-fit','视图复位')+
     button('dir-p-new','＋ 子项目',projectFolder||'')+button('dir-p-chain','＋ 任务链',projectFolder||'','primary');
   return pageHeading(folder?.name||'项目',items.length+' 项内容',actions,folder?folderProgress.get(folder.id):null,'子项目进度')+
-    directoryTrail('p',projectFolder)+'<div class="directory-port" tabindex="0" aria-label="项目目录无限画布"><div class="directory-world">'+items.map(({item,group})=>directoryCanvasCard('p',item,group)).join('')+'</div>'+
+    directoryTrail('p',projectFolder)+'<div class="directory-port" tabindex="0" aria-label="项目目录无限画布"><div class="directory-world">'+directoryCanvasItems('p',projectFolder)+'</div>'+
     (!items.length?'<p class="directory-empty">在这里新建任务链或子项目</p>':'')+'</div>';
 }
 function setBoardCamera(){

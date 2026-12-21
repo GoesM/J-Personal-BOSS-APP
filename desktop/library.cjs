@@ -153,6 +153,7 @@ class Library {
       this.token=randomUUID();
       require('./usage.cjs').initializeUsage(this.db);
       archiveStore.initializeArchive(this.db);
+      require('./team-sync-settings.cjs').initialize(this.db);
       const last=this.db.prepare("SELECT value FROM library_settings WHERE key='active'").get()?.value;
       this.active=this.list().find(t=>t.id===last)?.id || this.list()[0]?.id || null;
       this.state();

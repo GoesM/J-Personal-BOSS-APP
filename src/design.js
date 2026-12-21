@@ -1,5 +1,6 @@
 'use strict';
 const iconPaths={
+  sync:'M20 8a9 9 0 0 0-15-2L3 9m0-6v6h6m-5 7a9 9 0 0 0 15 2l2-3m0 6v-6h-6',
   file:'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 15h5',
   chain:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2 M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2',
   chevron:'m9 6 6 6-6 6',
@@ -30,12 +31,41 @@ function pageHeading(title,subtitle,actions='',summary=null,progressLabel='项�
     (actions?'<div class="page-actions">'+actions+'</div>':'')+'</header>';
 }
 const progressOrder=['已完成','推进中','阻塞','未开始'];
+// Centre each transition on the true boundary. Narrow bands keep a solid core.
+function progressTone(counts){
+  const colors=['var(--progress-green)','var(--progress-yellow)','var(--progress-red)','var(--progress-gray)'];
+  const bands=counts.map((count,i)=>({count,color:colors[i]})).filter(band=>band.count>0);
+  if(!bands.length)return '';
+  if(bands.length===1)return bands[0].color;
+  const total=bands.reduce((sum,band)=>sum+band.count,0);
+  const stops=[];
+  let cumulative=0;
+  for(let i=0;i<bands.length-1;i++){
+    const left=bands[i],right=bands[i+1];
+    cumulative+=left.count;
+    const boundary=100*cumulative/total;
+    const blend=Math.min(10,36*Math.min(left.count,right.count)/total);
+    stops.push(left.color+' '+(boundary-blend).toFixed(4)+'%',right.color+' '+(boundary+blend).toFixed(4)+'%');
+  }
+  return 'linear-gradient(90deg,'+stops.join(',')+')';
+}
+function progressCardStyle(tone,size){
+  const dimensions=size?'width:'+size.width+'px;min-height:'+size.height+'px;':'';
+  if(!tone)return dimensions?' style="'+dimensions+'"':'';
+  return ' data-progress-card style="'+dimensions+'--card-tone:'+tone+'"';
+}
+function taskProgressTone(counts){
+  return progressTone(progressOrder.map(state=>counts[state]));
+}
+function skillProgressCounts({leaves,exploringLeaves,gaps}){
+  return [leaves-exploringLeaves-gaps,exploringLeaves,gaps];
+}
 function progressTrack(counts){
   const states=progressOrder;
   const breakdown='末级任务：'+states.map(state=>state+' '+counts[state]+' 项').join('，');
   const segments=states.filter(state=>counts[state]).map(state=>
     '<span class="'+taskStateStyles[state]+'" data-state="'+state+'" style="flex-grow:'+counts[state]+'"></span>').join('');
-  return '<span class="project-progress-track task-states" title="'+breakdown+'" role="img" aria-label="'+breakdown+'">'+segments+'</span>';
+  return '<span class="project-progress-track task-states" style="--track-tone:'+taskProgressTone(counts)+'" title="'+breakdown+'" role="img" aria-label="'+breakdown+'">'+segments+'</span>';
 }
 function projectProgress({status,counts,total},progressLabel='项目进度'){
   const label='<span class="project-progress-label">'+h(progressLabel)+'</span>';

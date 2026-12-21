@@ -72,17 +72,17 @@ function taskDetails(c,focused=false){
 }
 function taskCanvasNode(c){
   const expanded=(view==='project-board'?atlasState().opened:taskOpen).has(c.id),branches=children(c.id),kids=taskGraph.get(c.id).children.length;
-  const issue=taskIssue(c);
-  const size=!expanded&&c.cardSize?' style="width:'+c.cardSize.width+'px;min-height:'+c.cardSize.height+'px"':'';
+  const issue=taskIssue(c),summary=summarize([c.id]);
+  const tone=taskProgressTone(taskCardCounts(summary));
   const name=h(c.name),id=h(c.id);
   return '<article class="tc-node '+(expanded?'tc-expanded ':'')+(expanded&&kids?'tc-group ':'')+(issue?'tc-blocked ':'')+
-    (taskLinkStart===c.id?'tc-link-origin':'')+'" data-task="'+id+'"'+size+'>'+
+    (taskLinkStart===c.id?'tc-link-origin':'')+'" data-task="'+id+'"'+progressCardStyle(tone,!expanded&&c.cardSize)+'>'+
     '<div class="tc-heading"><div class="tc-title-block"><span class="tc-face-top">'+taskStatusButton(c)+
     (kids?'<small class="tc-child-count">'+kids+' 项子任务</small>':'')+'</span><button type="button" class="tc-face" data-act="tc-name" data-id="'+id+
     '" aria-label="修改任务名称：'+name+'" title="点击改名，拖动移动任务">'+
     '<strong>'+name+'</strong></button></div>'+
     canvasFrameActions(c.id,c.name,expanded,'task')+'</div>'+
-    progressStrip(summarize([c.id]))+'<div class="tc-meta">'+taskOwnerButton(c)+taskDueButton(c)+'</div>'+
+    progressStrip(summary)+'<div class="tc-meta">'+taskOwnerButton(c)+taskDueButton(c)+'</div>'+
     (expanded?taskDetails(c)+branches.map(taskCanvasLane).join(''):
       '<button type="button" class="tc-resize" data-act="tc-size" data-id="'+id+'" aria-label="调整卡片尺寸" title="拖动调整尺寸，点击输入尺寸"></button>')+
     '<button type="button" class="tc-port" data-act="tc-port" data-id="'+id+'" title="拖到或点选另一张卡以连线" aria-label="从'+name+'连线"><i aria-hidden="true"></i></button></article>';

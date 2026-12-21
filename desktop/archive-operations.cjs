@@ -1,17 +1,17 @@
 'use strict';
 const {randomUUID,createHash}=require('node:crypto');
-const {checkedArchive}=require('./archive-store.cjs');
+const {checkedArchive,wallLayout,checkedWallAspect}=require('./archive-store.cjs');
 
 const groups={entry:'entries',folder:'folders',intro:'intros',album:'albums',photo:'photos',wall:'walls'};
 const labels={entry:'履历',folder:'履历目录',intro:'介绍文案',album:'相册',photo:'照片',wall:'照片墙',avatar:'团队头像'};
 const fields={
   entry:['name','date','body','folder','files','members','featured'],folder:['name','parent'],intro:['name','text','file'],
-  album:['name'],photo:['name','album','file'],wall:['name','items'],avatar:['file']
+  album:['name'],photo:['name','album','file'],wall:['name','aspect','items'],avatar:['file']
 };
 const defaults={
-  entry:{date:'',body:'',folder:null,files:[],members:[],featured:false},folder:{parent:null},wall:{items:[]}
+  entry:{date:'',body:'',folder:null,files:[],members:[],featured:false},folder:{parent:null},wall:{aspect:'original',items:[]}
 };
-const captions={name:'名称',date:'日期',body:'正文',folder:'所属目录',files:'附件',members:'关联成员',featured:'精选展示',parent:'上级目录',text:'介绍',file:'原件',album:'所属相册',items:'照片顺序与图注'};
+const captions={name:'名称',date:'日期',body:'正文',folder:'所属目录',files:'附件',members:'关联成员',featured:'精选展示',parent:'上级目录',text:'介绍',file:'原件',album:'所属相册',items:'照片顺序和图注',aspect:'整墙展示比例'};
 function demand(ok,message){if(!ok)throw Error(message)}
 function object(x){return x&&typeof x==='object'&&!Array.isArray(x)}
 function textValue(v,max,required=false){
@@ -25,6 +25,7 @@ function referencedFiles(a){
 function applyOperations(archive,plan,indices){
   demand(Array.isArray(indices)&&indices.length&&indices.every((n,i)=>Number.isInteger(n)&&n>=0&&n<plan.steps.length&&(!i||indices[i-1]<n)),'请选择有效的方案步骤。');
   const a=structuredClone(archive);
+  for(const wall of a.walls)Object.assign(wall,wallLayout(wall));
   const allowed=new Set(plan.refs),files=new Map(a.files.map(f=>[f.id,f])),metadata=new Map(plan.uploads.map(u=>[u.source,u.meta]));
   const aliases=new Map(),used=new Set(),reviews=[],impacts=[];
   const people=new Map(plan.people.map(p=>[p.id,p.name]));
@@ -63,7 +64,15 @@ function applyOperations(archive,plan,indices){
         case 'body':case 'text':return textValue(value,1024*1024);
         case 'folder':case 'parent':return optional('folder',value);
         case 'album':return lookup('album',value).id;
-        case 'items':return array(value).map(item=>({photo:lookup('photo',item.photo).id,caption:textValue(item.caption||'',2000)}));
+        case 'aspect':return checkedWallAspect(value);
+        case 'items':{
+          const previous=new Map(row.items.map(item=>[item.photo,item.caption]));
+          return array(value).map(item=>{
+            demand(object(item)&&Object.keys(item).every(k=>k==='photo'||k==='caption'),'照片列表只接受照片和图注，展示比例请设置在整面墙上。');
+            const photo=lookup('photo',item.photo).id;
+            return {photo,caption:textValue(item.caption??previous.get(photo)??'',2000)};
+          });
+        }
         case 'members':return distinct(array(value).map(v=>{demand(plan.memberIds.includes(v),'关联成员超出所选档案。');return v}));
         case 'featured':demand(typeof value==='boolean','精选展示标记无效。');return value;
         case 'files':return distinct(array(value).map(v=>{demand(v!==null,'附件引用无效。');return file(v)}));
@@ -80,6 +89,7 @@ function applyOperations(archive,plan,indices){
         case 'files':return val.map(id=>files.get(id)?.name||id).join('、')||'（无）';
         case 'members':return val.map(id=>people.get(id)||id).join('、')||'（无）';
         case 'items':return val.map(item=>(a.photos.find(r=>r.id===item.photo)?.name||item.photo)+(item.caption?' · '+item.caption:'')).join(' / ')||'（无）';
+        case 'aspect':return val==='original'?'原图':val;
         case 'featured':return val?'是':'否';
         default:return String(val);
       }

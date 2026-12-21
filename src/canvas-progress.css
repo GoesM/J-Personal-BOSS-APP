@@ -1,0 +1,50 @@
+/* The card and its outline share exactly the same horizontal scale. */
+:root{
+  --progress-green:#50aa7a;
+  --progress-yellow:#f1b632;
+  --progress-red:#df6560;
+  --progress-gray:#adb8cc;
+}
+article[data-progress-card]:is(.skill-vertex,.tc-node,.directory-card){
+  background:linear-gradient(#ffffffd6 0 0) padding-box,var(--card-tone) border-box;
+  border-color:#ffffff69;
+}
+article[data-progress-card]:is(.skill-vertex,.tc-node):not(.skill-group,.tc-group){
+  border-left-width:4px;
+  border-left-color:transparent;
+}
+article[data-progress-card]:is(.skill-group,.tc-group,.inline-open){
+  border-color:#ffffffc7;
+  box-shadow:0 3px 12px #36254a0a;
+}
+/* Keep the child scene opaque without clipping ports, menus or cross-frame wires. */
+.skill-group>.frame-children,.directory-card>.directory-children{
+  min-width:calc(100% - 8px);
+  background-color:#fafafd;
+  box-shadow:inset 0 1px 0 #39315512;
+}
+.directory-card[data-progress-card].inline-open{
+  padding:12px 0 0;
+}
+.directory-card[data-progress-card].inline-open>:is(.directory-card-head,.directory-card-meta){
+  padding-inline:13px;
+}
+.directory-card[data-progress-card]>.directory-chain-content{
+  background:#fafafd;
+  padding:10px 13px;
+  border-radius:0 0 9px 9px;
+}
+article.directory-card[data-progress-card].drop-ready{background:#eee6f8}
+.tc-group>.tc-lane{
+  background-color:#fafafd;
+  background-image:radial-gradient(#d8d5df .8px,transparent 1px);
+  background-size:14px 14px;
+  box-shadow:inset 0 1px 0 #39315512;
+}
+.tc-group>.tc-lane:last-of-type{border-radius:0 0 10px 10px}
+.tc-group>.tc-details,.skill-group>.frame-detail{border-top-color:#3029421a}
+.tc-node.tc-blocked>.tc-heading .tc-state{color:#a03935;font-weight:600}
+
+/* The individual segments remain available for per-task hover details. */
+.task-progress.task-states,.project-progress-track.task-states{background:var(--track-tone)}
+.task-states>span.unassigned{box-shadow:inset 0 -3px 0 #bf4843}

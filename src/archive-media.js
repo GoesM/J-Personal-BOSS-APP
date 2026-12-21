@@ -1,12 +1,13 @@
 'use strict';
 
 let archiveMediaScope='', mediaAlbum=null, mediaWall=null, mediaMode='albums', mediaIntro=null;
-let mediaEditor=null;
+let mediaEditor=null,wallDraft=null,photoSelection=new Set(),photoAnchor=null,uploadStatus=null;
 const archiveImageTypes='image/jpeg,image/png,image/webp,image/gif';
 function mediaTeamKey(){return JSON.stringify([session.token,session.active])}
 function mediaSelection(){
   if(archiveMediaScope!==mediaTeamKey()){
     archiveMediaScope=mediaTeamKey();mediaAlbum=null;mediaWall=null;mediaIntro=null;mediaMode='albums';
+    wallDraft=null;photoSelection.clear();photoAnchor=null;uploadStatus=null;
   }
 }
 function mediaAction(action,label,id='',style=''){
@@ -42,7 +43,12 @@ async function loadMediaThumb(node){
   }
   if(!node.isConnected||key!==mediaTeamKey())return;
   const src=mediaThumbCache.get(cacheKey);
-  if(src){const img=new Image();img.alt='';img.src=src;node.replaceChildren(img)}
+  if(src){
+    const img=new Image();img.alt='';
+    const figure=node.closest('[data-wall-aspect="original"]');
+    if(figure)img.onload=()=>{if(img.naturalHeight)figure.style.setProperty('--wall-ratio',img.naturalWidth/img.naturalHeight)};
+    img.src=src;node.replaceChildren(img);
+  }
 }
 function hydrateArchiveMedia(){
   if(mediaThumbScope!==mediaTeamKey()){mediaThumbCache.clear();mediaThumbScope=mediaTeamKey()}
@@ -55,14 +61,34 @@ function hydrateArchiveMedia(){
   for(const el of document.querySelectorAll('[data-archive-thumb]'))if(!el.firstElementChild)mediaThumbObserver.observe(el);
 }
 function mediaIntroText(archive){return archive.intros.find(x=>x.id===archive.defaultIntro)||archive.intros[0]}
+const mediaAspects=[['original','原图'],['1:1','方形 1:1'],['4:3','横向 4:3'],['3:4','纵向 3:4'],['16:9','宽幅 16:9'],['9:16','长图 9:16']];
 function mediaWallPhotos(photos,wall){
-  return wall.items.map(item=>({photo:photos.get(item.photo),caption:item.caption})).filter(i=>i.photo);
+  return wall.items.map(item=>({...item,photo:photos.get(item.photo)})).filter(i=>i.photo);
 }
-function mediaPhotoTiles(items,wall=false){
-  if(!items.length)return '<p class="am-empty">'+(wall?'这面照片墙还没有照片。':'相册中还没有照片。')+'</p>';
-  return '<div class="am-photo-grid">'+items.map(({photo,caption})=>'<figure>'+
-    mediaAction('view-photo',mediaThumb(photo.file,photo.name),photo.id,'am-photo-open')+
-    '<figcaption title="'+h(caption||photo.name)+'">'+h(caption||photo.name)+'</figcaption></figure>').join('')+'</div>';
+function wallFrame(aspect){
+  if(!mediaAspects.some(([value])=>value===aspect))aspect='original';
+  const [x,y]=aspect.split(':').map(Number);
+  return ' data-wall-aspect="'+aspect+'"'+(y?' style="--wall-ratio:'+x/y+'"':'');
+}
+function wallFigure({photo,caption},frame,editing=false){
+  const selected=editing&&wallDraft.focus===photo.id;
+  return '<figure data-wall-photo="'+h(photo.id)+'"'+frame+
+    (editing?' draggable="true" class="'+(selected?'current':'')+'"':'')+'>'+
+    '<button type="button" class="am-wall-image" data-media="'+(editing?'wall-focus':'view-photo')+'" data-key="'+h(photo.id)+'" aria-label="'+h(photo.name)+'"'+
+    (editing?' aria-pressed="'+selected+'"':'')+'>'+mediaThumb(photo.file,photo.name)+'</button><figcaption>'+h(caption||photo.name)+'</figcaption></figure>';
+}
+function mediaPhotoTiles(items,wall=null){
+  if(!items.length)return '<p class="am-empty">'+(wall?'这面照片墙还没有照片。':'把照片拖入上方上传区域，或点击上传。')+'</p>';
+  if(wall){
+    const frame=wallFrame(wall.aspect);
+    return '<div class="am-wall-mosaic">'+items.map(item=>wallFigure(item,frame)).join('')+'</div>';
+  }
+  return '<div class="am-photo-grid">'+items.map(({photo})=>{
+    const picked=photoSelection.has(photo.id),id=h(photo.id);
+    return '<figure class="am-album-photo'+(picked?' picked':'')+'"><button class="am-photo-pick" type="button" data-media="pick-photo" data-key="'+id+'" aria-pressed="'+picked+'" aria-label="选择 '+h(photo.name)+'">'+
+      mediaThumb(photo.file,photo.name)+'<span class="am-pick-indicator" aria-hidden="true">'+(picked?'✓':'')+'</span></button><figcaption>'+
+      mediaAction('view-photo',h(photo.name),photo.id,'am-photo-title')+mediaAction('view-photo','查看',photo.id,'am-photo-view')+'</figcaption></figure>';
+  }).join('')+'</div>';
 }
 function archiveHomeMedia(){
   mediaSelection();
@@ -78,7 +104,7 @@ function archiveHomeMedia(){
   const sections=walls.map(wall=>'<article class="am-wall-story" data-wall-id="'+h(wall.id)+'">'+
     '<header><h3>'+mediaAction('wall-open',h(wall.name)+' '+uiIcon('chevron'),wall.id)+'</h3>'+
     '<small>'+wall.items.length+' 张照片'+(wall===pinned?' · 已置顶':'')+'</small></header>'+
-    mediaPhotoTiles(mediaWallPhotos(photos,wall),true)+'</article>').join('');
+    mediaPhotoTiles(mediaWallPhotos(photos,wall),wall)+'</article>').join('');
   return profile+'<section class="am-home-wall"><header class="am-bar"><h2>照片墙</h2>'+action+'</header>'+
     (sections||'<p class="am-empty">还没有照片墙。创建后即可从各相册选取照片，在首页展示。</p>')+'</section>';
 }
@@ -98,7 +124,9 @@ function archiveProfileView(){
     (intro?'<nav class="am-versions" aria-label="介绍文案">'+tabs+'</nav>':'')+body+'</div></section></div>';
 }
 function archiveGalleryView(){
-  mediaSelection();const a=teamArchive(),album=a.albums.find(x=>x.id===mediaAlbum),wall=a.walls.find(x=>x.id===mediaWall);
+  mediaSelection();
+  if(wallDraft)return wallStudio();
+  const a=teamArchive(),album=a.albums.find(x=>x.id===mediaAlbum),wall=a.walls.find(x=>x.id===mediaWall);
   const isWall=mediaMode==='walls',active=isWall?wall:album;
   const photosById=isWall?new Map(a.photos.map(p=>[p.id,p])):null;
   const switcher='<div class="am-switch" aria-label="照片展示方式">'+['albums','walls'].map(k=>mediaAction('gallery-mode',
@@ -107,24 +135,25 @@ function archiveGalleryView(){
   if(active){
     const items=isWall?mediaWallPhotos(photosById,active):a.photos.filter(p=>p.album===active.id).map(photo=>({photo}));
     const tools=isWall?mediaAction('wall-edit','编排照片墙',active.id,'primary')+mediaAction('wall-home',a.homeWall===active.id?'取消置顶':'在首页置顶',active.id):
-      mediaAction('photos-upload','＋ 上传照片',active.id,'primary')+mediaAction('album-edit','修改名称',active.id);
+      mediaAction('album-edit','修改名称',active.id);
     content='<section class="am-panel"><div class="am-back">'+mediaAction('gallery-all','← '+(isWall?'全部照片墙':'全部相册'))+'</div>'+
       '<header class="am-bar"><div><h2>'+h(active.name)+'</h2><small>'+items.length+' 张照片'+(isWall&&a.homeWall===active.id?' · 首页置顶':'')+'</small></div>'+
-      '<div class="am-actions">'+tools+mediaAction(isWall?'wall-delete':'album-delete','删除'+(isWall?'照片墙':'相册'),active.id,'am-danger')+'</div></header>'+mediaPhotoTiles(items,isWall)+'</section>';
+      '<div class="am-actions">'+tools+mediaAction(isWall?'wall-delete':'album-delete','删除'+(isWall?'照片墙':'相册'),active.id,'am-danger')+'</div></header>'+(isWall?'':albumControls(active,items))+mediaPhotoTiles(items,isWall?active:null)+'</section>';
   }else{
     const cards=(isWall?a.walls:a.albums).map(collection=>{
       const photos=isWall?mediaWallPhotos(photosById,collection).map(i=>i.photo):a.photos.filter(p=>p.album===collection.id);
       const previews=photos.slice(0,isWall?3:1);
+      const cover=previews.map(p=>isWall?'<span class="am-cover-frame"'+wallFrame(collection.aspect)+'>'+mediaThumb(p.file,p.name)+'</span>':mediaThumb(p.file,p.name)).join('');
       return mediaAction(isWall?'wall-open':'album-open','<span class="am-cover '+(isWall?'wall':'')+'" data-count="'+previews.length+'">'+
-        (previews.map(p=>mediaThumb(p.file,p.name)).join('')||'<span class="am-blank-cover">'+uiIcon(isWall?'teams':'folder')+'</span>')+
+        (cover||'<span class="am-blank-cover">'+uiIcon(isWall?'teams':'folder')+'</span>')+
         '</span><span class="am-collection-label"><strong>'+h(collection.name)+'</strong><small>'+photos.length+' 张照片'+
         (isWall&&a.homeWall===collection.id?' · 首页置顶':'')+'</small></span>',collection.id,'am-collection');
     });
     content='<section class="am-panel"><header class="am-bar"><div><h2>'+(isWall?'照片墙':'团队相册')+'</h2><small>'+
-      (isWall?'跨相册选片，按主题编排':'按活动或主题收藏原始照片')+'</small></div>'+mediaAction(isWall?'wall-edit':'album-edit',isWall?'＋ 新建照片墙':'＋ 新建相册','','primary')+'</header>'+
+      (isWall?'跨相册选片，按主题编排':'将图片拖到相册封面，即可导入该相册')+'</small></div>'+mediaAction(isWall?'wall-edit':'album-edit',isWall?'＋ 新建照片墙':'＋ 新建相册','','primary')+'</header>'+
       (cards.length?'<div class="am-collections">'+cards.join('')+'</div>':'<p class="am-empty">'+(isWall?'还没有照片墙。创建后可从各相册选取照片。':'还没有相册。先创建一本相册，再上传照片。')+'</p>')+'</section>';
   }
-  return '<div class="am-page">'+switcher+content+'</div>';
+  return '<div class="am-page am-gallery">'+switcher+content+'</div>';
 }
 
 function chooseMediaFiles(accept,multiple=false){
@@ -154,43 +183,83 @@ function editMediaIntro(record,staged){
     (staged?'<small>导入原件 · '+h(staged.meta.name)+'</small>':''));
   mediaEditor.staged=staged;
 }
-function wallArrangement(draft){
-  const a=teamArchive(),photos=new Map(a.photos.map(p=>[p.id,p]));
-  const items=draft.items.map((item,index)=>{
-    const p=photos.get(item.photo);
-    return '<div class="am-arrange-item" data-wall-photo="'+h(p.id)+'"><span class="am-drag" draggable="true" title="拖动调整顺序" aria-label="拖动调整顺序">⠿</span>'+
-      mediaThumb(p.file,p.name)+'<div><strong>'+h(p.name)+'</strong><input data-caption="'+h(p.id)+'" maxlength="300" aria-label="图注：'+h(p.name)+'" placeholder="添加图注" value="'+h(item.caption)+'"></div>'+
-      '<div class="am-order"><button type="button" data-media="wall-up" data-key="'+h(p.id)+'" title="向前移动" '+(index?'':'disabled')+'>↑</button>'+
-      '<button type="button" data-media="wall-down" data-key="'+h(p.id)+'" title="向后移动" '+(index===draft.items.length-1?'disabled':'')+'>↓</button>'+
-      mediaAction('wall-unpick','移除',p.id)+'</div></div>';
-  }).join('');
-  const selected=new Set(draft.items.map(i=>i.photo));
-  const groups=new Map(a.albums.map(album=>[album.id,[]]));for(const p of a.photos)groups.get(p.album)?.push(p);
-  const library=a.albums.filter(album=>groups.get(album.id).length).map(album=>{
-    const pictures=groups.get(album.id).map(p=>'<label class="am-choice"><input type="checkbox" data-wall-pick="'+h(p.id)+'" '+
-      (selected.has(p.id)?'checked':'')+'>'+mediaThumb(p.file,p.name)+'<span>'+h(p.name)+'</span></label>').join('');
-    return '<details data-pick-album="'+h(album.id)+'" '+(draft.openAlbums.has(album.id)?'open':'')+'><summary>'+h(album.name)+' · '+groups.get(album.id).length+'</summary><div class="am-choices">'+pictures+'</div></details>';
-  }).join('');
-  return '<div class="am-wall-library"><h3>从相册选片</h3>'+(library||'<p class="am-empty">请先在相册中上传照片。</p>')+'</div>'+
-    '<div class="am-wall-order"><h3>展示顺序 <small>'+draft.items.length+'</small></h3>'+
-    (items||'<p class="am-empty">勾选照片后可拖动排序、填写图注。</p>')+'</div>';
+function albumControls(album,items){
+  const ids=new Set(items.map(x=>x.photo.id));for(const id of photoSelection)if(!ids.has(id))photoSelection.delete(id);
+  const count=photoSelection.size,walls=teamArchive().walls;
+  const status=uploadStatus?.id===album.id?uploadStatus.text:'';
+  return '<button type="button" class="am-upload-zone" data-media="photos-upload" data-album-drop="'+h(album.id)+'" data-key="'+h(album.id)+'"><span>＋ 上传照片</span><small>点击选择或拖入多张图片 · JPG / PNG / WebP / GIF</small></button>'+
+    '<p class="am-upload-status" role="status">'+h(status)+'</p>'+(items.length?'<div class="am-selection"><div><strong>已选 '+count+' 张</strong>'+
+    mediaAction('photos-all','全选')+(count?mediaAction('photos-clear','清空'):'')+'</div>'+
+    (count?'<div><select id="am-add-to-wall" aria-label="目标照片墙"><option value="">新建照片墙</option>'+options(walls.map(w=>[w.id,w.name]),null)+'</select>'+mediaAction('wall-from-selection','编排所选照片','','primary')+'</div>':'<small>点击选片 · Shift 连选</small>')+'</div>':'');
 }
-function refreshWallArrangement(){
-  const host=dialog.querySelector('.am-arrangement');if(!host)return;
-  mediaEditor.openAlbums=new Set([...host.querySelectorAll('details[open]')].map(el=>el.dataset.pickAlbum));
-  const scroll=[...host.children].map(el=>el.scrollTop);
-  host.innerHTML=wallArrangement(mediaEditor);[...host.children].forEach((el,i)=>{el.scrollTop=scroll[i]||0});hydrateArchiveMedia();
+function refreshGallery(){
+  const body=board.querySelector('.ar-body');if(!body||archiveTab!=='gallery')return;
+  const libraryScroll=body.querySelector('.am-library-grid')?.scrollTop||0,top=body.scrollTop;
+  body.innerHTML=archiveGalleryView();body.scrollTop=top;
+  const library=body.querySelector('.am-library-grid');if(library)library.scrollTop=libraryScroll;
+  hydrateArchiveMedia();
 }
-function editMediaWall(wall){
-  showMediaEditor('wall',wall?.id,wall?'编排照片墙':'新建照片墙',amNameInput('照片墙名称',wall?.name||'')+'<div class="am-arrangement"></div>');
-  mediaEditor.items=structuredClone(wall?.items||[]);
-  mediaEditor.openAlbums=new Set(teamArchive().albums.slice(0,1).map(album=>album.id));
-  dialog.querySelector('.am-arrangement').innerHTML=wallArrangement(mediaEditor);hydrateArchiveMedia();
+function editMediaWall(wall,picked=[]){
+  if(wallDraft&&wallDraft.id===(wall?.id||null)&&!picked.length){openTeamArchive('gallery');return}
+  if(wallDraft?.saving)return;
+  if(wallDraft&&wallDraftChanged(wallDraft)&&!window.confirm('放弃当前照片墙草稿，重新编排？'))return;
+  const items=structuredClone(wall?.items||[]),exists=new Set(items.map(i=>i.photo));
+  for(const photo of picked)if(!exists.has(photo))items.push({photo,caption:''});
+  wallDraft={id:wall?.id||null,base:structuredClone(wall||null),name:wall?.name||'',aspect:wall?.aspect||'original',items,team:mediaTeamKey(),focus:picked[0]||items[0]?.photo||null,album:'',saving:false};
+  openTeamArchive('gallery');
+}
+function wallStudio(){
+  const a=teamArchive(),d=wallDraft,photos=new Map(a.photos.map(p=>[p.id,p])),selected=new Set(d.items.map(i=>i.photo));
+  const missing=d.items.filter(i=>!photos.has(i.photo));
+  const choices=a.photos.filter(p=>!d.album||p.album===d.album).map(p=>'<label class="am-library-choice"><input type="checkbox" data-wall-pick="'+h(p.id)+'" '+(selected.has(p.id)?'checked':'')+'>'+
+    mediaThumb(p.file,p.name)+'<span>'+h(p.name)+'</span></label>').join('');
+  const frame=wallFrame(d.aspect),tiles=mediaWallPhotos(photos,d).map(item=>wallFigure(item,frame,true)).join('');
+  const index=d.items.findIndex(i=>i.photo===d.focus),item=d.items[index],active=photos.get(d.focus);
+  const inspector=item&&active?'<section class="am-inspector"><strong>'+h(active.name)+'</strong>'+
+    '<label class="am-caption">图注<input maxlength="300" data-caption="'+h(active.id)+'" value="'+h(item.caption)+'" placeholder="默认显示照片名称"></label>'+
+    '<div class="am-actions"><button type="button" data-media="wall-up" data-key="'+h(active.id)+'" '+(index===0?'disabled':'')+'>前移</button>'+
+    '<button type="button" data-media="wall-down" data-key="'+h(active.id)+'" '+(index===d.items.length-1?'disabled':'')+'>后移</button>'+mediaAction('wall-unpick','移出此墙',active.id,'am-danger')+'</div></section>':'';
+  return '<div class="am-studio"><header class="am-studio-bar">'+mediaAction('wall-cancel','← 返回')+
+    '<label class="am-wall-title">照片墙名称<input id="am-wall-name" maxlength="80" placeholder="为这面墙命名" value="'+h(d.name)+'"></label>'+
+    '<label class="am-wall-format">整墙显示比例<select data-wall-ratio>'+options(mediaAspects,d.aspect)+'</select></label>'+mediaAction('wall-save','保存照片墙','','primary')+'</header>'+
+    '<div class="am-studio-columns"><aside class="am-library"><h3>相册选片</h3><select data-wall-library aria-label="筛选相册"><option value="">全部相册</option>'+options(a.albums.map(x=>[x.id,x.name]),d.album)+'</select>'+
+    '<div class="am-library-grid">'+(choices||'<p class="am-empty">该相册还没有照片。</p>')+'</div></aside>'+
+    '<section class="am-preview"><header><div><h3>照片墙预览</h3><small>点击照片编辑图注，拖动调整顺序</small></div><strong>'+d.items.length+' 张</strong></header>'+inspector+
+    (missing.length?'<p class="am-error">有 '+missing.length+' 张照片已从相册删除。'+mediaAction('wall-clean','移除失效引用')+'</p>':'')+
+    (tiles?'<div class="am-wall-mosaic">'+tiles+'</div>':'<p class="am-empty">从相册勾选照片，即可在这里编排。</p>')+'</section></div></div>';
+}
+function wallDraftChanged(draft){
+  return draft.name!==(draft.base?.name||'')||draft.aspect!==(draft.base?.aspect||'original')||JSON.stringify(draft.items)!==JSON.stringify(draft.base?.items||[]);
+}
+function unpickWallPhoto(id){
+  const d=wallDraft,index=d.items.findIndex(i=>i.photo===id);
+  if(index<0)return;
+  d.items.splice(index,1);
+  if(d.focus===id)d.focus=(d.items[index]||d.items[index-1])?.photo||null;
+  refreshGallery();
 }
 function moveWallPhoto(id,to){
-  const items=mediaEditor.items,from=items.findIndex(item=>item.photo===id);
+  const items=wallDraft.items,from=items.findIndex(item=>item.photo===id);
   if(from<0||to<0||to>=items.length||from===to)return;
-  items.splice(to,0,...items.splice(from,1));refreshWallArrangement();
+  items.splice(to,0,...items.splice(from,1));wallDraft.focus=id;refreshGallery();
+}
+async function saveMediaWall(){
+  const d=wallDraft;if(!d||d.saving)return;
+  if(!d.name.trim()){const input=board.querySelector('#am-wall-name');input.focus();input.setCustomValidity('请填写照片墙名称');input.reportValidity();return}
+  if(d.team!==mediaTeamKey())throw Error('团队已切换，请重新打开照片墙。');
+  const id=d.id||uid(),scope=identity();
+  d.saving=true;
+  try{
+    await updateMedia(scope,next=>{
+      const current=next.walls.find(w=>w.id===id);
+      if(d.id&&JSON.stringify(current)!==JSON.stringify(d.base))throw Error('这面墙已在其他位置变更，请返回后重新打开。');
+      const photos=new Set(next.photos.map(p=>p.id));
+      if(d.items.some(i=>!photos.has(i.photo)))throw Error('选中的照片已被移除，请取消勾选后重试。');
+      const wall={id,name:d.name.trim(),aspect:d.aspect,items:structuredClone(d.items)};
+      if(current)Object.assign(current,wall);else next.walls.push(wall);
+    });
+    if(wallDraft===d&&d.team===mediaTeamKey()){wallDraft=null;mediaWall=id;mediaMode='walls';photoSelection.clear();render()}
+  }finally{d.saving=false}
 }
 function openMediaPhoto(photo){
   const a=teamArchive();showMediaEditor('photo',photo.id,photo.name,
@@ -198,21 +267,34 @@ function openMediaPhoto(photo){
     amNameInput('照片名称',photo.name)+field('所属相册','<select name="album">'+options(a.albums.map(x=>[x.id,x.name]),photo.album)+'</select>')+
     '<div class="am-actions">'+mediaAction('download-file','下载原图',photo.file)+mediaAction('photo-delete','删除照片',photo.id,'am-danger')+'</div>');
 }
-async function importMediaPhotos(albumId){
-  const scope=identity(),files=await chooseMediaFiles(archiveImageTypes,Boolean(albumId));if(!files.length)return;
+async function importMediaPhotos(albumId,received){
+  const scope=identity(),team=mediaTeamKey(),fromAlbum=mediaAlbum;
+  const files=received||await chooseMediaFiles(archiveImageTypes,Boolean(albumId));if(!files.length)return;
   ensureMediaScope(scope);
   if(files.some(f=>!archiveImageTypes.split(',').includes(f.type)))throw Error('照片支持 JPG、PNG、WebP 和 GIF。');
-  if(files.reduce((sum,f)=>sum+f.size,0)>128*1024**2||files.some(f=>f.size>64*1024**2))throw Error('单张图片最多 64 MB，每批最多 128 MB，请分批导入。');
+  if(files.reduce((sum,f)=>sum+f.size,0)>128*1024**2||files.some(f=>f.size>64*1024**2))throw Error('单张图片最多 64 MiB，每批最多 128 MiB，请分批导入。');
   const uploads=[],photos=[],metadata=[];
-  for(const file of files){
-    const bitmap=await createImageBitmap(file).catch(()=>{throw Error('无法读取图片「'+file.name+'」。')});bitmap.close();
-    const {meta,upload}=await archiveUpload(file);uploads.push(upload);metadata.push(meta);
-    if(albumId)photos.push({id:uid(),album:albumId,file:meta.id,name:file.name.slice(0,80)});
+  if(albumId){uploadStatus={id:albumId,text:'正在导入 '+files.length+' 张照片…'};refreshGallery()}
+  try{
+    for(const file of files){
+      const bitmap=await createImageBitmap(file).catch(()=>{throw Error('无法读取图片「'+file.name+'」。')});bitmap.close();
+      const {meta,upload}=await archiveUpload(file);uploads.push(upload);metadata.push(meta);
+      if(albumId)photos.push({id:uid(),album:albumId,file:meta.id,name:file.name.slice(0,80)});
+    }
+    await updateMedia(scope,a=>{
+      a.files.push(...metadata);
+      if(albumId)a.photos.push(...photos);else a.avatar=metadata[0].id;
+    },uploads);
+    if(team!==mediaTeamKey())return;
+    if(albumId){
+      if(view==='team-archive'&&archiveTab==='gallery'&&mediaMode==='albums'&&mediaAlbum===fromAlbum&&!wallDraft)mediaAlbum=albumId;
+      uploadStatus={id:albumId,text:'已导入 '+files.length+' 张照片'};
+    }
+    render();
+  }catch(err){
+    if(team===mediaTeamKey()&&albumId){uploadStatus={id:albumId,text:'导入失败 · '+err.message};refreshGallery()}
+    throw err;
   }
-  await updateMedia(scope,a=>{
-    a.files.push(...metadata);
-    if(albumId)a.photos.push(...photos);else a.avatar=metadata[0].id;
-  },uploads);render();
 }
 async function importMediaIntro(){
   const scope=identity(),[file]=await chooseMediaFiles('.docx,.xlsx,.txt,.md,.csv,.tsv');if(!file)return;
@@ -224,22 +306,46 @@ function mediaDeletePhotos(a,ids){
   a.photos=a.photos.filter(p=>!ids.has(p.id));
   for(const wall of a.walls)wall.items=wall.items.filter(item=>!ids.has(item.photo));
 }
-async function runMediaAction(action,id){
+async function runMediaAction(action,id,event){
   const a=teamArchive(),scope=identity(),intro=a.intros.find(x=>x.id===id),album=a.albums.find(x=>x.id===id),
     wall=a.walls.find(x=>x.id===id),photo=a.photos.find(x=>x.id===id);
   switch(action){
     case 'dialog-close':dialog.close();return;
-    case 'gallery-mode':mediaMode=id;mediaWall=null;mediaAlbum=null;openTeamArchive('gallery');return;
-    case 'gallery-all':mediaAlbum=null;mediaWall=null;break;
-    case 'album-open':mediaAlbum=id;mediaMode='albums';break;
+    case 'gallery-mode':photoSelection.clear();photoAnchor=null;mediaMode=id;mediaWall=null;mediaAlbum=null;openTeamArchive('gallery');return;
+    case 'gallery-all':photoSelection.clear();photoAnchor=null;mediaAlbum=null;mediaWall=null;break;
+    case 'album-open':photoSelection.clear();photoAnchor=null;mediaAlbum=id;mediaMode='albums';break;
     case 'wall-open':mediaWall=id;mediaMode='walls';openTeamArchive('gallery');return;
     case 'intro-open':mediaIntro=id;break;
     case 'album-edit':showMediaEditor('album',id,album?'修改相册名称':'新建相册',amNameInput('相册名称',album?.name||''));return;
     case 'wall-edit':editMediaWall(wall);return;
-    case 'wall-up':case 'wall-down':{
-      const index=mediaEditor.items.findIndex(i=>i.photo===id);moveWallPhoto(id,index+(action==='wall-up'?-1:1));return;
+    case 'wall-cancel':{
+      const d=wallDraft;if(d.saving)return;
+      if(wallDraftChanged(d)&&!window.confirm('放弃本次照片墙修改？'))return;
+      wallDraft=null;refreshGallery();return;
     }
-    case 'wall-unpick':mediaEditor.items=mediaEditor.items.filter(i=>i.photo!==id);refreshWallArrangement();return;
+    case 'wall-save':await saveMediaWall();return;
+    case 'wall-clean':{
+      const available=new Set(a.photos.map(p=>p.id));wallDraft.items=wallDraft.items.filter(i=>available.has(i.photo));
+      if(!available.has(wallDraft.focus))wallDraft.focus=wallDraft.items[0]?.photo||null;refreshGallery();return;
+    }
+    case 'wall-focus':wallDraft.focus=id;refreshGallery();board.querySelector('[data-wall-photo="'+CSS.escape(id)+'"] button')?.focus({preventScroll:true});return;
+    case 'wall-up':case 'wall-down':{
+      const index=wallDraft.items.findIndex(i=>i.photo===id);moveWallPhoto(id,index+(action==='wall-up'?-1:1));return;
+    }
+    case 'wall-unpick':unpickWallPhoto(id);return;
+    case 'pick-photo':{
+      const ids=a.photos.filter(p=>p.album===mediaAlbum).map(p=>p.id),from=ids.indexOf(photoAnchor),to=ids.indexOf(id);
+      if(to<0)return;
+      if(event?.shiftKey&&from>=0){for(const key of ids.slice(Math.min(from,to),Math.max(from,to)+1))photoSelection.add(key)}
+      else if(photoSelection.has(id))photoSelection.delete(id);else photoSelection.add(id);
+      photoAnchor=id;refreshGallery();board.querySelector('.am-photo-pick[data-key="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});return;
+    }
+    case 'photos-all':photoSelection=new Set(a.photos.filter(p=>p.album===mediaAlbum).map(p=>p.id));refreshGallery();return;
+    case 'photos-clear':photoSelection.clear();photoAnchor=null;refreshGallery();return;
+    case 'wall-from-selection':{
+      const target=board.querySelector('#am-add-to-wall')?.value;
+      editMediaWall(a.walls.find(w=>w.id===target),a.photos.filter(p=>p.album===mediaAlbum&&photoSelection.has(p.id)).map(p=>p.id));return;
+    }
     case 'wall-home':await updateMedia(scope,next=>{next.homeWall=next.homeWall===id?null:id});break;
     case 'avatar-upload':await importMediaPhotos(null);return;
     case 'photos-upload':await importMediaPhotos(id);return;
@@ -276,29 +382,54 @@ async function runMediaAction(action,id){
 document.addEventListener('click',event=>{
   const btn=event.target.closest('[data-media]');if(!btn)return;
   btn.disabled=true;
-  void runMediaAction(btn.dataset.media,btn.dataset.key).catch(err=>fail(err.message)).finally(()=>{if(btn.isConnected)btn.disabled=false});
+  void runMediaAction(btn.dataset.media,btn.dataset.key,event).catch(err=>fail(err.message)).finally(()=>{if(btn.isConnected)btn.disabled=false});
 });
 document.addEventListener('input',event=>{
-  const input=event.target.closest('[data-caption]');
-  if(input&&mediaEditor?.kind==='wall')mediaEditor.items.find(x=>x.photo===input.dataset.caption).caption=input.value;
+  const input=event.target;if(!wallDraft||!input.closest('.am-studio'))return;
+  if(input.id==='am-wall-name'){wallDraft.name=input.value;input.setCustomValidity('');return}
+  if(input.hasAttribute('data-caption')){
+    const item=wallDraft.items.find(i=>i.photo===input.dataset.caption);if(!item)return;
+    item.caption=input.value;
+    const figure=board.querySelector('[data-wall-photo="'+CSS.escape(item.photo)+'"] figcaption');
+    if(figure)figure.textContent=item.caption||teamArchive().photos.find(p=>p.id===item.photo)?.name;
+  }
 });
 document.addEventListener('change',event=>{
-  const input=event.target.closest('[data-wall-pick]');if(!input||mediaEditor?.kind!=='wall')return;
-  const id=input.dataset.wallPick;
-  if(input.checked)mediaEditor.items.push({photo:id,caption:''});else mediaEditor.items=mediaEditor.items.filter(i=>i.photo!==id);
-  refreshWallArrangement();
+  const input=event.target;if(!wallDraft||!input.closest('.am-studio')||wallDraft.saving)return;
+  if(input.hasAttribute('data-wall-library'))wallDraft.album=input.value;
+  else if(input.hasAttribute('data-wall-ratio'))wallDraft.aspect=input.value;
+  else if(input.hasAttribute('data-wall-pick')){
+    const id=input.dataset.wallPick;
+    if(!input.checked){unpickWallPhoto(id);return}
+    if(!wallDraft.items.some(i=>i.photo===id))wallDraft.items.push({photo:id,caption:''});wallDraft.focus=id;
+  }else return;
+  const selector=input.hasAttribute('data-wall-pick')?'[data-wall-pick="'+CSS.escape(input.dataset.wallPick)+'"]':
+    input.hasAttribute('data-wall-library')?'[data-wall-library]':'[data-wall-ratio]';
+  refreshGallery();board.querySelector(selector)?.focus({preventScroll:true});
 });
-dialog.addEventListener('dragstart',event=>{
-  const drag=event.target.closest('.am-drag');if(!drag||!event.dataTransfer)return;
-  event.dataTransfer.setData('application/x-archive-wall-photo',drag.closest('[data-wall-photo]').dataset.wallPhoto);event.dataTransfer.effectAllowed='move';
+const amWallDrag='application/x-archive-wall-photo',amAlbumDrop='[data-album-drop],[data-media="album-open"]';
+board.addEventListener('dragstart',event=>{
+  const row=event.target.closest('.am-studio [data-wall-photo]');if(!row||!event.dataTransfer)return;
+  event.dataTransfer.setData(amWallDrag,row.dataset.wallPhoto);event.dataTransfer.effectAllowed='move';
 });
-dialog.addEventListener('dragover',event=>{
-  if(event.target.closest('[data-wall-photo]')&&event.dataTransfer.types.includes('application/x-archive-wall-photo'))event.preventDefault();
+board.addEventListener('dragover',event=>{
+  const types=event.dataTransfer?.types||[];
+  const target=types.includes('Files')?event.target.closest(amAlbumDrop):types.includes(amWallDrag)?event.target.closest('.am-studio [data-wall-photo]'):null;
+  if(!target)return;
+  event.preventDefault();event.dataTransfer.dropEffect=types.includes('Files')?'copy':'move';target.classList.add('am-over');
 });
-dialog.addEventListener('drop',event=>{
-  const row=event.target.closest('[data-wall-photo]'),id=event.dataTransfer?.getData('application/x-archive-wall-photo');
-  if(!row||!id||mediaEditor?.kind!=='wall')return;
-  event.preventDefault();moveWallPhoto(id,mediaEditor.items.findIndex(x=>x.photo===row.dataset.wallPhoto));
+board.addEventListener('dragleave',event=>{
+  const target=event.target.closest('.am-over');if(target&&!target.contains(event.relatedTarget))target.classList.remove('am-over');
+});
+board.addEventListener('drop',event=>{
+  const dt=event.dataTransfer;
+  const album=event.target.closest(amAlbumDrop),row=event.target.closest('.am-studio [data-wall-photo]');
+  if(album&&dt?.files.length){
+    event.preventDefault();album.classList.remove('am-over');
+    void importMediaPhotos(album.dataset.albumDrop||album.dataset.key,[...dt.files]).catch(err=>fail(err.message));return;
+  }
+  const id=dt?.getData(amWallDrag);if(!row||!id||!wallDraft)return;
+  event.preventDefault();row.classList.remove('am-over');moveWallPhoto(id,wallDraft.items.findIndex(x=>x.photo===row.dataset.wallPhoto));
 });
 dialog.addEventListener('submit',async event=>{
   const form=event.target;if(form.id!=='archive-media-form')return;
@@ -320,14 +451,9 @@ dialog.addEventListener('submit',async event=>{
         const current=next.albums.find(x=>x.id===id);
         if(current)current.name=name;else next.albums.push({id,name});
       }
-      if(draft.kind==='wall'){
-        const data={id,name,items:structuredClone(draft.items)},current=next.walls.find(x=>x.id===id);
-        if(current)Object.assign(current,data);else next.walls.push(data);
-      }
     },draft.staged?[draft.staged.upload]:[]);
     if(mediaEditor!==draft||session.token!==draft.scope.token||session.active!==draft.scope.active)return;
     if(draft.kind==='intro')mediaIntro=id;
-    if(draft.kind==='wall')mediaWall=id;
     if(draft.kind==='album')mediaAlbum=id;
     dialog.close();render();
   }catch(err){if(form.isConnected)form.querySelector('.am-error').textContent=err.message}

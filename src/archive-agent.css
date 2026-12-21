@@ -40,3 +40,58 @@
 .archive-review-group{margin:12px 0}
 .archive-review-group h3{margin:0;padding:4px 8px;border-left:3px solid #b5a4d1;background:#f4f1f9;color:#554369;font-size:13px}
 @media(max-width:640px){.archive-choice{grid-template-columns:minmax(0,1fr)}}
+#agent-pane .archive-chat{background:#fbfafc}
+#agent-pane .archive-chat .chat-session{gap:10px;padding:12px 16px;background:#fff}
+#agent-pane .archive-chat .chat-session strong{font-size:14px;color:#393147}
+#agent-pane .archive-chat .chat-session small{font-size:11px;line-height:1.7;color:#7d7389}
+#agent-pane .archive-chat #archive-chat-new{padding:5px 9px;background:#fff;border-color:#e0dbe8;color:#655777}
+#agent-pane .archive-chat .agent-thread-scroll{padding:14px clamp(12px,4%,22px) 18px}
+.archive-chat-controls{display:flex;align-items:center;justify-content:space-between}
+.archive-mode-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid #e0dbe8;border-radius:9px;background:#efedf4}
+#agent-pane .archive-mode-switch button{padding:5px 12px;border:0;border-radius:6px;color:#71667e;background:transparent;font-size:12px;font-weight:600}
+#agent-pane .archive-mode-switch button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #40315120;color:#59467a}
+#agent-pane .archive-chat .archive-source-picker{max-height:min(48vh,400px);padding:0 0 9px;border:0;border-bottom:1px solid #e7e2ec}
+.archive-chat .archive-source-picker>summary{width:fit-content;padding:4px 0;font-size:12px;color:#6e627b;font-weight:500}
+.archive-chat .archive-scope-options{display:grid;gap:4px;padding:8px 0;font-size:12px}
+.archive-chat .archive-scope-options small{color:#776b85}
+#agent-pane .archive-chat .archive-welcome{margin:clamp(22px,7vh,72px) 0 0;padding:0 2px}
+.archive-chat .archive-welcome[hidden],.archive-chat .archive-mode-switch+select[hidden]{display:none}
+.archive-welcome-icon{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid #e6ddee;background:#eee8f7;border-radius:12px;color:#705994}
+.archive-welcome-icon svg{width:21px;height:21px}
+.archive-welcome h3{margin:14px 0 6px;color:#393043;font-size:20px;font-weight:670;letter-spacing:-.02em}
+.archive-welcome p{margin:0;color:#746a80;font-size:13px;line-height:1.7}
+.archive-starters{display:grid;gap:6px;margin-top:18px}
+#agent-pane .archive-starters button{display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:8px 12px;border-radius:8px;text-align:left;background:#fff;color:#584c67;border-color:#e7e1ec;font-size:12px}
+#agent-pane .archive-starters button:hover{background:#f2edf8;border-color:#d7cae7}
+.archive-starters button span{color:#927da7}
+#agent-pane .archive-chat .graph-log{gap:16px}
+#agent-pane .archive-chat .graph-log article{white-space:pre-wrap;line-height:1.65;font-size:13px}
+#agent-pane .archive-chat .graph-log article[data-speaker=assistant]{border:0;padding:3px 1px;background:transparent;max-width:100%}
+#agent-pane .archive-chat .graph-log article[data-speaker=user]{padding:9px 12px;border-radius:12px 12px 3px 12px;background:#ede7f7;border-color:#e6ddef}
+#agent-pane .archive-chat .graph-log b{margin-bottom:2px;font-size:11px;color:#766090}
+#agent-pane .archive-chat .chat-compose{position:relative;margin:8px 12px 0;padding:10px 12px;border-radius:13px;gap:5px;box-shadow:0 3px 12px #4935530b}
+#agent-pane .archive-chat .chat-compose textarea{min-height:44px;font-size:13px;line-height:1.6}
+#agent-pane .archive-chat .attachment-tray{padding:2px 0;background:transparent;border:0}
+#agent-pane .archive-chat .attachment-pick{width:fit-content;padding:2px 0;color:#71617e;font-size:12px}
+#agent-pane .archive-chat .attachment-pick small{font-size:10px;color:#82778b}
+#agent-pane .archive-chat .attachment-list:empty{display:none}
+#agent-pane .archive-chat .chat-submit{padding-top:3px}
+#agent-pane .archive-chat #archive-send{min-width:62px;padding:5px 14px;border-radius:8px}
+.archive-export-settings>summary{font-size:12px;cursor:pointer;color:#71637f}
+.archive-export-settings[open]>.archive-agent-options{position:absolute;z-index:2;bottom:40px;left:8px;right:8px;padding:12px;background:#fff;box-shadow:0 6px 24px #36234020;border:1px solid #d9cfe4;border-radius:10px;font-size:12px;max-height:30vh;overflow:auto}
+.archive-chat #archive-template-info{width:100%}
+.archive-chat .archive-changes:empty,.archive-chat .archive-draft:empty{display:none}
+.archive-chat .archive-review section+section:not(:empty){margin-top:14px}
+.archive-chat .archive-review>section>strong{display:block;margin-bottom:9px;font-size:14px;color:#513866}
+#agent-pane .archive-chat .graph-log article{margin:0;overflow-wrap:anywhere;min-width:0}
+#agent-pane .archive-chat .graph-log article[data-speaker=user]{align-self:flex-end;max-width:94%;border:1px solid #e6ddef}
+#agent-pane .archive-chat .graph-log article[data-speaker=assistant]{align-self:stretch;white-space:normal}
+.archive-chat .graph-log article>div+div{margin-top:.42em}
+.archive-chat .graph-log h4{margin:.7em 0 .25em;font-size:1em}
+.archive-chat .graph-log :is(ul,ol){padding-left:1.7em;margin:.35em 0}
+.archive-chat .graph-log code{font-size:.94em;background:#edeaf1;padding:0 3px;border-radius:3px}
+.archive-chat .graph-log details{margin-top:7px;color:#756a7f;font-size:11px}
+.archive-chat .graph-log details>summary{cursor:pointer}
+.archive-chat .graph-log details>div{padding-left:10px}
+.archive-chat .graph-log .archive-incomplete{margin-top:8px;padding:8px 10px;background:#fff7e9;color:#715221;border-radius:7px;font-size:12px}
+.archive-chat .archive-incomplete button{margin-top:5px}

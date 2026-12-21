@@ -64,6 +64,11 @@ test('an original shared by the team avatar, two albums, a wall and a résumé e
   a.entries=[{id:'entry',folder:null,name:'履历',files:['file'],body:'团队活动'}];
   let {revision}=lib.saveArchive({...state,archive:a,uploads:[{id:'file',bytes:gif}]});
   assert.ok(lib.archiveThumbnail({...state,id:'file'}).startsWith('data:image/gif;base64,'));
+  a.walls[0].aspect='1:0';
+  assert.throws(()=>lib.saveArchive({...state,archive:a,revision}),/展示比例/);
+  assert.equal(lib.state().revision,revision);
+  a.walls[0].aspect='3:4';
+  ({revision}=lib.saveArchive({...state,archive:a,revision}));
   a.walls[0].items=[];a.photos=[];a.albums=[];a.avatar=null;
   ({revision}=lib.saveArchive({...state,archive:a,revision}));
   assert.deepEqual(Buffer.from(lib.readArchiveFile({...state,id:'file'}).bytes),gif);
@@ -71,4 +76,36 @@ test('an original shared by the team avatar, two albums, a wall and a résumé e
   const cleaned=lib.saveArchive({...state,archive:a,revision});
   assert.deepEqual(cleaned.archive.files,[]);
   assert.throws(()=>lib.readArchiveFile({...state,id:'file'}),/找不到/);
+});
+
+test('legacy wall layouts migrate on read and persist as one aspect per wall on save',t=>{
+  const {lib,state}=setup(t),archive=state.model.archive;
+  const gif=Buffer.from('GIF89a');
+  archive.files=[{id:'gif',name:'照片.gif',mime:'image/gif',size:gif.length}];
+  archive.albums=[{id:'album',name:'展览'}];
+  archive.photos=['one','two'].map(id=>({id,name:id,album:'album',file:'gif'}));
+  const seed=lib.saveArchive({...state,archive,uploads:[{id:'gif',bytes:gif}]});
+  const items=[{photo:'two',caption:'展览'},{photo:'one',caption:'合影'}];
+  const portrait=items.map(item=>({...item,aspect:'3:4'}));
+  archive.walls=[
+    {id:'uniform',name:'证书墙',items:portrait},
+    {id:'mixed',name:'活动墙',items:[portrait[0],items[1]]},
+    {id:'original',name:'旧版本',items},
+    {id:'override',name:'横幅',aspect:'16:9',items:portrait},
+    {id:'empty',name:'空墙',items:[]}
+  ];
+  archive.homeWall='uniform';
+  lib.db.prepare('UPDATE team_archive SET metadata=? WHERE team=?').run(JSON.stringify(archive),state.active);
+  const fresh=lib.state();
+  const canonical=fresh.model.archive.walls;
+  assert.deepEqual(canonical.map(w=>w.aspect),['3:4','original','original','16:9','original']);
+  for(const wall of canonical.slice(0,4))assert.deepEqual(wall.items,items);
+  assert.equal(fresh.model.archive.homeWall,'uniform');
+  assert.equal(fresh.revision,seed.revision);
+  const snapshot=()=>JSON.parse(lib.db.prepare('SELECT metadata FROM team_archive WHERE team=?').get(state.active).metadata);
+  assert.equal(snapshot().walls[0].items[0].aspect,'3:4');
+  lib.saveArchive({...fresh,archive:fresh.model.archive});
+  assert.deepEqual(snapshot().walls,canonical);
+  assert.deepEqual(lib.state().model.archive.walls,canonical);
+  assert.deepEqual(Buffer.from(lib.readArchiveFile({...fresh,id:'gif'}).bytes),gif);
 });

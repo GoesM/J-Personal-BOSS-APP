@@ -46,7 +46,7 @@ test('archive plan covers typed media, profile and team records with temporary r
     {kind:'intro',action:'default',id:'new:intro'},
     {kind:'album',action:'create',id:'new:album',data:{name:'新相册'}},
     {kind:'photo',action:'create',id:'new:photo',data:{name:'新合影',album:'new:album',file:source}},
-    {kind:'wall',action:'create',id:'new:wall',data:{name:'展示',items:[{photo:'new:photo',caption:'活动现场'}]}},
+    {kind:'wall',action:'create',id:'new:wall',data:{name:'展示',aspect:'9:16',items:[{photo:'new:photo',caption:'活动现场'}]}},
     {kind:'wall',action:'pin',id:'new:wall'},
     {kind:'folder',action:'create',id:'new:folder',data:{name:'验收',parent:'f'}},
     {kind:'entry',action:'edit',id:'one',data:{folder:'new:folder',files:['file:pdf',source]}}
@@ -59,6 +59,27 @@ test('archive plan covers typed media, profile and team records with temporary r
   assert.equal(data.uploads.length,1);const a=data.archive,photo=a.photos.at(-1);
   assert.equal(photo.file,a.avatar);assert.equal(photo.album,a.albums.at(-1).id);assert.equal(a.entries[0].folder,a.folders.at(-1).id);
   assert.equal(a.walls.at(-1).items[0].photo,photo.id);assert.equal(a.homeWall,a.walls.at(-1).id);assert.equal(a.defaultIntro,a.intros.at(-1).id);
+  assert.equal(a.walls.at(-1).aspect,'9:16');
+});
+test('a wall-only aspect edit can be reviewed without selecting its photos; edits to the list preserve that aspect',()=>{
+  const old=structuredClone(archive);
+  old.walls[0].items[0].aspect='3:4';
+  const input={...request,originals:[],refs:['wall:w']},scope=buildArchiveContext(old,input);
+  assert.equal(scope.context.walls[0].aspect,'3:4');
+  assert.deepEqual(scope.context.walls[0].items,[{photo:'p',caption:'展览'}]);
+  const edit={kind:'wall',action:'edit',id:'w',data:{aspect:'16:9'}};
+  const prepared=preparePlan(old,scope,input,[edit],[]);
+  assert.match(prepared.reviews[0].detail,/整墙展示比例：3:4 → 16:9/);
+  const updated=confirmedArchive(old,prepared.plan,[0],[]).archive;
+  assert.equal(updated.walls[0].aspect,'16:9');
+  assert.deepEqual(updated.walls[0].items,scope.context.walls[0].items);
+  assert.throws(()=>preparePlan(old,scope,input,[{...edit,data:{aspect:'bad'}}],[]),/展示比例/);
+  const all={...input,refs:['wall:w','photo:p']},selected=buildArchiveContext(updated,all);
+  const edits=data=>preparePlan(updated,selected,all,[{...edit,data}],[]);
+  assert.throws(()=>edits({items:[{photo:'p',aspect:'1:1'}]}),/整面墙/);
+  const caption=edits({items:[{photo:'p',caption:'新图注'}]});
+  assert.deepEqual(confirmedArchive(updated,caption.plan,[0],[]).archive.walls[0],
+    {id:'w',name:'风采',aspect:'16:9',items:[{photo:'p',caption:'新图注'}]});
 });
 test('scope, cycles, dangling references and altered deletion side effects are rejected',()=>{
   const input={...request,refs:['photo:p','wall:w','folder:f','entry:one']},scope=buildArchiveContext(archive,input);

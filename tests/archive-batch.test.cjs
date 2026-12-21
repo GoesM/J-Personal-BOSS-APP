@@ -13,6 +13,15 @@ const archive={intros:[],albums:[],folders:[],walls:[],photos:[],entries:[
 const image='data:image/png;base64,iVBORw0KGgo=';
 const source={id:'upload:proof',name:'验收.png',text:''};
 const input={mode:'maintain',material:source,images:[image],instructions:'依据编号归档'};
+function scriptedExtract(provider){
+  return async (_,options)=>{
+    const wire=JSON.parse(options.body),content=wire.messages[1].content;
+    const page=JSON.parse(Array.isArray(content)?content[0].text:content);
+    return provider(page,wire.max_tokens,Array.isArray(content)?content.slice(1):[]);
+  };
+}
+const pageReply=(value,reason='stop')=>Response.json({usage:{completion_tokens:7},choices:[{finish_reason:reason,message:{content:JSON.stringify(value)}}]});
+const truncated=()=>pageReply({facts:['被截断的内容不能作为事实'],uncertainties:[]},'length');
 function fakeModel(reply){
   return async (_url,options)=>{
     const {messages}=JSON.parse(options.body),content=messages[1].content;
@@ -24,11 +33,12 @@ function fakeModel(reply){
 test('each selected original or upload must match its source identity and filename',()=>{
   const request={...input,refs:['entry:entry'],originals:['original'],uploads:[{id:source.id,name:source.name}]};
   validateExtractionSource(archive,request);
+  validateExtractionSource(archive,{...request,mode:'write'});
   const stored={...input.material,id:'file:original',name:'依据.txt'};
   validateExtractionSource(archive,{...request,material:stored});
   for(const overrides of [
     {originals:[],material:stored},{refs:[]},{originals:['private']},
-    {material:{...stored,name:'另一个文件.txt'}},{uploads:[]},{mode:'write'}
+    {material:{...stored,name:'另一个文件.txt'}},{uploads:[]},{mode:'unknown'}
   ])assert.throws(()=>validateExtractionSource(archive,{...request,...overrides}));
 });
 test('one original can span batches without losing text, images or source; suggestions cannot perform writes',async()=>{
@@ -55,6 +65,52 @@ test('an invalid extraction reports its source and batch, without returning part
     if(++calls===2)return {reply:'不能辨认'};
     return {facts:['识别完成'],uncertainties:[]};
   })),/验收\.png.*2\/2.*格式异常/);
+  assert.equal(calls,2);
+});
+test('a dense scan resumes at the last accepted row with more output space and a smaller page',async()=>{
+  const calls=[],usage=[];
+  const digest=await extractArchiveMaterial({...config,recordUsage:u=>usage.push(u)},input,scriptedExtract((p,tokens)=>{
+    calls.push([p.after||'',p.pageSize,tokens]);
+    if(!p.after)return pageReply({facts:['成果 A-01，编号 501'],uncertainties:[],next:'第一行 / A-01'});
+    if(calls.length===2)return truncated();
+    return pageReply({facts:['成果 A-02，编号 502'],uncertainties:[],next:null});
+  }));
+  assert.deepEqual(calls,[['',12,4096],['第一行 / A-01',12,4096],['第一行 / A-01',4,8192]]);
+  assert.equal(usage.length,3);assert.match(digest.text,/A-01，编号 501\n成果 A-02，编号 502/);
+  assert.doesNotMatch(digest.text,/截断/);assert.ok(!digest.incomplete);
+});
+test('only persistently truncated pictures request tiles, keeping facts verified from the other picture',async()=>{
+  const second='data:image/png;base64,QUJD';
+  const digest=await extractArchiveMaterial(config,{...input,canTileImages:true,images:[image,second]},scriptedExtract((_,__,parts)=>
+    parts.length===1&&parts[0].image_url.url===image?pageReply({facts:['首张凭证 A-123'],uncertainties:[]}):truncated()));
+  assert.deepEqual(digest.tileImages,[2]);
+  assert.match(digest.text,/首张凭证 A-123/);assert.doesNotMatch(digest.text,/截断/);
+  const region={x:0,y:420,width:640,height:160,fullWidth:640,fullHeight:580,depth:2};
+  const visited=[];
+  const leaf=await extractArchiveMaterial(config,{...input,imageRegion:region,canTileImages:false},scriptedExtract((p,tokens)=>{
+    assert.deepEqual(p.imageRegion,region);visited.push([p.pageSize,tokens]);return truncated();
+  }));
+  assert.deepEqual(visited,[[12,4096],[4,8192],[1,8192]]);
+  assert.equal(leaf.incomplete,true);assert.ok(!leaf.tileImages);
+  assert.match(leaf.text,/未完整识别[\s\S]*0, 420, 640, 160/);
+  assert.doesNotMatch(leaf.text,/被截断的内容|请减少/);
+});
+test('a service that cannot reserve the higher ceiling can still answer the smaller page',async()=>{
+  const calls=[];
+  const result=await extractArchiveMaterial(config,input,scriptedExtract((p,tokens)=>{
+    calls.push(tokens);
+    if(p.pageSize===12)return truncated();
+    if(tokens>4096)return Response.json({error:{code:'context_length_exceeded'}},{status:400});
+    return pageReply({facts:['已校对'],uncertainties:[]});
+  }));
+  assert.deepEqual(calls,[4096,8192,4096]);assert.match(result.text,/已校对/);
+});
+test('a filtered continuation is surfaced without accepting an incomplete prior page as success',async()=>{
+  let calls=0;
+  await assert.rejects(extractArchiveMaterial(config,{...input,mode:'write'},scriptedExtract(p=>{
+    calls++;
+    return p.after?pageReply({},'content_filter'):pageReply({facts:['第一项'],uncertainties:[],next:'第一项'});
+  })),{code:'content_filter'});
   assert.equal(calls,2);
 });
 test('native binary inputs stay native and only summary text is needed to assemble a confirmed plan',async()=>{

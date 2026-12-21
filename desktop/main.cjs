@@ -7,6 +7,7 @@ const {pathToFileURL}=require('node:url');
 const {Library,filename}=require('./library.cjs');
 const {fileName:validArchiveFileName,fileLimit}=require('./archive-store.cjs');
 const {track,report}=require('./usage.cjs');
+const {createAppUpdates}=require('./app-updates.cjs');
 const smoke=process.argv.includes('--smoke-test');
 const testRoot=smoke?fs.mkdtempSync(path.join(os.tmpdir(),'leader-smoke-')):null;
 if(smoke)app.setPath('userData',path.join(testRoot,'profile'));
@@ -55,6 +56,18 @@ function launch(){
   const desktops=smoke?[testRoot]:[app.getPath('desktop'),...(process.env.PUBLIC?[path.join(process.env.PUBLIC,'Desktop')]:[])];
   if(smoke&&process.platform==='win32')shell.writeShortcutLink(path.join(testRoot,'小老板APP.lnk'),{target:executable});
   sync('appearance:get',()=>({selected:appearancePrefs.read(),types}));
+  const currentVersion=require('../package.json').version;
+  sync('app:version',()=>currentVersion);
+  const updates=createAppUpdates({
+    profile,current:currentVersion,
+    fetch:smoke?async()=>({ok:true,json:async()=>({tag_name:'v99.1.0',draft:false,prerelease:false})}):
+      (...args)=>win.webContents.session.fetch(...args),
+    openExternal:smoke?async()=>{}:url=>shell.openExternal(url)
+  });
+  ipcMain.handle('app:updates',async(e,op)=>{
+    try{guard(e);return {ok:true,value:await updates(op)}}
+    catch(err){return {ok:false,error:err.message}}
+  });
   sync('appearance:set',id=>{
     appearancePrefs.save(id);win.setIcon(iconPath(id));
     let missed=0;
@@ -73,12 +86,32 @@ function launch(){
     const dimensions=width>=height?{width:Math.min(480,width)}:{height:Math.min(480,height)};
     return image.resize(dimensions).toPNG();
   };
+  const verifyImage=bytes=>{
+    const portrait=nativeImage.createFromBuffer(bytes);
+    const {width,height}=portrait.getSize();
+    if(portrait.isEmpty()||width!==256||height!==256)throw Error('无法读取头像，请重新选择照片。');
+  };
+  const teamSync=require('./team-sync.cjs').createTeamSync({
+    getLibrary:()=>library,profile,safeStorage,thumbnail:archiveThumbnail,verifyImage,
+    resolveProxy:url=>win.webContents.session.resolveProxy(url),
+    onProgress:data=>{
+      if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.send('library:team-sync-progress',data);
+    }
+  });
+  ipcMain.handle('library:team-sync',async(e,op,args)=>{
+    try{
+      guard(e);
+      if(choosing)throw Error('请先完成数据目录选择。');
+      return {ok:true,value:await teamSync.run(op,args)};
+    }catch(err){return {ok:false,error:err.message}}
+  });
   ipcMain.handle('library:archive',async(e,op,args)=>{
     try{
       guard(e);
       if(!library?.active||choosing)throw Error('请先选择数据目录和团队。');
       library.scope(args);
       if(op==='save'){
+        if(teamSync.busy())throw Error('请等待团队同步完成。');
         const result=library.saveArchive(args,archiveThumbnail);
         return {ok:true,value:result};
       }
@@ -119,6 +152,7 @@ function launch(){
         return {ok:true,value:report(library.db,library.active,args.range)};
       }
       library.scope(args,true);
+      if(teamSync.busy()&&['archive-apply','graph-apply'].includes(op))throw Error('请等待团队同步完成。');
       if(op==='archive-extract'){
         const {validateExtractionSource,extractArchiveMaterial}=require('./archive-agent.cjs');
         validateExtractionSource(library.state().model.archive,args);
@@ -138,7 +172,7 @@ function launch(){
         if(args.mode==='maintain'&&result.proposal){
           archiveDraft={id:randomUUID(),token:args.token,active:args.active,revision:args.revision,proposal:result.proposal};
         }
-        return {ok:true,value:{reply:result.reply,document:result.document,operations:result.operations,plan:archiveDraft?.id||null}};
+        return {ok:true,value:{reply:result.reply,needOriginals:result.needOriginals,document:result.document,operations:result.operations,plan:archiveDraft?.id||null}};
       }
       if(op==='archive-apply'){
         const draft=archiveDraft;
@@ -189,27 +223,29 @@ function launch(){
   });
   sync('library:update',(op,args)=>{
     if(!library||choosing)throw Error('请先完成数据目录选择。');
-    return library.update(op,args,bytes=>{
-      const portrait=nativeImage.createFromBuffer(bytes);
-      const {width,height}=portrait.getSize();
-      if(portrait.isEmpty()||width!==256||height!==256)throw Error('无法读取头像，请重新选择照片。');
-    });
+    return teamSync.update(op,args,verifyImage);
   });
   ipcMain.handle('library:choose',async e=>{
     try{
       guard(e);if(choosing)throw Error('已有目录选择窗口打开。');
+      if(teamSync.busy())throw Error('请等待团队同步完成。');
       choosing=true;
       try{
         const pick=smoke?{filePaths:[testDirectories.shift()]}:await dialog.showOpenDialog(win,{title:'选择团队数据存储目录',properties:['openDirectory','createDirectory']});
         if(!pick.filePaths.length)return {ok:true,value:null};
+        await teamSync.dispose();
         return {ok:true,value:openDirectory(pick.filePaths[0],true,true)};
       }finally{choosing=false}
     }catch(err){return {ok:false,error:err.message}}
   });
   Menu.setApplicationMenu(null);
   win=new BrowserWindow({icon:iconPath(appearancePrefs.read()),width:1350,height:870,minWidth:780,minHeight:560,show:!smoke,backgroundColor:'#f6f6f0',
-    webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}});
+    // Hidden smoke windows still need animation frames for UI assertions.
+    webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,backgroundThrottling:!smoke}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.webContents.on('did-start-loading',()=>{if(!teamSync.busy())void teamSync.dispose()});
+  win.on('close',event=>{if(teamSync.busy())event.preventDefault()});
+  win.on('closed',()=>{void teamSync.dispose()});
   win.webContents.on('will-navigate',(event,url)=>{if(url!==entryUrl)event.preventDefault()});
   win.webContents.session.setPermissionRequestHandler((_wc,_permission,cb)=>cb(false));
   if(smoke)win.webContents.once('did-finish-load',async()=>{

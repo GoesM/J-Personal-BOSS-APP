@@ -56,11 +56,24 @@ function settingsFile(file,vault){
     credentials(){const s=read();if(!s.secret)throw Error('请先在 API 设置中保存密钥。');return {...publicPart(s),key:vault.decryptString(Buffer.from(s.secret,'base64'))}}
   };
 }
-async function complete(config,system,payload,send=fetch,images=[],files=[],{attachmentNames=[]}={}){
+const outputCeilings=new WeakMap();
+function outputBudgetError(error){
+  const detail=typeof error?.message==='string'?error.message:'';
+  const parameter=/max_(?:completion_|output_)?tokens/i;
+  if(!parameter.test(String(error?.param||''))&&!parameter.test(detail))return null;
+  const bound=detail.match(/(?:between|range[^\d]{0,28})\s*[[(]?\s*\d+\s*(?:,|and|to|-)\s*([\d,]+)/i)
+    ||detail.match(/(?:at most|no (?:more|greater) than|less than or equal to|maximum(?: (?:allowed|value))?(?: is| of)?|<=|≤)\s*[:=]?\s*([\d,]+)/i);
+  const ceiling=bound?Number(bound[1].replaceAll(',','')):null;
+  if(Number.isSafeInteger(ceiling)&&ceiling>0)return {ceiling};
+  if(/too (?:large|high)|out of range|upper bound|maximum (?:completion|output) tokens/i.test(detail))return {ceiling:null};
+  return null;
+}
+async function complete(config,system,payload,send=fetch,images=[],files=[],{attachmentNames=[],maxTokens=8192,retryOutputBudget=true}={}){
   if(!Array.isArray(files)||files.length>8||files.some(f=>!f||typeof f.filename!=='string'||typeof f.file_data!=='string'||!/^data:[^,]*;base64,/.test(f.file_data))||files.reduce((n,f)=>n+f.file_data.length,0)>34e6)throw Error('文件过大或格式无法传输，请分批发送。');
   if(!Array.isArray(images)||images.length>8||images.some(x=>typeof x!=='string'||x.length>6e6||!/^data:image\/(jpeg|png|webp);base64,/.test(x)))throw Error('图片附件无效，请分批发送。');
   const modelError=(code,detail)=>Object.assign(new Error('模型「'+config.model+'」'+detail),{code});
   const signal=AbortSignal.timeout(90000);
+  const requestedTokens=Math.min(outputCeilings.get(config)??8192,Number.isInteger(maxTokens)?Math.max(1,Math.min(8192,maxTokens)):8192);
   function transportError(err){
     if(signal.aborted||err?.name==='TimeoutError'||err?.name==='AbortError')return modelError('timeout','请求超时。请稍后重试或检查服务状态。');
     return modelError('network','连接中断。请检查网络和 API 设置中的服务地址后重试。');
@@ -71,7 +84,7 @@ async function complete(config,system,payload,send=fetch,images=[],files=[],{att
       response=await send(config.base+'/chat/completions',{method:'POST',redirect:'error',signal,
         headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},
         body:JSON.stringify({model:config.model,messages:[{role:'system',content:system},{role:'user',content:images.length||files.length?[{type:'text',text:JSON.stringify(payload)},...images.map(url=>({type:'image_url',image_url:{url}})),...files.map(file=>({type:'file',file}))]:JSON.stringify(payload)}],
-          response_format:{type:'json_object'},max_tokens:8192})});
+          response_format:{type:'json_object'},max_tokens:requestedTokens})});
     }catch(err){throw transportError(err)}
     try{data=await response.json()}catch(err){
       if(signal.aborted||err?.name==='TimeoutError'||err?.name==='AbortError')throw transportError(err);
@@ -82,8 +95,21 @@ async function complete(config,system,payload,send=fetch,images=[],files=[],{att
     }
     if(!response.ok){
       const status=response.status,code=data?.error?.code;
-      if(code==='context_length_exceeded')throw modelError('context_length','输入超过服务的上下文容量（HTTP '+status+'）。请减少选材或缩短会话后重试。');
       if(code==='content_filter'||code==='content_policy_violation')throw modelError('content_filter','请求被服务的内容过滤规则拦截（HTTP '+status+'）。请核对请求内容。');
+      const description=String(data?.error?.message??data?.message??'');
+      if(['context_length_exceeded','prompt_too_long','input_too_long'].includes(code)||
+        ([400,413,422].includes(status)&&/maximum context length|context (?:length|window|limit).*(?:exceed|too (?:long|large))|(?:exceed|too many tokens).*context|(?:prompt|input) (?:is )?too long|上下文.{0,10}(?:超限|超长)|超出.{0,12}上下文/i.test(description)))
+        throw modelError('context_length','本次请求超过服务的上下文容量（HTTP '+status+'）。');
+      if(status===400||status===422){
+        const budget=outputBudgetError(data?.error);
+        if(budget){
+          if(retryOutputBudget&&budget.ceiling&&budget.ceiling<requestedTokens){
+            outputCeilings.set(config,budget.ceiling);
+            return complete(config,system,payload,send,images,files,{attachmentNames,maxTokens:budget.ceiling,retryOutputBudget:false});
+          }
+          throw modelError('output_budget','服务拒绝了本次回复长度设置。');
+        }
+      }
       if((images.length||files.length)&&[400,415,422].includes(status)){
         const names=[...new Set([...attachmentNames,...files.map(f=>f.filename)].filter(Boolean))];
         const list=names.length?'，本次材料包括'+names.map(n=>'「'+path.basename(n)+'」').join('、'):'';
@@ -176,4 +202,3 @@ async function prepare(config,model,op,input,send){
   throw Error('未知智能体操作。');
 }
 module.exports={settingsFile,prepare,complete,defaults};
-

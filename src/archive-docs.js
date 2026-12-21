@@ -82,7 +82,8 @@ const ArchiveDocs=(()=>{
   }
   async function materials(files){
     // Extract editable PowerPoint text locally. Other Office files use the shared reader.
-    const decks=files.filter(f=>/\.pptx$/i.test(f.name)),others=files.filter(f=>!decks.includes(f)),result=await readMaterials(others);
+    const decks=files.filter(f=>/\.pptx$/i.test(f.name)),others=files.filter(f=>!decks.includes(f));
+    const imageOriginals=[],result=await readMaterials(others,{maxText:Infinity,maxImages:Infinity,onImage:blob=>imageOriginals.push(blob)});
     for(const file of decks){
       const parts=zipParts(new Uint8Array(await file.arrayBuffer()));
       const slides=Object.keys(parts).filter(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
@@ -90,13 +91,12 @@ const ArchiveDocs=(()=>{
       const media=Object.entries(parts).filter(([k])=>/^ppt\/media\/.*\.(jpe?g|png|webp|gif|bmp)$/i.test(k));
       if(!text.trim()&&!media.length)throw Error('没有读取到可用的幻灯片内容。');
       for(const [name,data] of media){
-        if(result.images.length>=8)throw Error('幻灯片图片过多，请选取需要的页后重试。');
-        const image=await readMaterialImage(new Blob([data]));if(!image)throw Error('无法读取幻灯片图片 '+name);
-        result.images.push(image);
+        const blob=new Blob([data]),image=await readMaterialImage(blob);if(!image)throw Error('无法读取幻灯片图片 '+name);
+        result.images.push(image);imageOriginals.push(blob);
       }
       result.docs.push({file:file.name,text});
     }
-    return result;
+    return {...result,imageOriginals};
   }
   return {template,materials,extensions};
 })();
