@@ -36,7 +36,7 @@ function dropFolderAt(g,x,y){
     if(!folder)return null;
     if(folder.dataset.boardEntry)return !model.skills[g.id].parent&&model.skills[g.id].directory===folder.dataset.boardEntry?null:folder;
     const id=folder.dataset.vertex;
-    return model.skills[g.id].parent===id||skillPath(id).includes(g.id)?null:folder;
+    return model.skills[id].document||model.skills[g.id].parent===id||skillPath(id).includes(g.id)?null:folder;
   }
   return null;
 }
@@ -106,7 +106,7 @@ document.addEventListener('pointerdown',e=>{
   if(e.target.closest('[data-board-entry]')&&!e.target.closest('[data-vertex]'))return;
   if(e.target.closest('.skill-rename,.quick-role,.frame-control,.frame-detail,.empty-level'))return;
   if(!surface||e.button!==0||!e.isPrimary||skillGesture)return;
-  const port=e.target.closest('.skill-port'),face=e.target.closest('.skill-face,.frame-head');
+  const port=e.target.closest('.skill-port'),face=e.target.closest('.skill-face,.frame-head,.skill-file-preview,.skill-vertex');
   const resize=e.target.closest('.skill-resize');
   const card=(resize||port||face)?.closest('[data-vertex]');
   if((card&&source&&!port)||e.target.closest('.skill-wires [data-act]'))return;

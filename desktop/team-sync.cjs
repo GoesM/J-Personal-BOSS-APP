@@ -9,12 +9,12 @@ const {proxySettings,systemProxy}=require('./team-proxy.cjs');
 const {mergeTeam}=require('./team-merge.cjs');
 const {binding,writeBinding,settings}=require('./team-sync-settings.cjs');
 const {manifest,manifestLimit,blobPath,digest,blobs,localBytes,readSnapshot,decodeSnapshot,
-  encodeSnapshot,checkTeam,installSnapshot}=require('./team-snapshot.cjs');
+  encodeSnapshot,checkTeam,installSnapshot,hasDocuments}=require('./team-snapshot.cjs');
 
 function review(plan,{choices={},strategy='merge'}={}){
   const {lib,cfg,local,remote}=plan;
   if(!['local','remote','merge'].includes(strategy)||(!remote&&strategy==='remote'))throw Error('请选择有效的合并方式。');
-  if(!choices||typeof choices!=='object'||Array.isArray(choices)||Object.values(choices).some(v=>!['local','remote'].includes(v)))
+  if(!choices||typeof choices!=='object'||Array.isArray(choices)||Object.values(choices).some(v=>!['local','remote','duplicate'].includes(v)))
     throw Error('冲突选项无效。');
   const result=strategy==='merge'?mergeTeam(cfg.baseline,local,remote,choices,plan.phase==='pull'?plan.previews:null):
     {merged:strategy==='local'?local:remote,unresolved:0};
@@ -37,6 +37,9 @@ async function prepareFiles(plan,next,stage,progress){
   if(!equal(next,remote))files.set(manifest,encodeSnapshot(teamId,next));
   const previous=new Map(local.archive.files.map(f=>[f.id,f]));
   const needed=new Set(next.archive.files.filter(f=>!equal(f,previous.get(f.id))).map(f=>f.sha256));
+  for(const [id,{document}] of Object.entries(next.model.skills)){
+    if(document&&local.model.skills[id]?.document?.sha256!==document.sha256)needed.add(document.sha256);
+  }
   for(const [id,hash] of Object.entries(next.portraits))if(local.portraits[id]!==hash)needed.add(hash);
   let done=0;
   progress({stage:'prepare',done,total:after.size});
@@ -45,7 +48,7 @@ async function prepareFiles(plan,next,stage,progress){
     if(!available&&!before.has(hash))throw Error('远端缺少文件「'+ref.name+'」，请先恢复原件。');
     if(needed.has(hash)){
       const bytes=before.has(hash)?localBytes(lib,before.get(hash),hash):await handle.read(file,ref.size??256*1024);
-      if(!bytes||digest(bytes)!==hash||(ref.file&&ref.size!==bytes.length))
+      if(!bytes||digest(bytes)!==hash||(ref.size!==undefined&&ref.size!==bytes.length))
         throw Error('「'+ref.name+'」内容校验失败，未写入本地。');
       fs.writeFileSync(path.join(stage,hash),bytes,{flag:'wx',mode:0o600});
     }
@@ -103,6 +106,7 @@ function createTeamSync(options){
       const {changes,unresolved,validationError}=review(plan);
       plan.phase='review';
       return {planId:plan.id,head:plan.handle.head,remoteName:data?.team.name||'',initial:!data,
+        documentUpgrade:hasDocuments(plan.local)&&(!data||!hasDocuments(data.team)),
         joining:!!data&&!cfg.baseline,changes,unresolved,validationError};
     }catch(e){await close(plan);throw e}
   }
@@ -143,12 +147,17 @@ function createTeamSync(options){
       const pending={...cfg,teamId,head,baseline:remote,pending:true,attemptedAt:new Date().toISOString(),
         pushError:'上次推送未能完成确认，可能在传输中被中断。'};
       progress({stage:'save'});
-      lib.transact(()=>{
+      // The v8 backup must run outside the transaction. Recheck context before
+      // backing up, since the network work above can outlive a stale preview.
+      assertLive(plan);
+      if(hasDocuments(merged))lib.prepareDocuments(merged.model);
+      const saved=lib.transact(()=>{
         assertLive(plan);
         if(!equal(local,merged))installSnapshot(lib,local,merged,hash=>fs.readFileSync(path.join(stage,hash)),options);
         // If upload fails the next three-way diff must use the reviewed remote,
         // not the merged local copy, as its common ancestor.
         writeBinding(lib,files.size?pending:synced());
+        return {};
       });
       if(files.size){
         const pendingStamp=binding(lib).stamp;
@@ -176,7 +185,7 @@ function createTeamSync(options){
           }
         }
       }
-      return {state:lib.state(),warning,head,config:store.describe(lib)};
+      return {state:lib.state(),warning,head,config:store.describe(lib),...saved};
     }finally{
       if(stage)fs.rmSync(stage,{recursive:true,force:true});
       await close(plan);

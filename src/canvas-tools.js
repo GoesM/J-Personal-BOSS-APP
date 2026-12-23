@@ -105,7 +105,9 @@ document.addEventListener('contextmenu',e=>{
   const zoom=skill?skillZoom:taskCamera.zoom,point={x:(e.clientX-world.left)/zoom,y:(e.clientY-world.top)/zoom};
   clearCanvasWire();pickCardElement(null);
   const menu=document.createElement('div');menu.className='canvas-menu';menu.setAttribute('role','group');menu.setAttribute('aria-label','画布操作');
-  menu.innerHTML='<button type="button" value="create">＋ 新建'+(skill?'技能':'任务')+'卡</button><button type="button" value="reset">视图复位</button>';
+  menu.innerHTML='<button type="button" value="create">＋ 新建'+(skill?'技能':'任务')+'卡</button>'+
+    (skill?'<button value="write">新建文档</button><button value="files">导入文件</button><button value="folder">导入文件夹</button>':'')+
+    '<button type="button" value="reset">视图复位</button>';
   document.body.append(menu);canvasMenu=menu;
   menu.style.left=Math.max(0,Math.min(innerWidth-menu.offsetWidth-3,e.clientX))+'px';
   menu.style.top=Math.max(0,Math.min(innerHeight-menu.offsetHeight-3,e.clientY))+'px';
@@ -114,6 +116,11 @@ document.addEventListener('contextmenu',e=>{
     const command=event.target.closest('button')?.value;if(!command)return;
     closeCanvasMenu();
     if(command==='reset'){if(skill)scaleSkillCanvas('skill-reset');else handleTaskCanvas('tc-reset');return}
+    if(skill&&command!=='create'){
+      if(command==='write')SkillInspector.create(skillLevel,point);
+      else SkillDocuments.choose(skillLevel,command,{point});
+      return;
+    }
     if(skill){if(source){source=null;render()}editSkill('')}
     else{if(taskLinkStart){taskLinkStart=null;render()}openDialog(taskLevel?'child':'new',taskLevel||current().main)}
     dialog.querySelector('form').dataset.point=JSON.stringify(point);

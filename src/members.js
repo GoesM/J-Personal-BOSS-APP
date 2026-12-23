@@ -118,9 +118,6 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-act="appearance"],[data-act="directory-info"]'))return;
   if(!canLeaveProfile()){e.preventDefault();e.stopImmediatePropagation()}
 },true);
-document.addEventListener('change',e=>{
-  if(e.target.id==='team-picker'&&view==='member-profile'&&!canLeaveProfile()){e.target.value=session.active;e.stopImmediatePropagation()}
-},true);
 async function settings(host){
   const scope=identity(),s=await api('settings');if(!host.isConnected)return;
   const p={host,saved:s,scope};

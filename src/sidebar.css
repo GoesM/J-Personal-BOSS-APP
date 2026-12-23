@@ -5,8 +5,63 @@
   background:linear-gradient(165deg,#292839,#201f30 60%,#242231);color:#eeedf6;
 }
 .side .persona-brand{margin:0 2px 14px;padding:2px 4px;gap:9px;flex:none}
-.side .team-label{display:grid;gap:4px;margin:0 3px 12px;color:#b4b1c8;letter-spacing:.035em}
-.side .team-label select{width:100%;min-width:0;margin:0;padding:7px 10px;border-color:#514d63;background:#353345}
+.side .team-switch{
+  margin:0 2px 9px;flex:none;min-width:0;border-radius:11px;
+  background:linear-gradient(116deg,#403d57,#353346);border:1px solid #56516c;
+}
+.side .team-switch:has([aria-expanded=true]){border-color:#9887cc;background:#323045}
+.side #team-picker,.side .team-choices button{
+  width:100%;display:flex;min-width:0;align-items:center;text-align:left;gap:9px;
+  padding:9px;background:transparent;color:#faf9ff;border:none;border-radius:10px;
+  margin:0;box-shadow:none;line-height:1.4;font-weight:500;font-size:13px;
+}
+.side #team-picker:hover,.side .team-choices button:hover{background:#ffffff0e}
+.side .team-identity{flex:1;min-width:0;display:grid;gap:1px}
+.side .team-identity>span{color:#c4bfdd;letter-spacing:.045em;font-size:11px}
+.side .team-identity strong,.side .team-choices button>span:last-child{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  white-space:normal;overflow-wrap:anywhere;overflow:hidden;min-width:0;
+}
+.side .team-identity strong{font-weight:650;font-size:14px;line-height:1.42}
+.side #team-picker .ui-icon{color:#cfc8ea;width:14px;height:14px;flex:none;transform:rotate(90deg)}
+.side #team-picker[aria-expanded=true] .ui-icon{transform:rotate(-90deg)}
+.side .team-initial,.side #team-picker .am-side-avatar{
+  width:32px;height:32px;flex:none;border-radius:9px;
+}
+.side .team-initial{
+  display:grid;place-items:center;font-weight:700;font-size:15px;
+  background:linear-gradient(135deg,#e3ddff,#bfb2f3);color:#463975;
+}
+.side #team-options{margin:0 6px;padding:6px 0;border-top:1px solid #ffffff21}
+.side #team-options input{
+  display:block;width:100%;min-width:0;box-sizing:border-box;color:#fff;background:#252436;
+  border:1px solid #605a7b;padding:6px 8px;margin:0 0 5px;border-radius:6px;font-size:12px;color-scheme:dark;
+}
+.side #team-options input:focus{outline:0;box-shadow:none;border-color:#bdabff}
+.side #team-options input::placeholder{color:#bbb5d3}
+.side .team-choices{
+  max-height:clamp(76px,22vh,216px);overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#66607e transparent;
+}
+.side .team-choices button{border-radius:6px;gap:8px;padding:6px 5px;color:#f3f1ff}
+.side .team-choices .team-initial{background:#504d69;color:#ebe5ff;font-size:12px;width:24px;height:24px;border-radius:7px}
+.side .team-no-match{display:block;padding:6px 4px;color:#d1cce8;font-size:12px}
+@media(prefers-reduced-motion:no-preference){
+  .side #team-picker .ui-icon{transition:transform .15s ease}
+  .side .team-switch,.side #team-picker,.side .team-choices button{transition:background-color .12s,border-color .12s}
+}
+@container sidebar (max-width:155px){
+  .side .team-switch{margin-inline:0}
+  .side #team-picker{gap:5px;padding:7px 5px}
+  .side #team-picker .ui-icon{width:11px}
+  .side .team-identity strong{font-size:13px}
+  .side #team-picker .am-side-avatar,.side #team-picker .team-initial{width:24px;height:24px;font-size:13px;border-radius:7px}
+  .side .team-choices button{gap:5px;font-size:12px;padding-inline:2px}
+}
+@container sidebar (max-width:120px){
+  .side #team-picker .team-initial,.side .team-choices .team-initial{display:none}
+}
+@media(max-height:650px){.side .team-choices{max-height:86px}}
 .side .module-nav{display:flex;flex-direction:column;gap:15px;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#565267 transparent;padding:7px 2px 13px}
 .side .nav-group{min-width:0;margin:0}
 .side .nav-divider{align-self:stretch;flex:none;height:0;margin:-4px 4px;border:0;border-top:1px solid #ffffff22}
@@ -21,7 +76,9 @@
 .side .nav-group:not(.dir-section) .nav-children .ui-icon{display:none}
 .side .nav-item:hover,.side .sidebar-action:hover,.side .dir-toggle:hover{background:#ffffff10;color:white}
 .side .nav-children .nav-item.active,.side .sidebar-action.active{background:#51465f;color:#fff;box-shadow:inset 2px 0 #c4aaf0}
-.side .dir-section h2 .nav-item.active{background:transparent;box-shadow:none;color:#d9bcff}
+.side .dir-section h2 .nav-item.active{background:transparent;box-shadow:none;color:#fff}
+.side .dir-section h2:has(>.nav-item.active){background:#4a425f;box-shadow:inset 2px 0 #c4aaf0;border-radius:7px}
+.side .dir-section h2:has(>.nav-item.active) .ui-icon{color:#d6c7f7}
 .side button:focus-visible{outline:2px solid #d5bfff;outline-offset:-2px}
 .side .sidebar-action,.side .dir-toggle{display:grid;place-items:center;flex:none;color:#aca6bd;width:23px;height:23px;padding:0;background:transparent;border:0;border-radius:5px}
 .side .sidebar-action .ui-icon{width:14px;height:14px}
@@ -53,9 +110,25 @@
 .side .dir-drop-target{border-radius:6px;background:#504261;outline:2px solid #d0b1ff;outline-offset:-2px}
 .side .dir-drop-target .nav-item{background:transparent}
 @container sidebar (max-width:169px){
-  .side .nav-group h2{padding:0 1px;gap:2px}
+  .side .nav-group h2{padding:0 3px;gap:2px}
   .side .sidebar-action,.side h2 .dir-toggle{width:19px}
   .side .dir-line .nav-item{padding-left:3px;gap:5px}
   .side .side-bottom{gap:0}
+}
+@container sidebar (max-width:142px){
+  .side .dir-section h2[data-dir-kind]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 2px}
+  .side .dir-section h2[data-dir-kind]>.nav-item{grid-column:1/3;grid-row:1;white-space:nowrap}
+  .side .dir-section h2[data-dir-kind]>.dir-toggle{grid-column:3;grid-row:1}
+  .side .dir-section h2[data-dir-kind]>.sidebar-action{grid-row:2;justify-self:start}
+  .side .nav-group:not(.dir-section) .nav-children{padding-left:6px}
+  .side .nav-group:not(.dir-section) .nav-item{padding:6px 4px}
+  .side .nav-group h2{font-size:12px}
+  .side .nav-group h2 .nav-item{gap:4px}
+  .side .dir-item>.nav-children{margin-left:3px;padding-left:2px}
+  .side .dir-line .nav-item{gap:3px;padding-right:2px}
+  .side .dir-line .nav-item>.ui-icon{display:none}
+}
+@container sidebar (max-width:120px){
+  .side .dir-section h2[data-dir-kind]>.nav-item .ui-icon{display:none}
 }
 @media(max-height:720px){.side .module-nav{gap:9px}.side .persona-brand{margin-bottom:8px}}

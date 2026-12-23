@@ -30,9 +30,6 @@
 .ar-members>div{display:flex;flex-wrap:wrap;gap:9px;padding:8px 0;max-height:140px;overflow:auto}
 .ar-members label,.ar-files label,.ar-check{display:inline-flex;align-items:center;gap:6px}
 #ar-editor input[type=checkbox]{width:auto}
-.ar-sidebar-picker{display:flex;align-items:center;gap:5px}
-.ar-sidebar-picker select{flex:1}
-.ar-sidebar-picker img{width:29px;height:29px;object-fit:cover;border-radius:8px}
 #ar-editor footer .danger{margin-right:auto}
 .ar-records{container:records / inline-size;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .ar-records .ar-section-head{flex:none;padding:10px clamp(12px,1.5vw,24px);border-bottom:1px solid #e1dce9;background:#fff}

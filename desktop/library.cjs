@@ -6,6 +6,7 @@ const path = require('node:path');
 const {TaskGraph,TASK_STATES}=require('../src/task-graph.js');
 const {avatarTable,savePortraits,attachPortraitVersions,readPortraits}=require('./portraits.cjs');
 const archiveStore=require('./archive-store.cjs');
+const documents=require('./skill-documents.cjs');
 
 const filename = 'J-Team-Leader.sqlite';
 function emptyTeam() {
@@ -48,6 +49,8 @@ function validate(model) {
   check(model.skills && typeof model.skills==='object' && !Array.isArray(model.skills));
   for(const [id,skill] of Object.entries(model.skills)){
     check(/^[\w-]+$/.test(id)&&skill&&typeof skill.note==='string');
+    if(skill.document!==undefined)documents.validateDocument(skill.document);
+    if(skill.parent!=null&&model.skills[skill.parent]?.document)throw Error('文档技能卡不能包含子技能，请先转换为普通技能。');
     checkCardSize(skill.cardSize);
     cleanName(skill.name);check([skill.x,skill.y].every(v=>Number.isFinite(v)));
   }
@@ -149,10 +152,11 @@ class Library {
       if(this.db.prepare('PRAGMA application_id').get().application_id!==1247030340)throw Error('此文件的数据格式不受当前版本支持。');
       const version=this.db.prepare('PRAGMA user_version').get().user_version;
       if([1,2,3,4,5,6,7].includes(version))this.upgrade(file,version);
-      else if(version!==8)throw Error('此文件的数据格式不受当前版本支持。');
+      else if(version!==8&&version!==9)throw Error('此文件的数据格式不受当前版本支持。');
       this.token=randomUUID();
       require('./usage.cjs').initializeUsage(this.db);
       archiveStore.initializeArchive(this.db);
+      documents.initializeDocuments(this.db);
       require('./team-sync-settings.cjs').initialize(this.db);
       const last=this.db.prepare("SELECT value FROM library_settings WHERE key='active'").get()?.value;
       this.active=this.list().find(t=>t.id===last)?.id || this.list()[0]?.id || null;
@@ -164,7 +168,7 @@ class Library {
     this.db.prepare('VACUUM INTO ?').run(file+'.v'+version+'-'+randomUUID()+'.bak');
     this.transact(()=>{
       const current=this.db.prepare('PRAGMA user_version').get().user_version;
-      if(current===8)return;
+      if(current>=8)return;
       if(current<6)this.upgradeTasks(current);
       if(current>=6){
         for(const row of this.db.prepare('SELECT id,model FROM teams').all()){
@@ -244,13 +248,38 @@ class Library {
     this.db.prepare("INSERT OR REPLACE INTO library_settings VALUES ('active',?)").run(id||'');
     this.active=id;
   }
+  prepareDocuments(model,uploads){
+    if(!Object.values(model?.skills??{}).some(s=>s?.document)||this.db.prepare('PRAGMA user_version').get().user_version!==8)return;
+    validate(model);
+    if(uploads!==undefined)documents.verifyFirstImport(model,uploads);
+    // VACUUM INTO includes committed WAL pages. Do not make a v8 library
+    // incompatible with old clients until its first document actually commits.
+    const backup=path.join(this.dir,filename+'.v8-'+randomUUID()+'.bak');
+    this.db.prepare('VACUUM INTO ?').run(backup);
+    this.preparedDocuments=true;
+  }
   transact(fn){
     const original=this.active;
     this.db.exec('BEGIN IMMEDIATE');
-    try{const result=fn();this.db.exec('COMMIT');return result}
-    catch(e){this.db.exec('ROLLBACK');this.active=original;throw e}
+    let result;
+    try{result=fn();this.db.exec('COMMIT')}
+    catch(e){this.pendingDocuments=null;this.db.exec('ROLLBACK');this.active=original;throw e}
+    finally{this.preparedDocuments=false}
+    // A working copy on disk must never get ahead of the committed team.
+    if(this.pendingDocuments){
+      const flush=this.pendingDocuments;this.pendingDocuments=null;
+      try{flush()}catch{
+        // Opening a document folder retries the projection. Its original is already safe in SQLite.
+        if(result&&typeof result==='object')result.documentWarning='资料已保存，部分工作文件未更新，请检查目录权限或关闭占用它的程序后重新打开资料目录。';
+      }
+    }
+    return result;
   }
   update(op,args,verifyImage){
+    if(op==='save'){
+      this.scope(args,true);
+      this.prepareDocuments(args.model,args.documentUploads??[]);
+    }
     return this.transact(()=>{
       this.scope(args,op==='save'||op==='rename'||op==='delete');
       if(op==='save'){
@@ -272,6 +301,7 @@ class Library {
         // Avatar versions are derived from the BLOB table and never written from a renderer snapshot.
         const people=args.model.people.map(({avatarVersion,...person})=>person);
         const {archive,...teamModel}=args.model;
+        documents.writeDocuments(this,prior,teamModel,args.documentUploads);
         const kept=new Set(people.map(p=>p.id));
         archiveStore.clearMemberReferences(this.db,this.active,new Set(prior.people.filter(p=>!kept.has(p.id)).map(p=>p.id)));
         this.db.prepare('UPDATE teams SET model=?,revision=revision+1 WHERE id=?').run(JSON.stringify({...teamModel,people}),this.active);
@@ -287,6 +317,7 @@ class Library {
       }else if(op==='select'){this.row(args.id);this.remember(args.id)}
       else if(op==='delete'){
         if(args.name!==this.row(this.active).name)throw Error('请输入当前团队的完整名称。');
+        documents.retireTeamDirectory(this);
         this.db.prepare('DELETE FROM teams WHERE id=?').run(this.active);
         this.remember(this.list()[0]?.id||null);
       }else throw Error('未知操作。');

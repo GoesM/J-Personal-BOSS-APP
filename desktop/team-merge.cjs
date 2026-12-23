@@ -21,7 +21,7 @@ const labels=new Map(Object.entries({
   peopleDisplay:'人员显示',memberGridLayout:'成员表格',hidden:'隐藏的栏目',avatar:'团队头像',file:'原件',
   defaultIntro:'默认介绍',homeWall:'首页照片墙',album:'所属相册',folder:'履历目录',members:'关联成员',
   files:'关联附件',date:'日期',body:'正文',caption:'图注',aspect:'展示比例',photo:'照片',items:'墙内照片',
-  featured:'首页展示',text:'文案',mime:'文件类型',size:'文件大小',sha256:'内容指纹',info:'成员资料'
+  featured:'首页展示',text:'文案',mime:'文件类型',size:'文件大小',sha256:'内容指纹',info:'成员资料',document:'技能文档原件'
 }));
 const refs=new Map(Object.entries({
   avatar:'files',file:'files',files:'files',defaultIntro:'intros',homeWall:'walls',members:'people',owners:'people',
@@ -174,16 +174,50 @@ function ordered(lists,keep){
 function previewHash(source,[kind,key]){
   const {rows}=source;
   if(kind==='portraits')return rows.portraits.get(key);
+  if(kind==='skills'){
+    const doc=rows.skills.get(key)?.document;
+    if(doc&&/\.(?:jpe?g|png|gif|webp)$/i.test(doc.name))return doc.sha256;
+  }
   const id=kind==='files'?key:kind==='photos'||kind==='intros'?rows[kind].get(key)?.file:
     kind==='archive'&&key==='avatar'?source.archive.avatar:null;
   const f=rows.files.get(id);
   if(f&&/^image\/(jpeg|png|gif|webp)$/.test(f.mime))return f.sha256;
 }
+
+// Retain the local file on its existing card. A remote copy is a new leaf,
+// with its own original and remote roster, not a second attachment on one card.
+function addDocumentCopy(model,remote,id){
+  const skill=model.skills[id],other=remote.skills[id],doc=other.document;
+  const key=createHash('sha256').update(JSON.stringify([id,skill.document.sha256,doc.sha256])).digest('hex').slice(0,24);
+  const siblings=Object.values(model.skills).filter(s=>(s.parent??null)===(skill.parent??null)&&(s.directory??null)===(skill.directory??null));
+  const taken=new Set(siblings.flatMap(s=>[s.name,s.document?.name].filter(Boolean).map(n=>n.toLowerCase())));
+  let copyId,name,filename;
+  for(let i=1;;i++){
+    const suffix='（远端副本'+(i===1?'':' '+i)+'）';
+    const withSuffix=(value,limit)=>{
+      const offset=value.lastIndexOf('.');
+      const ext=offset>0&&value.length-offset<=24?value.slice(offset):'';
+      const prefix=value.slice(0,value.length-ext.length).slice(0,limit-suffix.length-ext.length);
+      return prefix.replace(/[\uD800-\uDBFF]$/,'')+suffix+ext;
+    };
+    copyId='doc-'+key+'-'+i;
+    name=withSuffix(other.name,80);
+    filename=withSuffix(doc.name,180);
+    if(!Object.hasOwn(model.skills,copyId)&&!model.skillFolders?.some(f=>f.id===copyId)&&
+       !taken.has(name.toLowerCase())&&!taken.has(filename.toLowerCase()))break;
+  }
+  model.skills[copyId]={...skill,name,note:other.note,document:{...doc,name:filename},y:skill.y+(skill.cardSize?.height??170)+40};
+  const people=new Map(remote.people.map(p=>[p.id,p]));
+  for(const person of model.people){
+    const source=people.get(person.id);
+    for(const role of ['skills','exploring'])if(source?.[role]?.includes(id))(person[role]??=[]).push(copyId);
+  }
+}
 function mergeTeam(base,local,remote,choices={},previews){
   check(record(local)&&(base===null||record(base))&&(remote===null||record(remote))&&record(choices));
   // A missing branch is an initial upload, never a deletion of all local rows.
   const sources=[snapshot(remote===null?null:base),snapshot(local),snapshot(remote)];
-  const changes=[],combined={rows:{}};
+  const changes=[],combined={rows:{}},documentCopies=[];
   let unresolved=0;
   for(const kind of Object.keys(sources[1].rows)){
     combined.rows[kind]=new Map(sources.flatMap(s=>[...s.rows[kind]]));
@@ -195,14 +229,17 @@ function mergeTeam(base,local,remote,choices={},previews){
     const side=equal(b,l)?'remote':equal(b,r)?'local':equal(l,r)||auto?.result!==undefined?'both':'conflict';
     const id=createHash('sha256').update(JSON.stringify(ctx.path)).digest('hex').slice(0,24);
     let value=side==='remote'?r:side==='both'&&auto?auto.result:l;
+    const canDuplicate=side==='conflict'&&ctx.path[0]==='skills'&&ctx.path[2]==='document'&&l&&r&&l.sha256!==r.sha256;
     if(side==='conflict'){
       const choice=Object.hasOwn(choices,id)?choices[id]:null;
-      if(choice!=='local'&&choice!=='remote')unresolved++;
+      if(choice==='duplicate'&&canDuplicate)documentCopies.push(ctx.path[1]);
+      else if(choice!=='local'&&choice!=='remote')unresolved++;
       value=choice==='remote'?auto?.right??r:auto?.left??l;
     }
     const type=b===undefined?'add':l===undefined||r===undefined?'delete':'edit';
     const [before,here,there]=values.map((v,i)=>format(sources[i],v));
     changes.push({id,group:ctx.group,title:ctx.title,field:ctx.field,side,type,base:before,local:here,remote:there,
+      ...(canDuplicate?{canDuplicate:true}:{}),
       ...(side==='both'?{merged:format(combined,value)}:{})});
     if(previews){
       const local=previewHash(sources[1],ctx.path),remote=previewHash(sources[2],ctx.path);
@@ -286,6 +323,10 @@ function mergeTeam(base,local,remote,choices={},previews){
       const name=title(l?sources[1]:r?sources[2]:sources[0],id);
       const ctx={group,title:parent?parent.title+' / '+name:name,
         field:kind==='spaces'&&(l??r??b).grouped?'子项目':label,path:[...(parent?.path??[]),kind,id]};
+      if(kind==='skills'&&parts.some(s=>s?.document)){
+        ctx.group='技能文档';
+        ctx.field='文档卡';
+      }
       let row;
       if(equal(l,r)&&(equal(l,b)||base===null))row=l;
       else if(!l||!r||!b||kind==='portraits'){
@@ -327,6 +368,7 @@ function mergeTeam(base,local,remote,choices={},previews){
   const archive=section('archive',archiveRows);
   const portraits=rows('portraits',sources.map(s=>s.rows.portraits));
   const result={merged:structuredClone({name,model,archive,portraits}),changes,unresolved};
+  for(const id of documentCopies)addDocumentCopy(result.merged.model,remote.model,id);
   const chains=new Set(model.chains.map(c=>c.id));
   for(const [key,ids] of placement)if(!chains.has(key)){
     const task=pathOf(combined,'cards',ids.values().next().value);

@@ -5,7 +5,11 @@ const {validate}=require('./library.cjs');
 const {savePortraits}=require('./portraits.cjs');
 const {checkedArchive,writeArchive,readFile}=require('./archive-store.cjs');
 
-const manifest='.boss-team/team.json',format='boss-team/v1',manifestLimit=32*1024*1024;
+const manifest='.boss-team/team.json',manifestLimit=32*1024*1024;
+const hasDocuments=team=>Object.values(team.model.skills).some(skill=>skill.document);
+// Pre-document clients only understand v1 and must refuse a manifest whose
+// files they cannot round-trip. Existing teams without documents stay on v1.
+const snapshotFormat=team=>hasDocuments(team)?'boss-team/v2':'boss-team/v1';
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const blobPath=hash=>'.boss-team/files/'+hash;
 const validHash=hash=>typeof hash==='string'&&/^[a-f0-9]{64}$/.test(hash);
@@ -40,12 +44,14 @@ function decodeSnapshot(bytes){
   let data;
   try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}
   catch{throw Error('无法读取远端团队清单，请检查文件格式。')}
-  if(data?.format!==format||typeof data.teamId!=='string'||!/^[\w-]{1,128}$/.test(data.teamId)||!data.team)
+  if(!['boss-team/v1','boss-team/v2'].includes(data?.format)||typeof data.teamId!=='string'||!/^[\w-]{1,128}$/.test(data.teamId)||!data.team)
     throw Error('该分支的团队数据版本或标识不受支持。');
   checkTeam(data.team);
+  if(data.format==='boss-team/v1'&&hasDocuments(data.team))throw Error('含技能文档的团队清单须使用新版格式。');
   return data;
 }
 function encodeSnapshot(teamId,team){
+  const format=snapshotFormat(team);
   const bytes=Buffer.from(JSON.stringify({format,teamId,team},null,2)+'\n');
   if(bytes.length>manifestLimit)throw Error('团队清单超过 32 MiB，无法同步。');
   return bytes;
@@ -65,12 +71,19 @@ function blobs(team){
   const result=new Map();
   if(team){
     for(const f of team.archive.files)result.set(f.sha256,{file:f.id,size:f.size,name:f.name});
+    for(const [skillId,{document}] of Object.entries(team.model.skills)){
+      if(!document)continue;
+      const {name,size,sha256}=document;
+      if(result.has(sha256)&&result.get(sha256).size!==size)throw Error('技能文档与同一原件的大小记录不一致。');
+      result.set(sha256,{skillId,document,name,size});
+    }
     for(const [person,hash] of Object.entries(team.portraits))result.set(hash,{person,name:'成员头像'});
   }
   return result;
 }
 function localBytes(lib,ref,hash){
-  const data=ref.person?lib.db.prepare('SELECT jpeg FROM member_avatars WHERE team=? AND person=?').get(lib.active,ref.person)?.jpeg
+  const data=ref.document?require('./skill-documents.cjs').readDocument(lib,ref.skillId,ref.document)
+    :ref.person?lib.db.prepare('SELECT jpeg FROM member_avatars WHERE team=? AND person=?').get(lib.active,ref.person)?.jpeg
     :readFile(lib.db,lib.active,ref.file).bytes;
   if(!data||digest(data)!==hash)throw Error('本地文件已变化，请重新同步。');
   return Buffer.from(data.buffer,data.byteOffset,data.byteLength);
@@ -78,6 +91,9 @@ function localBytes(lib,ref,hash){
 // Inside the same SQLite transaction as the revision check and sync baseline.
 function installSnapshot(lib,prior,next,readBytes,{thumbnail,verifyImage}){
   const db=lib.db,team=lib.active,{name,model,archive,portraits}=next;
+  if(hasDocuments(prior)||hasDocuments(next)){
+    require('./skill-documents.cjs').writeDocuments(lib,prior.model,model,(_id,doc)=>readBytes(doc.sha256));
+  }
   const previous=new Map(prior.archive.files.map(f=>[f.id,f]));
   const byId=new Map(archive.files.map(f=>[f.id,f.sha256]));
   const remove=db.prepare('DELETE FROM team_archive_files WHERE team=? AND id=?');
@@ -92,4 +108,4 @@ function installSnapshot(lib,prior,next,readBytes,{thumbnail,verifyImage}){
   }
   db.prepare('UPDATE teams SET name=?,model=?,revision=revision+1 WHERE id=?').run(name,JSON.stringify(model),team);
 }
-module.exports={manifest,manifestLimit,digest,blobPath,blobs,localBytes,readSnapshot,decodeSnapshot,encodeSnapshot,checkTeam,installSnapshot};
+module.exports={manifest,manifestLimit,digest,blobPath,blobs,localBytes,readSnapshot,decodeSnapshot,encodeSnapshot,checkTeam,installSnapshot,hasDocuments};

@@ -147,6 +147,7 @@ function pasteCanvasCard(kind,anchor,folder=treeFolder,level=skillLevel){
   if(kind==='skill'){
     const duplicateBeside=clip.roots.includes(anchor)||clip.lastPasted===anchor;
     const parent=anchor?(duplicateBeside?model.skills[anchor].parent??null:anchor):level;
+    if(parent&&model.skills[parent].document){notify('不能粘贴到文档内。请先转为普通技能或选择其他位置。');return}
     preserveSkillLeafRoster(parent);
     const roots=new Set(clip.roots);
     for(const {key,card} of clip.cards){

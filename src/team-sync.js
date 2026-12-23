@@ -137,7 +137,7 @@ const teamSyncPanel=(()=>{
       '<div class="ts-form-error">'+notice(s.error,'error')+'</div><div class="ts-test-result"></div>'+
       '<div class="ts-form-actions">'+btn('test',icon('network')+'测试连接','','title="检查仓库和分支，HTTPS 同时预检推送连接。不会保存或写入远端。"')+
       (c.bound?btn('close','取消'):'')+'<button class="primary" data-sync="save" type="submit">'+(c.bound?'保存修改':'保存绑定')+'</button></div></form>'+
-      '<aside class="ts-guide"><h3>同步范围</h3><p>仅同步当前团队「'+h(teamName())+'」的成员、技能树、项目、任务链和团队档案，包括照片、头像与附件原件。</p>'+
+      '<aside class="ts-guide"><h3>同步范围</h3><p>仅同步当前团队「'+h(teamName())+'」的成员、技能树、项目、任务链和团队档案，包括技能文档、照片、头像与档案附件原件。</p>'+
       '<p>其他团队、智能体密钥及仓库凭据留在本机。</p>'+
       '<h3>建议使用自己控制的私有仓库</h3><p>Git 历史会保留已提交的资料，即使后来删除，仓库读者仍可查看。请为每个团队使用独立分支，并确认访问权限。</p>'+
       '<h3>保存后如何同步？</h3><p>保存绑定后，点击「与远程仓库同步」。先拉取对比，逐项检查改动、处理冲突，确认后才会写入和推送。</p></aside></div>';
@@ -237,7 +237,7 @@ const teamSyncPanel=(()=>{
   }
   function home(s){
     const c=s.config;
-    const top=repoInfo(s)+notice(s.error,'error',btn('edit',icon('edit')+'编辑连接'));
+    const top=repoInfo(s)+notice(s.error,'error',btn('edit',icon('edit')+'编辑连接'))+notice(s.result?.documentWarning);
     const diagram='<div class="ts-link" aria-hidden="true"><i>'+icon('local')+'</i><b>'+icon(c.pending?'alert':'sync')+'</b><i>'+icon('remote')+'</i></div>';
     if(c.pending)return top+'<div class="ts-center ts-retry">'+diagram+'<h2>推送未完成</h2>'+
       '<p>数据已保存在本地。上次同步已停止，不会自动重试。</p>'+
@@ -248,7 +248,7 @@ const teamSyncPanel=(()=>{
       '<small>将先拉取远端最新版本，待你审阅并确认后再推送。</small></div>';
     return top+'<div class="ts-center">'+diagram+'<h2>'+(s.result?'同步完成':'同步当前团队')+'</h2>'+
       '<p>'+(s.result?'团队数据已与远端同步。'+(s.result.head?'版本 '+h(s.result.head.slice(0,8)):''):
-        '同步成员、技能、项目和档案原件。拉取后可以先审阅，确认前不会写入本地或远端。')+'</p>'+
+        '同步成员、技能、项目、技能文档和档案原件。拉取后可以先审阅，确认前不会写入本地或远端。')+'</p>'+
       btn('pull',icon('sync')+'与远程仓库同步','primary')+'</div>';
   }
 
@@ -267,6 +267,7 @@ const teamSyncPanel=(()=>{
     let intro='';
     if(p.initial)intro='首次推送将把当前团队和附件原件写入此分支。请确认这是你控制的私有仓库。';
     else if(p.joining)intro='首次接入远端团队「'+(p.remoteName||'未命名')+'」，没有共同版本。请先核对双方的团队和改动。';
+    if(p.documentUpgrade&&s.strategy!=='remote')intro+=' 本次同步包含技能文档原件，推送后其他设备需升级到支持文档卡的版本再同步。';
     const retry=s.error?btn('reconnect','编辑连接')+btn('repull','重新拉取'):'';
     const strategies=s.allowStrategy?'<div class="ts-strategies"><strong>合并方式</strong>'+
       ['merge','local','remote'].map(side=>btn('strategy',side==='merge'?'逐项合并':'整份采用'+labels[side],'',
@@ -278,6 +279,7 @@ const teamSyncPanel=(()=>{
   function status(s,item){
     const side=choice(s,item);
     if(s.strategy!=='merge')return '整份采用'+labels[side];
+    if(side==='duplicate')return '保留两份';
     if(item.side==='conflict')return side?'已选'+labels[side]:'待处理';
     return {both:'自动合并',local:'推送本地',remote:'接收远端'}[item.side];
   }
@@ -347,7 +349,8 @@ const teamSyncPanel=(()=>{
     const index=items.indexOf(item);
     const selected=choice(s,item);
     const manual=item.side==='conflict'&&s.strategy==='merge';
-    const hint=manual&&!selected?'这个字段在两端有不同改动，请选择要保留的版本。':
+    const hint=selected==='duplicate'?'原卡保留本地文件，另建一张远端文档卡。':
+      manual&&!selected?'这个字段在两端有不同改动，请选择要保留的版本。':
       selected?'本次将采用'+labels[selected]+'版本。':
       {local:'确认后，这项本地改动将推送到远端。',remote:'确认后，这项远端改动将写入本地。',both:'两端改动可以自动合并。'}[item.side];
     return '<div class="ts-detail-head"><span>'+h(item.group)+' / '+h(types[item.type])+'</span><div>'+
@@ -358,13 +361,16 @@ const teamSyncPanel=(()=>{
       '<p>'+hint+'</p>'+
       (!s.plan.joining&&!s.plan.initial&&item.type!=='add'?'<div class="ts-base"><strong>共同版本</strong><div class="ts-value">'+h(item.base)+'</div></div>':'')+
       '<div class="ts-pair">'+compareCard(s,item,'local')+compareCard(s,item,'remote')+'</div>'+
+      (manual&&item.canDuplicate?'<div class="ts-document-copy">'+
+        btn('choose',(selected==='duplicate'?icon('check'):'')+'保留两份','','data-side="duplicate" aria-pressed="'+(selected==='duplicate')+'"')+
+        '<small>远端副本另计一项技能，沿用远端掌握人和探索人，不复制连线。</small></div>':'')+
       (s.strategy==='merge'&&item.side==='both'&&item.merged?'<div class="ts-base merged"><strong>合并结果</strong><div class="ts-value">'+h(item.merged)+'</div></div>':'')+
       (manual&&selected?btn('undo','撤销本项选择','ts-undo'):'')+'</div>';
   }
   function visible(s){
     const needle=s.search.trim().toLocaleLowerCase();
     return s.plan.changes.filter(c=>(s.filter==='all'||s.filter===c.side)&&
-      (!needle||[c.title,c.field,c.group].some(v=>v?.toLocaleLowerCase().includes(needle))));
+      (!needle||[c.title,c.field,c.group,...(c.group==='技能文档'?[c.base,c.local,c.remote]:[])].some(v=>v?.toLocaleLowerCase().includes(needle))));
   }
   const pending=(s,items)=>items.filter(c=>c.side==='conflict'&&!choice(s,c));
   const needsConsent=s=>s.plan.joining||s.strategy!=='merge';
@@ -502,7 +508,7 @@ const teamSyncPanel=(()=>{
       applyState(result.state,'team-sync');
       if(active){
         active.busy='';active.config=result.config;
-        active.result={head:result.head,warning:result.warning};
+        active.result={head:result.head,warning:result.warning,documentWarning:result.documentWarning};
       }
       notify(result.config.pending?'本地已保存，推送未完成':'团队同步完成');
     }catch(err){

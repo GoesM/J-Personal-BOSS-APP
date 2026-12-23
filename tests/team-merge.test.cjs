@@ -61,6 +61,64 @@ test('without history neither side erases unrelated data and same-ID additions n
   assert.equal(resolve([null,l,r],'remote').model.people[0].gender,'女');
 });
 
+test('document conflicts stay atomic, can keep a separate remote leaf and retain its roster',()=>{
+  const triple=fork(),[base,local,remote]=triple;
+  for(const [i,team] of triple.entries()){
+    team.model.skills.web.document={name:'阅读手册.md',size:100+i,sha256:String(i).repeat(64)};
+  }
+  local.model.skills.web.note='本地备注';
+  remote.model.skills.web.note='远端备注';
+  remote.model.people[0].skills.push('web');
+  remote.model.people[1].exploring=['web'];
+  const preview=mergeTeam(...triple);
+  assert.equal(preview.unresolved,2);
+  const item=preview.changes.find(c=>c.canDuplicate),note=preview.changes.find(c=>c.field==='备注');
+  assert.equal(item.group,'技能文档');
+  assert.equal(item.field,'技能文档原件');
+  assert.match(item.remote,/阅读手册\.md/);
+  assert.match(item.remote,/102 字节/);
+  assert.match(item.local,/111111111111/);
+  assert.deepEqual(resolve(triple,'local').model.skills.web.document,local.model.skills.web.document);
+  assert.deepEqual(resolve(triple,'remote').model.skills.web.document,remote.model.skills.web.document);
+  const both={ [item.id]:'duplicate',[note.id]:'local' };
+  const {merged,unresolved}=mergeTeam(...triple,both);
+  assert.equal(unresolved,0);
+  checkTeam(merged);
+  assert.deepEqual(merged,mergeTeam(...triple,both).merged);
+  const {model:m}=merged;
+  const key=Object.keys(m.skills).find(id=>id.startsWith('doc-'));
+  assert.equal(m.skills.web.document.sha256,local.model.skills.web.document.sha256);
+  assert.equal(m.skills.web.note,'本地备注');
+  assert.equal(m.skills[key].document.sha256,remote.model.skills.web.document.sha256);
+  assert.equal(m.skills[key].document.name,'阅读手册（远端副本）.md');
+  assert.equal(m.skills[key].parent,'front');
+  assert.equal(m.skills[key].note,'远端备注');
+  assert.ok(m.people[0].skills.includes(key));
+  assert.ok(m.people[1].exploring.includes(key));
+  assert.equal(mergeTeam(...triple,{...both,[note.id]:'duplicate'}).unresolved,1);
+  assert.equal(Object.keys(base.model.skills).length,3);
+  assert.equal(Object.keys(remote.model.skills).length,3);
+});
+
+test('document deletion against an edit requires choosing one side, a move and a content edit merge',()=>{
+  const triple=fork(),[base,local,remote]=triple;
+  for(const team of triple)team.model.skills.web.document={name:'示例.png',size:111,sha256:'1'.repeat(64)};
+  remote.model.skills.web.document.sha256='2'.repeat(64);
+  local.model.skills.web.parent='back';
+  const images=new Map(),result=mergeTeam(base,local,remote,{},images);
+  assert.equal(result.unresolved,0);
+  assert.equal(result.merged.model.skills.web.parent,'back');
+  assert.equal(result.merged.model.skills.web.document.sha256,'2'.repeat(64));
+  const doc=result.changes.find(c=>c.field==='技能文档原件');
+  assert.deepEqual(images.get(doc.id),{local:'1'.repeat(64),remote:'2'.repeat(64)});
+  delete local.model.skills.web;
+  const conflict=mergeTeam(...triple);
+  assert.equal(conflict.unresolved,1);
+  assert.equal(conflict.changes[0].canDuplicate,undefined);
+  assert.equal(resolve(triple,'local').model.skills.web,undefined);
+  assert.deepEqual(resolve(triple,'remote').model.skills.web,remote.model.skills.web);
+});
+
 test('joining an existing team adopts the remote intro and wall when local has no defaults',()=>{
   const [,l,r]=fork();
   r.archive.intros.push({id:'intro',name:'简介',text:'欢迎加入'});

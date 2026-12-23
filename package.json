@@ -1,7 +1,7 @@
 {
   "name": "j-personal-boss-app",
   "productName": "小老板APP",
-  "version": "1.3.3",
+  "version": "1.4.1",
   "private": true,
   "description": "小老板APP · 本地多团队任务链、技能树与成员管理",
   "main": "desktop/main.cjs",
@@ -14,6 +14,8 @@
     "electron": "44.4.1"
   },
   "dependencies": {
-    "fflate": "0.8.2"
+    "fflate": "0.8.2",
+    "markdown-it": "15.2.0",
+    "pdfjs-dist": "6.5.438"
   }
 }

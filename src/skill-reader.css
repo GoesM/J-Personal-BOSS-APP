@@ -1,0 +1,53 @@
+/* Skill document reader. The surrounding dock owns file actions and navigation. */
+.skill-reader{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 1 0;height:100%;color:#302d42;background:white;container:reader/inline-size}
+.sr-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-height:44px;padding:8px 12px;font-size:12px;color:#6b657d;background:#f9f8fd;border-bottom:1px solid #e5e2ef;font-variant-numeric:tabular-nums}
+.sr-bar[hidden],.sr-bar:empty{display:none}
+.sr-fill{min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-bar button,.sr-bar input,.sr-bar select{min-width:26px;min-height:27px;font:inherit;line-height:1.35;flex:none;color:#4c4371;background:white;border:1px solid #e1ddec;border-radius:7px;text-align:center;margin:0;padding:4px 7px}
+.sr-bar button:not(:disabled):hover{background:#f1edff;border-color:#c9c1e4;color:#55429e}
+.sr-bar button:disabled{opacity:.42;cursor:default}
+.sr-bar button.primary{background:#564bb3;color:white;border-color:#564bb3}
+.sr-bar button.primary:not(:disabled):hover{background:#483991;color:white}
+.sr-bar input[type=number]{width:45px;padding-inline:3px}
+.sr-bar input::-webkit-inner-spin-button{appearance:none}
+.sr-bar select{width:auto;max-width:48%;text-overflow:ellipsis}
+.sr-view{flex:1 1 0;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d4cfe2 transparent}
+.sr-article{max-width:80ch;margin:0 auto;padding:15px 20px 40px;line-height:1.9;font-size:14px;overflow-wrap:anywhere;user-select:text}
+.sr-article h1,.sr-article h2,.sr-article h3,.sr-article h4,.sr-article h5,.sr-article h6{font-weight:670;line-height:1.5;color:#34304d;margin:1.35em 0 .6em;font-size:1.05em;letter-spacing:0;text-shadow:none}
+.sr-article h1{font-size:1.5em;letter-spacing:-.02em;border-bottom:1px solid #eeeaf8;padding-bottom:.48em}
+.sr-article h2{font-size:1.22em;color:#4e426e}
+.sr-article p,.sr-article ol,.sr-article ul,.sr-article blockquote,.sr-article table,.sr-article pre{margin:.7em 0 1em}
+.sr-article :first-child{margin-top:0}
+.sr-article blockquote{color:#5c5375;background:#f7f5fd;padding:10px 14px;border-left:3px solid #a898db;border-radius:0 7px 7px 0}
+.sr-article blockquote>:last-child,.sr-article li>p:last-child{margin-bottom:0}
+.sr-article ul,.sr-article ol{padding-left:1.6em}
+.sr-article li::marker{color:#7b65b5}
+.sr-article img{display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:.8em auto;border-radius:6px}
+.sr-article .sr-link{color:#584a91}
+.sr-alt{color:#847b98;font-size:12px;line-height:1.6}
+.sr-article table{width:max-content;min-width:100%;font-size:13px;line-height:1.6;border-collapse:collapse}
+.sr-article td,.sr-article th{border:1px solid #e8e5f2;max-width:320px;white-space:pre-wrap;padding:6px 10px;vertical-align:top}
+.sr-article th,.sr-article tr:first-child td{background:#f8f6fd;color:#564974;font-weight:630}
+.sr-article code,.sr-article pre,.skill-reader .sr-editor{font:13px/1.78 Consolas,"Microsoft YaHei UI",monospace;tab-size:4}
+.sr-article code{border-radius:4px;padding:2px 5px;color:#6a488f;background:#f4f1f8}
+.sr-article pre{overflow:auto;border-radius:9px;padding:12px 14px;background:#f6f5fa;color:#322d4b}
+.sr-article pre code{color:inherit;background:none;padding:0}
+.sr-article pre.sr-plain,.sr-article pre.sr-code{white-space:pre-wrap;background:none;padding:0;margin:0}
+.sr-article pre.sr-plain{font:inherit}
+.skill-reader .sr-editor{width:100%;height:100%;display:block;margin:0;border:none;border-radius:0;padding:16px 18px;resize:none;color:#332d46;background:white;outline-offset:-2px}
+.sr-media{display:grid;place-items:safe center;grid-template-columns:max-content;justify-content:safe center;align-content:safe center;padding:12px;background:#eeedf4}
+.sr-media .sr-image,.sr-media .sr-page{max-width:none;max-height:none;display:block;height:auto;background:white;box-shadow:0 2px 9px #2f244719}
+.sr-media .sr-image{border-radius:4px}
+.sr-media.sr-video{display:flex;align-items:center;padding:0;background:#232032}
+.sr-video video{width:100%;max-height:100%;background:#232032}
+.sr-notice{max-width:88cqw;margin:32px auto;color:#756f88;text-align:center;font-size:13px;line-height:1.7}
+.sr-video .sr-notice{color:#e2deef}
+@container reader (max-width:340px){
+  .sr-bar{gap:3px;padding-inline:7px}
+  .sr-bar button{padding-inline:5px}
+  .sr-article{padding-inline:14px}
+}
+@media(max-height:650px){
+  .sr-bar{min-height:37px;padding-block:4px}
+  .sr-article{padding-block:10px 20px}
+}

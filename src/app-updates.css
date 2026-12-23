@@ -24,7 +24,8 @@
 }
 @media(max-height:720px){.app-brand-line{margin-bottom:8px}}
 
-#app-updates{position:fixed;z-index:90;left:7px;top:78px;width:min(206px,100vw - 20px)}
+.side{anchor-name:--app-navigation}
+#app-updates{position:fixed;z-index:90;left:calc(anchor(--app-navigation right, 0px) + 12px);top:12px;width:min(252px,100vw - 24px)}
 #app-updates:empty{display:none}
 body:has(.startup) #app-updates{left:auto;right:var(--page-gutter);top:82px}
 .app-update-notice{

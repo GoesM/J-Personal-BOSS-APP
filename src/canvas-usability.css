@@ -1,0 +1,46 @@
+/* Measure the space between the navigation and the optional reader. */
+.page-heading:has(.canvas-search){
+  container:canvas-bar / inline-size;
+  padding:10px clamp(12px,1.5vw,24px);gap:8px 14px
+}
+.page-actions:has(.canvas-search){position:relative;justify-content:flex-start}
+.canvas-more,#canvas-more-tools{display:contents}
+.canvas-more-toggle{display:none}
+.page-actions .canvas-search{position:static}
+.page-actions .canvas-results:not([hidden]),#canvas-more-tools{
+  position:absolute;top:calc(100% + 5px);z-index:8;
+  max-height:min(36dvh,320px);overflow:auto;overscroll-behavior:contain;
+  background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px;
+  box-shadow:0 5px 18px #30295624;scrollbar-width:thin
+}
+.page-actions .canvas-results:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr);left:0;
+  width:min(100%,420px);min-width:0;max-width:100%
+}
+.page-actions .canvas-results button{
+  text-align:left;white-space:normal;overflow-wrap:anywhere;border:0;
+  padding:7px 10px;outline-offset:-2px
+}
+.canvas-results button:focus-visible{background:#f4f2ff}
+.canvas-results small{padding:6px 10px}
+@container canvas-bar (max-width:1200px){
+  .page-actions:has(.canvas-search){gap:5px}
+  .page-actions:has(.canvas-search) button{padding:5px 7px}
+  .canvas-workspace .canvas-search :is(#skill-search,input){width:140px;padding:5px 7px;font-size:13px}
+}
+@container canvas-bar (max-width:1020px){
+  .page-heading:has(.canvas-search) h1{font-size:22px}
+  .page-heading .canvas-more-toggle{display:inline-flex}
+  .canvas-more-toggle[aria-expanded="false"]+#canvas-more-tools{display:none}
+  .canvas-more-toggle[aria-expanded="true"]+#canvas-more-tools{
+    right:0;display:grid;gap:4px;width:min(100%,185px);padding:7px
+  }
+  #canvas-more-tools button{width:100%;text-align:left}
+  #canvas-more-tools select{margin-left:auto}
+}
+@container canvas-bar (max-width:680px){
+  .canvas-workspace .canvas-search :is(#skill-search,input){width:112px}
+  .page-actions:has(.canvas-search) .scale-tools button{padding-inline:4px}
+  .page-heading:has(.canvas-search) h1{-webkit-line-clamp:1;font-size:20px}
+  .page-heading:has(.canvas-search) .project-progress{gap:3px 8px;margin-top:3px}
+}

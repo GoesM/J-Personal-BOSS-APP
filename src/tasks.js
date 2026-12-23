@@ -156,6 +156,7 @@ function render(){
   if(surf){surf.dataset.space=surfaceId;surf.scrollTo(...offset)}
   if(view==='skills')drawSkillLines();
   paintCardSelection();paintDirectorySelection();
+  SkillInspector.refresh();
   panel?.onWorkspaceChange?.();
 }
 function taskSubtree(id){

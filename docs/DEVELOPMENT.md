@@ -4,6 +4,12 @@
 
 源码仓库为 [GoesM/J-Personal-BOSS-APP](https://github.com/GoesM/J-Personal-BOSS-APP)，本地工作目录名为「小老板APP」。
 
+## 导航与阅读回归
+
+`src/team-switcher.js` 只负责切换列表的呈现、筛选和键盘操作。沿用团队管理的 `team-select` 与 `team-create` 入口，保持同一套未保存确认和团队隔离逻辑。布局按侧栏与画布各自可用宽度响应，右栏打开时应一起验收。
+
+Windows 包验收会运行 `desktop/team-switcher-smoke.cjs`、`desktop/canvas-usability-smoke.cjs` 与 `desktop/skill-document-smoke.cjs`。在临时数据目录检查长团队名、窄栏与导航的边界、键盘焦点、搜索结果高度、文档连续保存和取消离开后的编辑状态。
+
 ## 目录约定
 
 | 路径 | 用途 |
@@ -27,6 +33,9 @@
 | `src/workspace.js` | 团队管理、项目和人员维护、工作区状态切换 |
 | `desktop/main.cjs`、`desktop/preload.cjs` | 原生目录选择、上次目录设置、限定来源的窗口接口 |
 | `desktop/library.cjs` | SQLite 格式校验、团队行隔离、事务和修订号检查 |
+| `desktop/skill-documents.cjs`、`src/skill-document-format.js` | 文档原件、工作副本、外部改动检查与文件名规则 |
+| `src/skill-documents.js`、`src/skill-reader.js` | 导入与卡片转换、正文预览和文本编辑 |
+| `src/skill-inspector.js` | 技能详情、文档列表、人员操作与外部文件核对 |
 | `desktop/app-updates.cjs` | 查询 GitHub 正式版、比较版本、缓存提醒状态及打开对应发布页 |
 | `src/app-updates.js`、`src/app-updates.css` | 启动与每日检查、手动检查入口、版本角标和更新提示 |
 | `src/team-sync.js`、`src/team-sync.css` | 团队仓库设置、改动审阅、冲突选择与推送反馈 |
@@ -46,6 +55,15 @@
 ## 成员信息智能体
 
 `src/members.js` 负责材料核对、成员选择及字段映射，`src/member-files.js` 在本地读取文字与 Office 文档并生成填写结果。API 请求和系统凭据加密由主进程负责。凭据保存在用户配置目录下的 `member-api.json`，与团队数据库分开。字段提取和表头匹配均使用 JSON 响应。实现依据见 [DeepSeek JSON 输出文档](https://api-docs.deepseek.com/guides/json_mode/)。
+
+## 技能文档开发与验收
+
+文档沿用技能节点与末级人员归属。新增、替换、编辑文件时，通过团队保存的 `documentUploads` 传入技能 ID 与字节，校验团队会话、修订号、文件名、大小和内容摘要。用 `skillDocuments` 接口按当前团队与技能 ID 读取原件、打开文件或检查工作副本。[查看原件、目录索引与升级约定](DATA_MODEL.md#skill-documents)
+
+1. 用两个临时团队测试文件导入和资源管理器操作。确认不读取团队以外的原件，外部编辑确认后才写入。单文件上限 64 MiB，单批上限 128 MiB。
+2. 检查单击看右栏、双击改名、原位展开和聚焦。将有掌握人和探索人的普通技能绑定文件，再转回普通技能，核对原卡 ID、连线、新子卡的两类名单及父级覆盖率。
+3. 第一次保存文档必须先备份 v8 库，在事务中升级到 v9。验证首次从同步接收文档也遵守这条规则。SQLite 提交成功后再更新磁盘副本，避免事务回滚却改变工作文件。
+4. 运行 `node --test tests/team-merge.test.cjs tests/team-sync.test.cjs`，覆盖多设备文档变更、两份并存、远端清单版本切换与原件损坏时停止写入。
 
 ## 应用更新检查与验收
 

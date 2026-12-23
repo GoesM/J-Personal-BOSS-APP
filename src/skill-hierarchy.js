@@ -15,7 +15,9 @@ class SkillHierarchy {
       this.stats.set(id,{members:new Set(),explorers:new Set(),counts:{skills:new Map(),exploring:new Map()},uniform:true,uniformExplorers:true,gaps:0,exploringLeaves:0,leaves:0});
     }
     for(const id of ids){
-      const siblings=this.children.get(model.skills[id].parent??null);
+      const parent=model.skills[id].parent??null;
+      if(parent&&model.skills[parent]?.document)throw Error('文档是末级技能，不能再包含子项。请先将文档转为普通技能。');
+      const siblings=this.children.get(parent);
       if(!siblings)throw Error('技能的上级不存在');
       siblings.push(id);
     }

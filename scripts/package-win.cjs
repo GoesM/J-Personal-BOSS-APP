@@ -32,7 +32,20 @@ fs.mkdirSync(path.join(lib,'umd'),{recursive:true});
 for(const file of ['umd/index.js','LICENSE'])
   fs.copyFileSync(path.join(root,'node_modules','fflate',file),path.join(lib,file));
 const archive=path.join(stage,'app.zip');
-execFileSync(path.join(packageDir,'小老板APP.exe'),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:240000});
+// Reader assets are bundled locally. Never load a viewer or fonts from a CDN.
+const readerFiles=['markdown-it/dist/browser/markdown-it.umd.min.js','markdown-it/LICENSE',
+  'pdfjs-dist/build/pdf.mjs','pdfjs-dist/build/pdf.worker.mjs','pdfjs-dist/LICENSE'];
+for(const folder of ['pdfjs-dist/cmaps','pdfjs-dist/standard_fonts']){
+  for(const entry of fs.readdirSync(path.join(root,'node_modules',folder),{withFileTypes:true})){
+    if(entry.isFile())readerFiles.push(path.join(folder,entry.name));
+  }
+}
+for(const file of readerFiles){
+  const output=path.join(appDir,'node_modules',file);
+  fs.mkdirSync(path.dirname(output),{recursive:true});
+  fs.copyFileSync(path.join(root,'node_modules',file),output);
+}
+execFileSync(path.join(packageDir,'小老板APP.exe'),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:360000});
 execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'archive.ps1'),packageDir,archive],{stdio:'inherit'});
 fs.renameSync(packageDir,target);
 fs.renameSync(archive,zip);

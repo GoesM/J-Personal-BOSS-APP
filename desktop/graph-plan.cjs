@@ -39,6 +39,7 @@ function propose(original,scope,ops){
   const title=id=>card(id)?.name||m.spaces.find(p=>p.id===id)?.name||'顶层';
   const edgeList=scope.area==='task'?'taskEdges':'skillEdges';
   function prepareSkillParent(parent){
+    if(parent&&m.skills[parent]?.document)throw Error('文档技能不能添加子项，请先将其转为普通技能。');
     if(!parent||Object.values(m.skills).some(s=>s.parent===parent))return;
     if(!m.people.some(p=>['skills','exploring'].some(f=>p[f]?.includes(parent))))return;
     const id=randomUUID();m.skills[id]={name:'原有人员记录',note:'',parent,x:20,y:22};allowed.add(id);

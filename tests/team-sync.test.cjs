@@ -5,7 +5,7 @@ const {execFileSync}=require('node:child_process');
 const {Library}=require('../desktop/library.cjs');
 const {createTeamSync}=require('../desktop/team-sync.cjs');
 const {openRemote}=require('../desktop/team-git.cjs');
-const {manifest,blobPath,digest}=require('../desktop/team-snapshot.cjs');
+const {manifest,blobPath,digest,decodeSnapshot}=require('../desktop/team-snapshot.cjs');
 const {binding}=require('../desktop/team-sync-settings.cjs');
 const jpeg=fs.readFileSync(path.join(__dirname,'fixtures','portrait-256.jpg'));
 const person={id:'alice',name:'小夏',gender:'女',status:'在队',skills:[],info:{}};
@@ -48,6 +48,73 @@ function seed(d){
   archive.intros.push({id:'intro',name:'团队简介',text:'介绍',file:'f'});
   d.lib.saveArchive({...state,archive,uploads:[{id:'f',bytes:data}]});
 }
+function saveDocument(d,text){
+  const state=d.lib.state(),bytes=Buffer.from(text),id='manual';
+  state.model.skills.subject={name:'基础技能',note:'',x:0,y:0};
+  state.model.skills[id]={name:'操作手册',note:'',parent:'subject',x:20,y:10,
+    document:{name:'操作手册.md',size:bytes.length,sha256:digest(bytes)}};
+  d.lib.update('save',{...state,documentUploads:[{id,bytes}]});
+  return bytes;
+}
+test('document sync upgrades v1 on confirmation, restores bytes on another device and can keep both revisions',async t=>{
+  const {device,git}=fixture(t),a=device(),b=device();
+  const {readDocument}=require('../desktop/skill-documents.cjs');
+  const read=(dev,id='manual')=>readDocument(dev.lib,id,dev.lib.state().model.skills[id].document);
+  const snapshot=()=>JSON.parse(git('show','boss-team:'+manifest));
+  await a.bind();await b.bind();await a.sync();
+  assert.equal(snapshot().format,'boss-team/v1');
+  await b.sync({strategy:'remote'});
+  const original=saveDocument(a,'入门内容');
+  const plan=await a.run('pull');
+  assert.ok(plan.documentUpgrade);
+  assert.match(plan.changes.find(c=>c.group==='技能文档').local,/操作手册\.md/);
+  assert.equal(snapshot().format,'boss-team/v1');
+  assert.deepEqual(read(a),original);
+  await a.run('apply',plan);
+  const upgraded=snapshot();
+  assert.equal(upgraded.format,'boss-team/v2');
+  assert.equal(JSON.stringify(upgraded).includes('入门内容'),false);
+  assert.throws(()=>decodeSnapshot(Buffer.from(JSON.stringify({...upgraded,format:'boss-team/v1'}))),/新版格式/);
+  assert.equal(git('show','boss-team:'+blobPath(digest(original))),original.toString());
+  const before=b.lib.state();
+  const incoming=await b.run('pull');
+  assert.deepEqual(b.lib.state(),before);
+  const version=()=>b.lib.db.prepare('PRAGMA user_version').get().user_version;
+  assert.equal(version(),8);
+  await b.run('apply',incoming);
+  assert.equal(version(),9);
+  assert.equal(fs.readdirSync(b.profile).filter(n=>n.includes('.v8-')&&n.endsWith('.bak')).length,1);
+  assert.deepEqual(read(b),original);
+  const remote=saveDocument(a,'远端修订');
+  const local=saveDocument(b,'本地修订');
+  await a.sync();
+  const conflict=await b.run('pull');
+  assert.equal(conflict.unresolved,1);
+  const item=conflict.changes.find(c=>c.canDuplicate);
+  assert.equal(item.group,'技能文档');
+  const decision={planId:conflict.planId,choices:{[item.id]:'duplicate'}};
+  assert.deepEqual(await b.run('check',decision),{unresolved:0,validationError:''});
+  assert.deepEqual(read(b),local);
+  const result=await b.run('apply',decision);
+  assert.equal(result.warning,'');
+  const copy=Object.keys(result.state.model.skills).find(k=>k.startsWith('doc-'));
+  assert.deepEqual(read(b),local);
+  assert.deepEqual(read(b,copy),remote);
+  await a.sync();
+  assert.deepEqual(read(a),local);
+  assert.deepEqual(read(a,copy),remote);
+  assert.equal(git('ls-tree','-r','--name-only','boss-team').split('\n').length,3);
+});
+test('corrupt document bytes abort before any team or baseline change',async t=>{
+  const {device,remote}=fixture(t),a=device(),b=device();
+  const bytes=saveDocument(a,'演示内容');
+  await a.bind();await a.sync();await b.bind();
+  const before=b.lib.state(),cfg=binding(b.lib),h=await remote();
+  try{await h.push(new Map([[blobPath(digest(bytes)),Buffer.alloc(bytes.length)]]),'invalid document')}finally{await h.close()}
+  await assert.rejects(b.run('apply',await b.run('pull')),/校验失败/);
+  assert.deepEqual(b.lib.state(),before);
+  assert.deepEqual(binding(b.lib),cfg);
+});
 test('review is read-only; two separate libraries sync the active team, its files and portraits only',async t=>{
   const {device,git}=fixture(t),a=device(),b=device('新团队',{thumbnail:bytes=>{
     assert.deepEqual(bytes,jpeg);return Buffer.from('mock thumbnail');

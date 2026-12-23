@@ -33,7 +33,7 @@ function canvasPeople(people,emptyLabel,role){
 
 function canvasFrameActions(id,name,expanded,kind){
   const task=kind==='task',toggle=task?'tc-toggle':'skill-open',focus=task?'tc-focus':'skill-enter';
-  const label=expanded?'收起为卡片':'原位展开',focusLabel=task?'聚焦此任务':'聚焦此技能';
+  const label=expanded?'收起为卡片':'原位展开',focusLabel=task?'聚焦此任务':model.skills[id]?.document?'最大化阅读':'聚焦此技能';
   return '<span class="frame-actions"><button type="button" class="frame-control" data-act="'+toggle+'" data-id="'+h(id)+
     '" aria-expanded="'+expanded+'" aria-label="'+h(label+'：'+name)+'" title="'+label+'">'+(expanded?'−':'⊞')+'</button>'+
     '<button type="button" class="frame-control" data-act="'+focus+'" data-id="'+h(id)+'" aria-label="'+h(focusLabel+'：'+name)+

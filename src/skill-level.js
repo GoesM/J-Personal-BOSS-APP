@@ -12,6 +12,7 @@ function skillPath(id){
 function pathName(id){return skillPath(id).map(key=>model.skills[key].name).join(' / ')}
 function navigateLevel(id,remember=false){
   id=id||null;
+  if(id&&model.skills[id]?.document){SkillInspector.open(id,true);return}
   if(id===skillLevel)return;
   levelViews.set(skillLevel,{x:cameraX,y:cameraY,zoom:skillZoom,expanded:expandedSkills,selected:selectedSkill});
   if(remember)focusHistory.push(skillLevel);
@@ -69,6 +70,7 @@ function removeSubtree(id){
   for(let i=focusHistory.length-1;i>=0;i--)if(remove.has(focusHistory[i]))focusHistory.splice(i,1);
 }
 function preserveSkillLeafRoster(parent){
+  if(parent&&model.skills[parent]?.document)throw Error('文档不能包含子项，请先转为普通技能。');
   // Keep explicit knowledge if a previously registered leaf becomes a group.
   if(parent && !skillIndex.children.get(parent).length && skillRoles.some(r=>skillIndex.stats.get(parent)[r.set].size)){
     const key=uid();

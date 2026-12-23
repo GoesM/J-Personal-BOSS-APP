@@ -11,8 +11,7 @@ button.primary:hover{background:#3e388e}button:focus-visible,select:focus-visibl
 .brandmark{display:inline-flex;position:relative;align-items:center;gap:3px;width:34px;height:34px;background:#c8c1ff;border-radius:10px;padding:7px}
 .brandmark i{display:block;width:5px;background:#383260;transform:skew(-10deg);border-radius:2px}
 .brandmark i:nth-child(1){height:8px;align-self:flex-end}.brandmark i:nth-child(2){height:15px;align-self:flex-end}.brandmark i:nth-child(3){height:20px}
-.team-label,.side small{color:#b6b4cc;font-size:11px;font-weight:600;margin-left:8px}
-.team-label{margin-bottom:18px}.team-label select{background:#333248;border:1px solid #4c495e;border-radius:9px;padding:10px;color:#f6f5fc;margin-top:8px}
+.side small{color:#b6b4cc;font-size:11px;font-weight:600;margin-left:8px}
 .side small{margin-top:24px;margin-bottom:8px}.side .nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;text-align:left;color:#d9d7e7;line-height:1.45;overflow-wrap:anywhere}
 .side .nav-item .ui-icon{width:16px;height:16px;color:#b6b1d6}.side .nav-item:hover{background:#343248}.side .nav-item.active{background:#45405e;color:white;box-shadow:inset 3px 0 #c4baff}.side .nav-item.active .ui-icon{color:#d9d1ff}.side-bottom{border-color:#454255;margin-top:auto}
 /* The page title and its controls share one edge-to-edge strip across workspaces. */

@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('leader',{
   state:()=>ipcRenderer.sendSync('library:state'),
   avatars:args=>ipcRenderer.invoke('library:avatars',args),
   archive:(op,args)=>ipcRenderer.invoke('library:archive',op,args),
+  skillDocuments:(op,args)=>ipcRenderer.invoke('library:skill-documents',op,args),
+  readerAsset:(kind,name)=>ipcRenderer.invoke('reader:asset',kind,name),
   teamSync:(op,args)=>ipcRenderer.invoke('library:team-sync',op,args),
   onTeamSyncProgress:callback=>{
     const listener=(_event,data)=>callback(data);

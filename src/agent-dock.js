@@ -19,11 +19,13 @@ function setDockWidth(width){
   preferredDockWidth=sizeAgentDock();
 }
 function showAgentDock(){
+  SkillInspector.suspend();
   sizeAgentDock();agentDock.hidden=false;dockReopen.hidden=true;
   document.body.classList.add('agent-dock-open');
   if(!agentPane.open)agentPane.show();
 }
 function hideAgentPane(){
+  if(agentDock.classList.contains('skill-mode')){SkillInspector.hide();return}
   if(!mountedAgent)return;
   agentDock.hidden=true;dockReopen.hidden=false;
   document.body.classList.remove('agent-dock-open');
@@ -47,7 +49,7 @@ function resumeAgentPane(key){
 }
 function mountAgentPane(p,title){
   // Updating a form or receiving a response while hidden must keep the rail collapsed.
-  const show=mountedAgent!==p||!agentPane.open||!agentDock.hidden;
+  const show=mountedAgent!==p||!agentPane.open||(!agentDock.hidden&&!agentDock.classList.contains('skill-mode'));
   mountedAgent=p;dockHeading.textContent=title;
   dockReopen.title='继续'+title;dockReopen.setAttribute('aria-label','展开'+title);
   const chat=agentPane.querySelector('.graph-chat');

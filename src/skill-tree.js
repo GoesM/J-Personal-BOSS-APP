@@ -5,6 +5,7 @@ function resetSkillCanvas(){
   source=null;skillLevel=null;cameraX=0;cameraY=0;levelViews.clear();expandedSkills=new Set();focusHistory.length=0;
   if(model&&view==='skills'){
     skillLevel=lastCanvasLevel('skill');
+    if(skillLevel&&model.skills[skillLevel]?.document)skillLevel=model.skills[skillLevel].parent??null;
     const saved=readCanvasView('skill',skillLevel);
     if(saved){({x:cameraX,y:cameraY,zoom:skillZoom}=saved.camera);expandedSkills=new Set(saved.open)}
   }
@@ -67,7 +68,7 @@ function skillNode([id,s]){
   const open=expandedSkills.has(id),group=open&&kids.length>0;
   const tone=progressTone(skillProgressCounts(summary));
   return '<article class="skill-vertex '+summary.state+(open?' unfolded':'')+(group?' skill-group':'')+(source===id?' chosen':'')+'" data-vertex="'+h(id)+'"'+progressCardStyle(tone,!open&&s.cardSize)+'><div class="frame-head">'+
-    '<div class="skill-title-block"><button type="button" class="skill-face" data-act="skill-open" data-id="'+h(id)+'" aria-expanded="'+open+'" title="'+h(label)+' · 单击展开或收起，双击改名"><strong>'+h(s.name)+'</strong></button><div class="holders">'+roster+'</div></div>'+
+    '<div class="skill-title-block"><button type="button" class="skill-face" data-act="skill-inspect" data-id="'+h(id)+'" title="'+h(label)+' · 单击查看，双击改名">'+SkillInspector.fileMark(s.document)+'<strong>'+h(s.name)+'</strong></button>'+SkillInspector.preview(id,s,open)+'<div class="holders">'+roster+'</div></div>'+
     canvasFrameActions(id,s.name,open,'skill')+'</div>'+
     (open?skillDetails(id):'<button type="button" class="skill-resize" data-act="skill-size" data-id="'+h(id)+'" aria-label="调整卡片尺寸" title="拖动调整尺寸，点击输入尺寸"></button>')+(group?'<div class="frame-children">'+skillScene(kids)+'</div>':'')+
     '<button type="button" class="skill-port" data-act="skill-port" data-id="'+h(id)+'" title="连接到另一项技能" aria-label="从'+h(s.name)+'连线">↗</button></article>';
@@ -78,7 +79,7 @@ function skillScene(ids){
 function skillDetails(id){
   const s=model.skills[id],stat=skillIndex.stats.get(id);
   return '<section class="frame-detail"><p>'+h(s.note||'尚未填写备注')+'</p><div class="frame-tools">'+
-    button('skill-members','成员详情',id)+button('skill-edit','编辑',id)+
+    button('skill-inspect',s.document?'阅读文档':'技能详情',id)+button('skill-members','成员详情',id)+button('skill-edit','编辑',id)+
     '<details class="frame-more"><summary>更多</summary><div>'+button('skill-move','调整归属',id)+button('skill-remove','删除',id,'danger')+'</div></details></div>'+
     '<small>'+h(skillCoverage(stat,skillIndex.children.get(id).length))+'</small></section>';
 }
@@ -124,14 +125,18 @@ function skillTreeView(){
   const entries=levelItems();
   const crumbs=skillLevel?'<nav class="skill-path" aria-label="技能路径">'+button('skill-back','← 返回')+button('skill-level','技能总览')+
     skillPath(skillLevel).map(key=>' › '+button('skill-level',h(model.skills[key].name),key)).join('')+'</nav>':'';
-  const actions='<input type="search" id="skill-search" maxlength="80" aria-label="查找技能" placeholder="查找技能名称" value="'+h(skillSearch)+'">'+canvasPeopleControl()+
+  const actions='<div class="canvas-search"><input type="search" id="skill-search" maxlength="80" aria-label="查找技能" placeholder="查找技能名称" autocomplete="off" aria-controls="skill-results" value="'+h(skillSearch)+'">'+
+    '<div id="skill-results" class="canvas-results" hidden></div></div>'+
     ((entries.length||(!skillLevel&&directoryChildren('s',treeFolder).length))?'<div class="scale-tools" role="group" aria-label="技能画布缩放"><button data-act="skill-minus" aria-label="缩小画布">−</button><output>'+
       Math.round(skillZoom*100)+'%</output><button data-act="skill-plus" aria-label="放大画布">＋</button>'+button('skill-fit','全览')+'</div>':'')+
-    (treeFolder&&!skillLevel?'':graphAssistantButton())+(skillLevel?'':button('dir-s-open','超级可视化',treeFolder||''))+(skillLevel?'':button('dir-s-new','＋ 子技能树',treeFolder||''))+button('skill-reset','视图复位')+button('skill-add',skillLevel?'＋ 新建子技能':'＋ 新建技能主干','','primary');
+    button('skill-reset','视图复位')+SkillInspector.addButton()+
+    canvasMoreTools(canvasPeopleControl()+(treeFolder&&!skillLevel?'':graphAssistantButton())+
+      (skillLevel?'':button('dir-s-open','超级可视化',treeFolder||'')+button('dir-s-new','＋ 子技能树',treeFolder||'')))+
+    button('skill-add',skillLevel?'＋ 新建子技能':'＋ 新建技能主干','','primary');
   const gaps=entries.filter(([id])=>skillIndex.stats.get(id).gaps).length;
   const bar=pageHeading(skillLevel?model.skills[skillLevel].name:skillDirs.nodes.get(treeFolder)?.name||'团队技能树',entries.length+' 项本层技能　·　'+gaps+' 项存在空缺',actions)+directoryTrail('s',treeFolder)+crumbs;
   const focusInfo=skillLevel?'<details class="focus-info" '+(!entries.length?'open':'')+'><summary>'+h(model.skills[skillLevel].name)+' · 技能详情</summary><div class="focus-holders holders">'+activeSkillPeople(skillLevel)+'</div>'+skillDetails(skillLevel)+'</details>':'';
-  return bar+'<div id="skill-results"></div>'+focusInfo+'<div class="skill-layout"><div class="skill-board">'+(source?'<div class="link-instruction">从「'+h(model.skills[source].name)+'」连到哪项技能？'+button('skill-stop','取消连线')+'</div>':'')+
+  return bar+focusInfo+'<div class="skill-layout"><div class="skill-board">'+(source?'<div class="link-instruction">从「'+h(model.skills[source].name)+'」连到哪项技能？'+button('skill-stop','取消连线')+'</div>':'')+
     '<div class="surface skill-surface" tabindex="0" aria-label="技能画布"><div class="network skill-network" style="transform:translate('+cameraX+'px,'+cameraY+'px) scale('+skillZoom+')">'+skillScene(entries.map(([id])=>id))+(!skillLevel?directoryCanvasItems('s',treeFolder):'')+'<svg class="skill-wires cross-wires" role="group" aria-label="跨层技能连线"></svg></div>'+(!entries.length&&(skillLevel||!directoryChildren('s',treeFolder).length)?'<p class="empty-level">暂无'+(skillLevel?'子技能':'技能')+'</p>':'')+'</div>'+
     '<div class="canvas-hint"><span class="legend-mastered">已掌握</span><span class="legend-exploring">探索中</span><span class="legend-vacant">空缺</span>　·　滚轮缩放　·　Ctrl + 单击多选　·　拖动悬停移入</div></div></div>';
 }
@@ -167,17 +172,20 @@ function drawSkillLines(){
     layer.innerHTML=arrow+paths;
   }
 }
-function showSkillResults(){
+function showSkillResults(open=false){
   const area=document.querySelector('#skill-results');if(!area)return;
   filterRoster();
   const q=skillSearch.trim().toLocaleLowerCase();
+  area.hidden=!open||!q;
+  if(area.hidden){area.replaceChildren();return}
   const trunk=skillLevel&&skillPath(skillLevel)[0];
-  const found=Object.entries(model.skills).filter(([id,s])=>s.name.toLocaleLowerCase().includes(q)&&(trunk?skillPath(id)[0]===trunk:(model.skills[skillPath(id)[0]].directory??null)===treeFolder));
-  area.innerHTML=q?'<div class="skill-results">'+(found.map(([id,s])=>button('skill-find',h(pathName(id)),id)).join('')||'没有匹配的技能')+'</div>':'';
+  const found=Object.entries(model.skills).filter(([id,s])=>(s.name+' '+(s.document?.name||'')).toLocaleLowerCase().includes(q)&&(trunk?skillPath(id)[0]===trunk:(model.skills[skillPath(id)[0]].directory??null)===treeFolder));
+  area.innerHTML=found.map(([id])=>button('skill-find',h(pathName(id)),id)).join('')||'<small>没有匹配的技能</small>';
+  area.scrollTop=0;
 }
 document.addEventListener('input',e=>{
   if(e.target.id==='holder-search'){memberQuery=e.target.value;filterRoster()}
-  if(e.target.id==='skill-search'){skillSearch=e.target.value;showSkillResults()}});
+  if(e.target.id==='skill-search'){skillSearch=e.target.value;showSkillResults(true)}});
 function skillDialog(form,title,body,actions){
   dialog.innerHTML='<form id="'+form+'"><h2>'+h(title)+'</h2>'+body+'<footer>'+actions+button('cancel','取消')+'<button class="primary">'+(form==='skill-delete'?'确认删除':'保存')+'</button></footer></form>';
   if(!dialog.open)dialog.showModal();
@@ -211,8 +219,7 @@ function focusSkill(id){
 function selectSkill(id){
   if(id && !board.querySelector('[data-vertex="'+CSS.escape(id)+'"]'))navigateLevel(model.skills[id].parent);
   selectedSkill=id;source=null;skillSearch='';
-  if(id)expandedSkills.add(id);
-  render();if(id)focusSkill(id);
+  render();if(id){SkillInspector.open(id);focusSkill(id)}
 }
 function skillNameError(name,id){
   if(!name||name.length>80)return '技能名称须为 1–80 个字符。';
@@ -237,6 +244,7 @@ function renameSkillInline(face){
     else if(commit&&name!==skill.name){
       skill.name=name;save();
       face.querySelector('strong').textContent=name;
+      SkillInspector.refresh();
       const card=face.closest('[data-vertex]');
       for(const control of card.querySelectorAll(':scope > .frame-head .frame-control'))
         control.setAttribute('aria-label',control.title+'：'+name);
@@ -296,7 +304,7 @@ function showSkillFolders(id){
   function draw(){
     const stack=[[null,0]],rows=[];
     while(stack.length){
-      const [key,depth]=stack.pop(),children=skillIndex.children.get(key).filter(child=>child!==id&&(key||(model.skills[child].directory??null)===treeFolder));
+      const [key,depth]=stack.pop(),children=skillIndex.children.get(key).filter(child=>child!==id&&!model.skills[child].document&&(key||(model.skills[child].directory??null)===treeFolder));
       const value=key??'',label=key?model.skills[key].name:skillDirs.nodes.get(treeFolder)?.name||'团队根画布',open=opened.has(key);
       rows.push('<div class="skill-folder-row" style="--depth:'+depth+'">'+(children.length?
         '<button type="button" data-folder-toggle="'+h(value)+'" aria-expanded="'+open+'" aria-label="'+h((open?'折叠':'展开')+label)+'">'+(open?'▾':'▸')+'</button>':'<span></span>')+
@@ -345,13 +353,15 @@ function handleSkillClick(act,id,event){
   if(act==='skill-person-coverage')showPersonCoverage(id,event.target.closest('[data-person]'));
   if(act==='skill-stop'){const prev=source;source=null;render();if(prev)focusSkill(prev)}
   if(act==='skill-port'){if(dialog.open)dialog.close();startSkillLink(id)}
-  if(act==='skill-open'){
+  if(act==='skill-open')toggleFrame(id);
+  if(act==='skill-inspect'){
+    if(source){connectSkills(source,id);return true}
     const face=event?.target.closest('.skill-face');
-    if(!face||source||!event.detail)toggleFrame(id);
+    if(!face||!event.detail)SkillInspector.open(id);
     else if(event.detail===1){
       // Keep the title mounted until a second click can reach the same element.
       clearTimeout(skillTitleTimer);
-      skillTitleTimer=setTimeout(()=>{if(face.isConnected&&document.activeElement===face&&!dialog.open)toggleFrame(id)},500);
+      skillTitleTimer=setTimeout(()=>{if(face.isConnected&&document.activeElement===face&&!dialog.open)SkillInspector.open(id)},270);
     }
   }
   if(act==='skill-find'){if(dialog.open)dialog.close();if(source)connectSkills(source,id);else selectSkill(id)}
@@ -361,7 +371,9 @@ function handleSkillClick(act,id,event){
   if(act==='skill-remove'){
     const keys=new Set(skillIndex.subtree(id));
     const edges=model.skillEdges.filter(e=>keys.has(e.from)||keys.has(e.to)).length;
-    skillDialog('skill-delete','删除「'+model.skills[id].name+'」','<input type="hidden" name="skillId" value="'+h(id)+'"><p>将删除此技能及 '+(keys.size-1)+' 项后代，同时解除 '+holders(id).length+' 位掌握人与 '+skillIndex.stats.get(id).explorers.size+' 位探索人的记录、'+edges+' 条连线。</p>','');
+    const files=[...keys].map(k=>model.skills[k].document).filter(Boolean);
+    skillDialog('skill-delete','删除「'+model.skills[id].name+'」','<input type="hidden" name="skillId" value="'+h(id)+'"><p>将删除此技能及 '+(keys.size-1)+' 项后代，同时解除 '+holders(id).length+' 位掌握人与 '+skillIndex.stats.get(id).explorers.size+' 位探索人的记录、'+edges+' 条连线。</p>'+
+      (files.length?'<p class="danger">包含 '+files.length+' 份文档，共 '+SkillInspector.size(files.reduce((n,f)=>n+f.size,0))+'。导入时的源文件不受影响。</p>':''),'');
   }
   return true;
 }

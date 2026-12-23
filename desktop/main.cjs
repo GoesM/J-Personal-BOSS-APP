@@ -105,6 +105,22 @@ function launch(){
       return {ok:true,value:await teamSync.run(op,args)};
     }catch(err){return {ok:false,error:err.message}}
   });
+  ipcMain.handle('reader:asset',(e,kind,name)=>{
+    guard(e);
+    const suffix=kind==='cmaps'?/\.bcmap$/:kind==='standard_fonts'?/\.(?:pfb|ttf)$/:null;
+    if(!suffix||typeof name!=='string'||!/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,127}$/.test(name)||!suffix.test(name))
+      throw Error('阅读器资源名称无效。');
+    return fs.promises.readFile(path.join(__dirname,'../node_modules/pdfjs-dist',kind,name));
+  });
+  ipcMain.handle('library:skill-documents',async(e,op,args)=>{
+    try{
+      guard(e);
+      if(!library?.active||choosing)throw Error('请先选择数据目录和团队。');
+      const actions=smoke?{openPath:async()=>'',showItemInFolder:()=>{}}:shell;
+      const value=await require('./skill-documents.cjs').documentAction(library,op,args,actions);
+      return {ok:true,value};
+    }catch(err){return {ok:false,error:err.message}}
+  });
   ipcMain.handle('library:archive',async(e,op,args)=>{
     try{
       guard(e);

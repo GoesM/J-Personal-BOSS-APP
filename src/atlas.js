@@ -232,6 +232,8 @@ function atlasZoom(factor,x=0,y=0){
   }
 }
 function handleAtlas(act,id,b){
+  if(view==='skills'&&['atlas-skills','atlas-projects','plain-projects','branch-enter','branch-new',
+    'dir-s-open','dir-p-open','dir-p-entry','dir-p-canvas'].includes(act)&&!SkillInspector.canLeave())return true;
   if(handleBoardAction(act,id,b)||handleDirectory(act,id,b))return true;
   if(act==='skill-enter'&&model.skills[id])treeFolder=model.skills[skillPath(id)[0]].directory??null;
   if(act==='space'){if(discardDraft())openProjectEntry(id);return true}
@@ -252,7 +254,8 @@ function handleAtlas(act,id,b){
     view='skills';resetSkillCanvas();skillIndex=new SkillHierarchy(model);
     const saved=readCanvasView('skill',null);
     skillLevel=null;expandedSkills=new Set(saved?.open??skillIndex.children.get(null));skillZoom=saved?.camera.zoom||1;cameraX=saved?.camera.x||0;cameraY=saved?.camera.y||0;
-    if(act==='branch-enter')navigateLevel(id);render();
+    if(act==='branch-enter'&&!model.skills[id]?.document)navigateLevel(id);render();
+    if(act==='branch-enter'&&model.skills[id]?.document)selectSkill(id);
     if(act==='branch-new')editSkill('');else if(act==='plain-skills'&&!saved)scaleSkillCanvas('skill-fit');return true;
   }
   if(act==='atlas-density'){
@@ -275,7 +278,13 @@ function sizeSidebar(width){
   width=Math.max(134,Math.min(470,Math.round(width)));document.documentElement.style.setProperty('--side-width',width+'px');localStorage.setItem('boss-sidebar',width);
 }
 if(Number(localStorage.getItem('boss-sidebar')))sizeSidebar(Number(localStorage.getItem('boss-sidebar')));
+function resetSidebarWidth(){
+  document.documentElement.style.removeProperty('--side-width');
+  localStorage.removeItem('boss-sidebar');
+}
+document.addEventListener('dblclick',e=>{if(e.target.matches?.('.side-grip'))resetSidebarWidth()});
 document.addEventListener('keydown',e=>{
+  if(e.target.matches?.('.side-grip')&&e.key==='Home'){e.preventDefault();resetSidebarWidth()}
   if(e.target.matches?.('.side-grip')&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();sizeSidebar(board.querySelector('.side').offsetWidth+(e.key==='ArrowLeft'?-10:10))}
 });
 document.addEventListener('pointerdown',e=>{

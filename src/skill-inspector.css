@@ -1,0 +1,81 @@
+/* Documents share the existing assistant rail without replacing a running chat. */
+#skill-inspector,#skill-inspector-tab[hidden],#skill-inspector-resume[hidden],
+#agent-dock.skill-mode>.agent-dock-head,#agent-dock.skill-mode>#agent-pane{display:none}
+#agent-dock.skill-mode #skill-inspector{display:flex;flex-direction:column;min-height:0;flex:1;background:#fff;color:var(--ink);font-size:14px;container:skill-info/inline-size}
+#agent-dock.skill-mode .sd-scroll{min-height:0;overflow:auto;scrollbar-width:thin;flex:1}
+body.skill-reading #agent-dock{position:fixed;inset:0;z-index:30}
+body.skill-reading #agent-dock-grip{display:none}
+body.skill-reading #skill-reader .sr-article{max-width:940px;margin-inline:auto}
+#skill-inspector-tab,#skill-inspector-resume{color:#554897;font-size:13px;border:1px solid #d6cdeb;background:#fbfaff}
+#skill-inspector-resume{display:flex;align-items:center;gap:6px;position:fixed;right:14px;bottom:16px;z-index:9;border-radius:20px;box-shadow:0 3px 12px #25204018}
+.sd-line,.sd-line button,.sd-item,.sd-item button,.sd-role,.sd-role>div,.sd-person,.sd-tabs strong,.sd-add,.sd-count{display:flex;align-items:center;gap:7px}
+.sd-line button:not(.primary),.sd-item button,.sd-people{border:1px solid transparent;color:#665d82;background:transparent;padding:5px 7px;font-size:13px}
+.sd-line button:not(.primary):hover,.sd-item button:hover,.sd-people:hover{background:#efecfb;color:#50429a}
+.sd-tabs{min-height:55px;padding:7px 12px;flex:none;border-bottom:1px solid #dfdaeb;background:linear-gradient(110deg,#f2effa,#fcfbfd)}
+.sd-tabs strong{color:#544395;margin-right:auto;font-size:15px;padding:6px 5px}
+.sd-tabs strong .ui-icon{color:white;background:#66559e;border-radius:8px;padding:5px;width:27px;height:27px}
+.sd-tabs button[data-sd=max],.sd-tabs button[data-sd=hide]{font-size:19px;line-height:1}
+.sd-intro{padding:16px 19px 18px;display:grid;gap:9px;border-bottom:1px solid #e7e4ef;background:linear-gradient(#fff,#fdfcff)}
+#skill-inspector>.sd-intro{max-height:36vh;overflow:auto;scrollbar-width:thin;flex:none;gap:5px;padding-block:10px}
+.sd-intro>*{min-width:0}.sd-heading h2{font-size:20px;line-height:1.45;overflow-wrap:anywhere;margin:0;flex:1;letter-spacing:-.3px}
+.sd-original{overflow-wrap:anywhere}.sd-line.sd-path{font-size:12px;color:#817999;gap:5px}
+.sd-line.sd-path button[data-sd=back]{min-width:0;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;padding-left:0}
+.sd-path .sd-state{margin-left:auto;padding:3px 8px;border-radius:6px;white-space:nowrap;font-size:12px;background:#fff0ee;color:#ae443d}
+.sd-state.exploring{background:#fff3d5;color:#955b06}.sd-state.mastered{background:#e4f6ed;color:#247657}
+.sd-note{overflow-wrap:anywhere;font-size:13px;line-height:1.7;white-space:pre-wrap;color:#69657c;margin:2px 0 6px}
+.sd-role{gap:10px;font-size:13px;margin-top:3px}
+.sd-role>span{width:44px;flex:none;color:#635e76}
+.sd-role>div{flex-wrap:wrap;gap:5px;min-width:0}
+.sd-role .sd-person{max-width:100%;min-width:0}
+.sd-person{background:#f7f6fb;border:1px solid #edeaf6;border-radius:16px;font-size:12px;padding:2px 9px 2px 3px;overflow-wrap:anywhere}
+.sd-person .member-avatar{width:22px;height:22px;flex:none;font-size:12px}
+.sd-person.sd-away{background:#f5f5f6;color:#8c8998;filter:grayscale(1)}
+.sd-role .sd-people{border:1px dashed #ccc4e2;color:#685895;border-radius:14px;padding:3px 7px}
+.sd-roster{font-size:13px;color:#544a78}.sd-roster summary{cursor:pointer;padding-block:3px}
+.sd-section{padding:14px 15px 22px}.sd-section h3{font-size:15px;margin:18px auto 10px 3px}.sd-section .sd-line h3{margin-block:0}
+.sd-section .sd-line{margin-bottom:12px}.sd-section small,.sd-intro small{font-size:12px;color:#817c98;font-weight:400}
+.sd-section .primary, #skill-inspector footer .primary{font-size:13px;padding:6px 10px}
+.sd-item{padding:3px 0;border-radius:8px;gap:1px}.sd-item:hover{background:#f8f7fb}
+.sd-item[hidden]{display:none}
+.sd-item button:first-child{min-width:0;flex:1;gap:10px;min-height:42px;text-align:left;padding:5px}
+.sd-item button:last-child{padding:6px;color:#9891ac}
+.sd-filename{min-width:0;flex:1;color:#353149;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd-item small{white-space:nowrap}.sd-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#d46456}
+.sd-dot.mastered{background:#4b9e77}.sd-dot.exploring{background:#d7a144}
+.sd-filter{border:1px solid #dfdcec;border-radius:7px;width:100%;padding:8px 10px;margin-bottom:7px;font-size:13px}
+.sd-empty{width:100%;font-size:13px;color:#7a7196;background:#fbfaff;border:1px dashed #cfc6ea;padding:18px 6px}
+.sd-empty .ui-icon{margin-right:6px}
+.sd-menu{z-index:80;max-height:90vh;overflow:auto}.sd-menu .danger{color:#a6433f}
+.sd-changes button{background:#fff6e4;color:#936127;font-size:12px;padding:6px 8px;width:100%;border:1px solid #efdcb4}
+#skill-reader{min-width:0;min-height:0;flex:1;display:flex;flex-direction:column;overflow:hidden}
+#skill-inspector footer{background:white;padding:10px 14px;flex:none;border-top:1px solid #e9e5f2}
+#skill-inspector footer .primary{margin-left:auto}
+.sd-format{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:23px;border-radius:6px;font-size:11px;line-height:1.3;font-weight:700;flex:none;color:#67617a;background:#eeeef5;letter-spacing:.1px}
+.sd-format.sd-pdf{color:#b33838;background:#ffe4e2}.sd-format.sd-slide{color:#c6532c;background:#ffe7d8}
+.sd-format.sd-word{color:#265fba;background:#dbeaff}.sd-format.sd-excel{color:#1b7553;background:#d9f3e7}
+.sd-format.sd-image{color:#237387;background:#dcf1f7}.sd-format.sd-video,.sd-format.sd-text{color:#6449ae;background:#eae4ff}
+.skill-face:has(.sd-format){display:flex;align-items:flex-start;justify-content:start}
+.skill-face .sd-format{font-size:10px;min-width:25px;min-height:20px;margin-top:1px}
+.skill-title-block .sd-count{font-size:11px;color:#746d89;padding:2px 10px 4px 13px;gap:4px}
+.skill-network .sd-count .ui-icon,.skill-network .skill-file-preview .ui-icon{position:static;inset:auto;width:13px;height:13px}
+.skill-file-preview{margin:4px 0 6px 11px;overflow:hidden;border-radius:6px;background:#fff9;color:#6e677d;
+  font-size:12px;padding:6px;height:51px;line-height:1.6;overflow-wrap:anywhere;cursor:pointer}
+.skill-file-preview:is(.sd-image,.sd-pdf,.sd-video){height:93px;max-height:none;text-align:center;display:grid;place-items:center;padding:0}
+.skill-file-preview img{width:100%;height:93px;object-fit:contain;display:block}
+.skill-file-preview.sd-enlarged{height:90px}
+.skill-file-preview.sd-enlarged:is(.sd-image,.sd-pdf,.sd-video),.skill-file-preview.sd-enlarged img{height:180px}
+.document-drop{outline:3px dashed #7e61ce!important;outline-offset:-4px;box-shadow:inset 0 0 60px #8663e324!important}
+@container skill-info (width<355px){.sd-intro{padding:10px}.sd-section{padding:10px 8px}.sd-tabs{gap:1px;padding:6px}.sd-item button:first-child{gap:5px}.sd-heading h2{font-size:17px}.sd-line{gap:3px}}
+@media(max-height:650px){
+  .sd-tabs{min-height:43px;padding-block:3px}
+  #skill-inspector>.sd-intro{max-height:30vh;gap:2px;padding-block:5px}
+  #skill-inspector footer{padding-block:5px}
+}
+@container skill-info (width<285px){
+  .sd-tabs strong .ui-icon,.sd-tabs .sd-agent .ui-icon,.sd-item small{display:none}
+  .sd-tabs strong{font-size:13px;padding-inline:2px}
+  .sd-line button:not(.primary){padding-inline:4px}
+  .sd-section .sd-line,#skill-inspector footer{flex-wrap:wrap;padding-inline:4px}
+  .sd-section .sd-line h3{font-size:13px}
+  .sd-section .primary,#skill-inspector footer .primary{padding-inline:5px}
+}

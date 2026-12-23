@@ -100,13 +100,29 @@ function taskBreadcrumb(c){
   return '<nav class="tc-path" aria-label="任务路径">'+button('tc-back','← 返回')+'<span class="tc-path-divider"></span>'+
     ancestors.map(crumb=>crumb+'<span aria-hidden="true">›</span>').join('')+'<button type="button" aria-current="page" data-act="tc-name" data-id="'+h(c.id)+'" title="点击修改任务名称"><strong>'+h(c.name)+'</strong></button></nav>';
 }
+function canvasMoreTools(controls){
+  return '<div class="canvas-more"><button type="button" class="canvas-more-toggle" aria-expanded="false" aria-controls="canvas-more-tools">更多 ▾</button>'+
+    '<div id="canvas-more-tools">'+controls+'</div></div>';
+}
+document.addEventListener('click',e=>{
+  const toggle=e.target.closest('.canvas-more-toggle');
+  if(toggle)toggle.ariaExpanded=String(toggle.ariaExpanded!=='true');
+  else if(e.target.closest('#canvas-more-tools button'))e.target.closest('.canvas-more').firstElementChild.ariaExpanded='false';
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.isComposing)return;
+  const toggle=e.target.closest?.('.canvas-more')?.querySelector('[aria-expanded="true"]');
+  if(!toggle)return;
+  e.preventDefault();e.stopImmediatePropagation();toggle.ariaExpanded='false';toggle.focus();
+},true);
 function taskCanvasView(){
   const c=taskLevel?findCard(taskLevel):null,branches=c?children(c.id):[findChain(current().main)];
   const waiting=c?[]:localCards().filter(card=>!locationOf(card.id));
   const space=current();
-  const actions=taskSearchControl()+canvasPeopleControl()+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
+  const actions=taskSearchControl()+'<div class="scale-tools" role="group" aria-label="任务画布缩放">'+
     '<button data-act="tc-minus" aria-label="缩小画布">−</button><output class="tc-scale"></output><button data-act="tc-plus" aria-label="放大画布">＋</button></div>'+
-    graphAssistantButton()+button('tc-reset','视图复位')+'<span data-dir-type="chain">'+button('dir-p-edit','编辑任务链',spaceId)+'</span>'+archiveButton(current())+
+    button('tc-reset','视图复位')+canvasMoreTools(canvasPeopleControl()+graphAssistantButton()+
+      '<span data-dir-type="chain">'+button('dir-p-edit','编辑任务链',spaceId)+'</span>'+archiveButton(current()))+
     (c?button('child','＋ 新建子任务',c.id,'primary'):button('new','＋ 新建任务',current().main,'primary'));
   const focused=c?'<details class="tc-focus-info" '+(!taskGraph.get(c.id).children.length?'open':'')+'><summary>任务详情 <span>'+
     h(taskStatusText(c))+'</span></summary><div class="tc-focus-content"><div class="tc-meta">'+taskStatusButton(c)+taskOwnerButton(c)+
