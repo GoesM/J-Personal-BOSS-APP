@@ -3,6 +3,7 @@ const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('leader',{
   appVersion:ipcRenderer.sendSync('app:version')?.value||'',
   appUpdates:op=>ipcRenderer.invoke('app:updates',op),
+  openHelp:key=>ipcRenderer.invoke('app:help',key),
   appearance:()=>ipcRenderer.sendSync('appearance:get'),
   setAppearance:id=>ipcRenderer.sendSync('appearance:set',id),
   state:()=>ipcRenderer.sendSync('library:state'),

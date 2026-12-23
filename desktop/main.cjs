@@ -8,6 +8,7 @@ const {Library,filename}=require('./library.cjs');
 const {fileName:validArchiveFileName,fileLimit}=require('./archive-store.cjs');
 const {track,report}=require('./usage.cjs');
 const {createAppUpdates}=require('./app-updates.cjs');
+const {createHelpOpener}=require('./help-links.cjs');
 const smoke=process.argv.includes('--smoke-test');
 const testRoot=smoke?fs.mkdtempSync(path.join(os.tmpdir(),'leader-smoke-')):null;
 if(smoke)app.setPath('userData',path.join(testRoot,'profile'));
@@ -66,6 +67,14 @@ function launch(){
   });
   ipcMain.handle('app:updates',async(e,op)=>{
     try{guard(e);return {ok:true,value:await updates(op)}}
+    catch(err){return {ok:false,error:err.message}}
+  });
+  const openHelp=createHelpOpener({
+    packaged:app.isPackaged,executable,
+    shell:smoke?{openPath:async()=>'',openExternal:async()=>{}}:shell
+  });
+  ipcMain.handle('app:help',async(e,key)=>{
+    try{guard(e);return {ok:true,value:await openHelp(key)}}
     catch(err){return {ok:false,error:err.message}}
   });
   sync('appearance:set',id=>{

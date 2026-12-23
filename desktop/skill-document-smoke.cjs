@@ -47,6 +47,11 @@ async function run(win,capture=async()=>{}){
     document.querySelector('[data-sd=max]').click();
     document.querySelector('#skill-reader .sr-bar button').click();
     const input=document.querySelector('.sr-editor');input.value='# 修订内容';input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown',{key:'F1',bubbles:true,cancelable:true}));
+    const help=document.getElementById('product-help');
+    if(!help.open||help.querySelector('nav [aria-current]').dataset.topic!=='skills')throw Error('技能文档帮助主题错误');
+    help.querySelector('[data-exit]').click();
+    if(!input.isConnected||input.value!=='# 修订内容'||!SkillReader.isDirty())throw Error('打开帮助后草稿丢失');
     const confirm=window.confirm;
     try{
       window.confirm=()=>false;SkillInspector.open('drive');

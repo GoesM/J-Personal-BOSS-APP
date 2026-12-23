@@ -112,6 +112,7 @@ async function run(win,seedUsage){
   await evaluate("document.querySelector('[data-update-action=later]').click()");
   await waitFor("!document.querySelector('#app-updates').childElementCount");
   assert.equal(await evaluate("(async()=>(await window.leader.appUpdates('auto')).value.remind)()"),false);
+  await require('./product-help-smoke.cjs').run(win);
   await click('choose-dir');
   for(let i=0;i<100 && !(await evaluate('Boolean(session.dir)'));i++)await new Promise(r=>setTimeout(r,50));
   assert.ok(await evaluate('session.dir'));

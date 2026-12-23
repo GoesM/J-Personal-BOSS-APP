@@ -36,6 +36,10 @@ async function run(win,capture=async()=>{}){
     });
     assert.deepEqual(await layout(),Array(7).fill(true));
     await capture('narrow');
+    assert.ok(await test(()=>{
+      const box=s=>board.querySelector(s).getBoundingClientRect();
+      return box('.side [data-act=team-sync]').right<=box('.side [data-help-open]').left;
+    }));
     assert.ok(await test(()=>Array.from(board.querySelectorAll('.module-nav h2 .nav-item, .side [data-act=people]'))
       .every(b=>b.scrollWidth<=b.clientWidth&&b.querySelector('span').getClientRects().length===1&&b.offsetHeight<=34)));
     assert.deepEqual(await test(()=>{

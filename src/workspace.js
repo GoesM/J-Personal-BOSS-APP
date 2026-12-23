@@ -87,7 +87,7 @@ function manager(){
 function renderWorkspace(){
   if(view!=='team-sync')resetTeamSync();
   if(!session.dir){
-    board.innerHTML='<main class="startup">'+pageHeading('小老板APP','本地团队工作区',appUpdateButton())+
+    board.innerHTML='<main class="startup">'+pageHeading('小老板APP','本地团队工作区',helpEntry()+appUpdateButton())+
       '<section><h2>选择数据目录</h2><p>选择一个本地文件夹，存放团队、项目和成员档案。选择已有的数据目录即可继续工作。</p>'+
       (session.error?'<p class="danger">'+h(session.error)+'</p>':'')+button('choose-dir','选择数据目录','','primary')+button('appearance','选择应用图标')+'</section></main>';return;
   }
@@ -99,7 +99,8 @@ function renderWorkspace(){
     '<hr class="nav-divider">'+directorySidebar('skill')+'<hr class="nav-divider">'+directorySidebar('project')+
     '<hr class="nav-divider"><section class="nav-group"><h2>'+uiIcon('sparkle')+'智能体</h2><div class="nav-children">'+navButton('agent-settings','API 设置','teams','',view==='agent-settings')+navButton('usage','智能体用量','activity','',usage)+'</div></section></nav>':'';
   const sidebar='<aside class="side"><div class="app-brand-line"><button type="button" class="brand persona-brand" data-act="appearance" title="选择应用图标"><img src="team-icons/'+personas.selected+'.png" alt="">小老板APP</button>'+appUpdateButton()+'</div>'+nav+
-    '<div class="side-bottom">'+(session.active?navButton('team-sync','远程同步','sync','',view==='team-sync'):'')+navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside><div class="side-grip" role="separator" aria-label="调整侧栏宽度" title="拖动调整宽度，双击或按 Home 恢复默认" aria-orientation="vertical" tabindex="0"></div>';
+    '<div class="side-bottom"><div class="side-resources">'+(session.active?navButton('team-sync','远程同步','sync','',view==='team-sync'):'')+helpEntry()+'</div>'+
+    navButton('manage-teams','团队管理','teams','',teams)+navButton('directory-info','数据目录','folder')+'</div></aside><div class="side-grip" role="separator" aria-label="调整侧栏宽度" title="拖动调整宽度，双击或按 Home 恢复默认" aria-orientation="vertical" tabindex="0"></div>';
   if(view==='team-sync'){
     board.innerHTML='<div class="shell">'+sidebar+'<main class="workspace team-sync-workspace">'+teamSyncPage()+'</main></div>';return;
   }

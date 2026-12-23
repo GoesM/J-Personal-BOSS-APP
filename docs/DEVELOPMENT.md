@@ -6,6 +6,10 @@
 
 ## 导航与阅读回归
 
+「产品与帮助」在独立的全窗口视图中展示，工作区保持挂载。主题、搜索和示例位于 `src/product-help.js`。打开帮助资源时，渲染进程只传固定标识，`desktop/help-links.cjs` 在主进程选择随包指南或预置网址。不要将用户输入拼接成要打开的路径或网址。
+
+发布前用 `desktop/product-help-smoke.cjs` 检查首次启动、窄屏、搜索、键盘和示例，并在技能文档验收中核对未保存的草稿。对外展示使用虚构团队，介绍与示例截图在 `docs/产品介绍.md` 和 `docs/images/`。
+
 `src/team-switcher.js` 只负责切换列表的呈现、筛选和键盘操作。沿用团队管理的 `team-select` 与 `team-create` 入口，保持同一套未保存确认和团队隔离逻辑。布局按侧栏与画布各自可用宽度响应，右栏打开时应一起验收。
 
 Windows 包验收会运行 `desktop/team-switcher-smoke.cjs`、`desktop/canvas-usability-smoke.cjs` 与 `desktop/skill-document-smoke.cjs`。在临时数据目录检查长团队名、窄栏与导航的边界、键盘焦点、搜索结果高度、文档连续保存和取消离开后的编辑状态。
