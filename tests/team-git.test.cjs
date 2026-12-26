@@ -4,6 +4,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const path=require('node:path');
+const {pathToFileURL}=require('node:url');
 const os=require('node:os');
 const childProcess=require('node:child_process');
 const {execFileSync}=childProcess;
@@ -157,9 +158,9 @@ test('模拟 HTTPS 首推竞态和认证失败，凭据只通过 Git 网络进�
     assert.equal(opts.shell,undefined);
     assert.equal(opts.env.GIT_CONFIG_NOSYSTEM,'1');
     assert.equal(opts.env.GIT_TERMINAL_PROMPT,'0');
-    assert.equal(opts.env.GIT_ALLOW_PROTOCOL,'https');
     assert.ok(!args.some(arg=>arg.includes(token)||arg.includes(basic)));
     const network=['ls-remote','push'].includes(args[0]);
+    assert.equal(opts.env.GIT_ALLOW_PROTOCOL,network?'https':'');
     const values=Object.values(opts.env);
     assert.equal(values.includes('Authorization: Basic '+basic),network);
     if(!network)return spawn(exe,args,opts);
@@ -234,6 +235,48 @@ test('测试连接仅读取分支头，GitHub 地址仅在传输时补 .git，�
   await assert.rejects(testRemote({url,proxy:'http://user:secret@localhost:3128'}),/代理地址无效/);
 });
 
+test('预检通过后可增量推送，打包不会绕过代理补拉未变附件',async t=>{
+  const {url,git,open}=await fixture(t);
+  const initial=await open();
+  await initial.push(data('{}').set(attachment,Buffer.from('original')),'initial');
+  git(['config','uploadpack.allowFilter','true']);
+  git(['config','uploadpack.allowAnySHA1InWant','true']);
+  const original=git(['rev-parse',branch+':'+attachment]);
+  const remote='https://example.invalid/team.git',proxy='http://127.0.0.1:7890';
+  const spawn=childProcess.spawn;
+  let attachmentMissing=false;
+  // Exercise real Git partial fetch, index and push against a disposable local
+  // server. Only commands carrying the chosen proxy can reach that server.
+  t.mock.method(childProcess,'spawn',(exe,args,opts)=>{
+    const env={...opts.env};
+    const network=Object.values(env).includes(proxy);
+    env.GIT_ALLOW_PROTOCOL=network?'file':'';
+    const i=Number(env.GIT_CONFIG_COUNT);
+    env['GIT_CONFIG_KEY_'+i]='url.'+pathToFileURL(url).href+'.insteadOf';
+    env['GIT_CONFIG_VALUE_'+i]=remote;
+    env.GIT_CONFIG_COUNT=String(i+1);
+    if(args[0]==='write-tree'){
+      const result=execFileSync('git',['rev-list','--objects','--missing=print','FETCH_HEAD'],{
+        cwd:opts.cwd,env,windowsHide:true,encoding:'utf8'
+      });
+      attachmentMissing=result.split(/\r?\n/).includes('?'+original);
+    }
+    return spawn(exe,args,{...opts,env});
+  });
+  const options={url:remote,proxy,token:'fake'};
+  assert.equal((await probeRemote(options)).pushCheck,'ok');
+  const session=await open(options);
+  assert.equal((await session.read(manifest)).toString(),'{}');
+  await session.checkPush();
+  const added='.boss-team/files/'+'e'.repeat(64);
+  const head=await session.push(data('{"updated":true}').set(added,Buffer.from('new')),'increment');
+  assert.ok(attachmentMissing,'未修改的远端附件应保留在服务器上，无需下载');
+  assert.equal(git(['rev-parse',branch]),head);
+  assert.equal(git(['show',head+':'+manifest]),'{"updated":true}');
+  assert.equal(git(['show',head+':'+attachment]),'original');
+  assert.equal(git(['show',head+':'+added]),'new');
+});
+
 test('代理配置贯穿 HTTPS 拉取、按需读取、核对与推送，不进入命令行或本地命令',async t=>{
   const head='1'.repeat(40),id='2'.repeat(40),tree='3'.repeat(40),commit='4'.repeat(40);
   const proxy='socks5h://127.0.0.1:1080';
@@ -251,8 +294,13 @@ test('代理配置贯穿 HTTPS 拉取、按需读取、核对与推送，不进�
     assert.equal(await session.push(data('{"x":1}'),'test'),commit);
     const network=['ls-remote','fetch','cat-file','push'];
     assert.deepEqual(calls.filter(c=>network.includes(c.args[0])).map(c=>c.args[0]),['ls-remote','fetch','cat-file','ls-remote','push','ls-remote']);
-    for(const {args,config} of calls){
+    for(const {args,config,env} of calls){
       assert.equal(config['http.proxy'],network.includes(args[0])?proxy:undefined);
+      assert.equal(env.GIT_NO_LAZY_FETCH,network.includes(args[0])?undefined:'1');
+      assert.equal(env.GIT_ALLOW_PROTOCOL,network.includes(args[0])?'https':'');
+      assert.equal(config['http.sslVerify'],'true');
+      assert.equal(!!config['http.extraHeader'],network.includes(args[0]));
+      if(args[0]==='write-tree')assert.deepEqual(args,['write-tree','--missing-ok']);
       if(args[0]==='push')assert.ok(args.includes('--force-with-lease='+branch+':'+head));
       assert.ok(!args.join(' ').includes(proxy));
     }
@@ -326,6 +374,7 @@ test('HTTPS 大包首推仅一次，解析分段 Git 进度，回包丢失后核
     assert.equal(calls.filter(c=>c.args[0]==='push').length,1);
     for(const {args,config,env} of calls){
       assert.equal(env.LC_ALL,'C.UTF-8');
+      if(args[0]==='write-tree')assert.deepEqual(args,['write-tree']);
       assert.equal(config['http.version'],args[0]==='push'?'HTTP/1.1':undefined);
       assert.equal(config['http.postBuffer'],args[0]==='push'?String(64*1024*1024):undefined);
       if(args[0]==='push'){

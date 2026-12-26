@@ -223,6 +223,12 @@ async function connect(options,signal,probe){
   const empty=path.join(temp,'empty'),repo=path.join(temp,'repo.git');
   const env=gitEnv(empty,https);
   const networkEnv=https?gitEnv(empty,https,auth,proxy):env;
+  // A partial clone can turn an object lookup into a child "git fetch".
+  // Only the explicit network commands below have the proxy and credentials.
+  if(https){
+    env.GIT_NO_LAZY_FETCH='1';
+    env.GIT_ALLOW_PROTOCOL='';
+  }
   let closed=false;
   async function close(){
     if(closed)return;
@@ -353,7 +359,10 @@ async function connect(options,signal,probe){
         report({stage:'pack',done:changes.length,total:pending.size});
       }
       if(changes.length)await git(['update-index','-z','--index-info'],{input:changes.join('')});
-      const tree=await oid(['write-tree']);
+      // With blob:none the reviewed tree references unchanged files that are
+      // only on the server. Keep those IDs without fetching their contents.
+      // Every new blob was written locally by hash-object -w above.
+      const tree=await oid(https&&head?['write-tree','--missing-ok']:['write-tree']);
       const unchanged=head&&tree===await oid(['rev-parse',head+'^{tree}']);
       const commit=unchanged?head:await oid(['commit-tree',tree,...(head?['-p',head]:[]),'-F','-'],{input:message||'同步团队数据'});
       if(unchanged){

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小老板APP · v1.4.2 用户指南</title>
+<title>小老板APP · v1.4.3 用户指南</title>
 <style>
 :root{color-scheme:light;font:16px/1.75 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#302d40;background:#f7f6fa}
 *{box-sizing:border-box}body{max-width:56rem;margin:0 auto;padding:2rem clamp(1rem,4vw,3rem) 4rem;background:white}
@@ -17,7 +17,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 </style>
 </head>
 <body>
-<header><small>Windows x64 · v1.4.2</small><h1>小老板APP 用户指南</h1>
+<header><small>Windows x64 · v1.4.3</small><h1>小老板APP 用户指南</h1>
 <p>用项目画布跟踪交付，用团队技能树记录能力传承，再从成员工作台查看一个人的分工和成果。</p></header>
 <nav aria-label="目录"><ul>
 <li><a href="#start">首次使用与团队切换</a></li><li><a href="#people">建立成员档案</a></li>
@@ -184,7 +184,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 </ul>
 <h3>推送失败、换机与解除绑定</h3>
 <p>审阅期间远端有新提交时，请重新同步。确认后如需推送，应用会先预检 HTTPS 写权限。若预检失败，本轮不会写入合并结果。进行中的同步页会显示阶段、用时和可用的进度，打包完成后仍需核对远端版本。</p>
-<p>看到「推送未完成」表示上次操作已停止，本地数据已保存。此时不会后台重试。先查看失败原因，HTTPS 仓库可点「检查连接与权限」。修正配置并保存后，点「重新拉取并重试」，再次核对改动并确认。旧版本记录可能缺少失败时间和详细原因。</p>
+<p>看到「推送未完成」表示上次操作已停止，本地数据已保存。此时不会后台重试。先查看失败原因，HTTPS 仓库可点「检查连接与权限」。连接测试使用空提交预演，不打包或上传团队文件。升级后仍会显示上次的错误记录，点「重新拉取并重试」，再次核对改动并确认。无需解除绑定。</p>
 <p>令牌仅在本机加密保存。换电脑、变更仓库地址或用户名后，请在「编辑绑定」中重新填写。需要停止同步时，点「编辑绑定」中的「解除绑定」，本地团队和远端仓库都会保留。整库迁移仍需备份完整数据目录。</p>
 </section>
 <section id="data"><h2>用量、升级与备份</h2><p>「智能体用量」按当前团队展示 Token、调用次数和估算费用（USD）。近 24 小时按小时查看，近 7 天和近 30 天按天查看。连接测试、整理材料和智能匹配都会产生调用记录。需要自定义费率时，在「API 设置」填写每百万 Token 的输入、缓存和输出单价。费用曲线按调用时的费率估算；用量或费率缺失的记录标为未知，金额汇总只计已知部分。</p>

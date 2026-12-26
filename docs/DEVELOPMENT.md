@@ -90,6 +90,8 @@ Windows 包验收会运行 `desktop/team-switcher-smoke.cjs`、`desktop/canvas-u
 
 HTTPS 绑定默认通过 Electron 会话的 `resolveProxy` 查询系统代理。仅采用系统首选路径，解析失败或代理不可用时提示用户，避免自动绕过代理。手动代理地址只接受带端口且不含凭据的端点。网络进程通过临时 `http.proxy` 配置使用所选代理，所有 Git 拉取、按需读取与推送使用同一路径。代理相关用例见 `tests/team-proxy.test.cjs`、`tests/team-git.test.cjs` 和 `tests/team-sync.test.cjs`。
 
+在已有分支上使用 `fetch --filter=blob:none` 时，临时仓库可能没有未改动附件的内容。增量推送从审阅过的树开始，新增内容先经 `hash-object -w` 写入，再用 `write-tree --missing-ok` 保留未改动的对象引用。首次推送和本机裸库仍使用普通 `write-tree`。HTTPS 会话内，本地命令禁用按需拉取及传输协议，只有明确的网络命令获得代理与凭据。回归测试将 HTTPS 地址重写到临时文件仓库，验证未下载旧附件也能更新清单、添加新附件并保留原件。
+
 HTTPS 测试连接使用 `ls-remote` 和临时空提交的 `push --dry-run`，无需传输团队文件。同步时仅在存在待上传内容时才预检写权限。推送后重新读取分支头，只有精确匹配本次提交才确认成功，不自动重复上传。应用只接收脱敏文案和带方案 ID 的阶段进度。打包验收使用临时裸库分支锁复现写入失败，并验证失败记录和重试。
 
 HTTPS 同步在临时裸仓库中读取目标分支的最新提交，服务器支持时按需下载文件内容。令牌仅借助 Git 网络进程环境传递，禁用交互式认证、用户凭据助手、钩子、地址重定向与全局 Git 配置。支持标准 SHA-1 Git 仓库。本地路径只接受标准裸仓库，直接使用 Git 对象库和带预期旧值的 `update-ref`。
