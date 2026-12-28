@@ -125,7 +125,7 @@ async function settings(host){
     field(label,'<input type="number" min="0" step="any" placeholder="未设置" id="rate-'+key+'" value="'+h(s.rates?.[key])+'">')).join('');
   host.innerHTML='<div class="api-main"><section><h2>服务连接</h2>'+field('API Base URL','<input id="api-base" type="url" spellcheck="false" value="'+h(s.base)+'">')+
     field('API Key','<input id="api-key" type="password" autocomplete="new-password">')+
-    '<div class="api-secret"><small>密钥由本机 Windows 账户加密保存。</small><button type="button" data-api-action="forget">清除已存密钥</button></div></section>'+
+    '<div class="api-secret"><small>密钥由当前设备的系统密钥服务加密保存。</small><button type="button" data-api-action="forget">清除已存密钥</button></div></section>'+
     '<section><h2>模型</h2><div class="api-model-row">'+field('使用模型','<select id="api-model"></select>')+
     '<button type="button" id="api-refresh">刷新列表</button></div><div id="api-manual" hidden>'+field('模型 ID','<input id="api-model-id" maxlength="160" placeholder="输入服务商提供的模型 ID">')+
     '</div><p class="model-hint" id="model-hint" role="status"></p></section></div>'+

@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {plannerPrompt,readPlan}=require('./member-plan.cjs');
 const {parseRates}=require('./usage.cjs');
+const {requireCredentialStore}=require('./credential-store.cjs');
 const defaults={base:'https://api.deepseek.com',model:'deepseek-flash'};
 function serviceBase(value){
   let url;
@@ -45,7 +46,7 @@ function settingsFile(file,vault){
       let secret=old.secret;
       if(clear)secret='';
       else if(key){
-        if(!vault.isEncryptionAvailable())throw Error('当前 Windows 用户的凭据加密服务不可用。');
+        requireCredentialStore(vault);
         secret=vault.encryptString(key.trim()).toString('base64');
       }else if(base!==old.base&&secret)throw Error('切换 API 地址时请重新输入对应密钥，或先清除旧密钥。');
       const next={base,model,secret,rates:parseRates(rates)};fs.mkdirSync(path.dirname(file),{recursive:true});

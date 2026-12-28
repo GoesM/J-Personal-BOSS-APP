@@ -2,6 +2,16 @@
 
 [返回首页](../README.md) · [开发与仓库管理](../docs/DEVELOPMENT.md) · [更新记录](../docs/CHANGELOG.md)
 
+## 1.4.4 · Windows x64、Linux x64、Android
+
+三个平台同一版本发布。请在 [GitHub Releases](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest) 中下载对应设备的附件。可用同页的 `SHA256SUMS.txt` 核对下载内容。
+
+- Windows 解压 ZIP 后运行 `小老板APP.exe`，继续使用原数据目录。
+- Linux x64 解压 tar.gz 后运行 `./j-personal-boss-app`，可用 `./install-launcher.sh` 注册应用菜单。升级到新目录后再次运行该脚本。
+- Android 11 及以上安装签名 APK。可在导航底部的「数据目录」导出备份或导入独立副本。更新时覆盖安装。卸载前请先备份。
+
+跨端使用同一私有 HTTPS 仓库和分支，按原有流程审阅差异并确认推送。请在每台设备上分别设置密钥和令牌。Android 的单次传输上限为 128 MiB，大型仓库建议通过桌面端操作。
+
 ## 1.4.3 · Windows x64
 
 修复使用代理时连接测试通过、正式同步却可能因证书或认证错误而停止的问题。打包时直接沿用远端未改动附件的引用。

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小老板APP · v1.4.3 用户指南</title>
+<title>小老板APP · v1.4.4 用户指南</title>
 <style>
 :root{color-scheme:light;font:16px/1.75 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#302d40;background:#f7f6fa}
 *{box-sizing:border-box}body{max-width:56rem;margin:0 auto;padding:2rem clamp(1rem,4vw,3rem) 4rem;background:white}
@@ -17,7 +17,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 </style>
 </head>
 <body>
-<header><small>Windows x64 · v1.4.3</small><h1>小老板APP 用户指南</h1>
+<header><small>Windows · Linux · Android · v1.4.4</small><h1>小老板APP 用户指南</h1>
 <p>用项目画布跟踪交付，用团队技能树记录能力传承，再从成员工作台查看一个人的分工和成果。</p></header>
 <nav aria-label="目录"><ul>
 <li><a href="#start">首次使用与团队切换</a></li><li><a href="#people">建立成员档案</a></li>
@@ -31,7 +31,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 <section id="start"><h2>首次使用与团队切换</h2>
 <p>小老板APP（J人-老板APP）由 GoesM 开发，面向课题组、校园社团等小团队。初次打开时可先点「产品与帮助」，用“校园观星夜”的例子了解分工和交接。两个演示只改变示例，不会写入团队资料。</p>
 <p>进入团队后，在左下方点「产品与帮助」或问号图标。按 <kbd>F1</kbd> 可直接查看当前模块的说明。帮助页内按 <kbd>Ctrl+F</kbd> 查找关键词，用方向键选择、回车打开。按 <kbd>Esc</kbd> 清空搜索或返回原页面。</p>
-<ol><li>完整解压 Windows ZIP，打开 <code>小老板APP.exe</code>。为团队资料选择一个长期使用的文件夹，例如“文档”下的“团队数据”。程序和数据分别存放，今后升级时更方便。</li>
+<ol><li>Windows 解压 ZIP，打开 <code>小老板APP.exe</code>。Linux x64 解压 tar.gz 后启动 <code>./j-personal-boss-app</code>。桌面端首次打开时选择数据目录。Android 11 及以上安装 APK 后即可创建团队。</li>
 <li>在「团队管理」新建团队。以后每次启动应用，都会进入当前团队的「团队档案馆」首页。侧栏「当前团队」决定你看到的成员、项目、技能和用量记录。新团队可以有自己的一套成员信息栏目。</li>
 <li>点左上角的团队名展开其他团队，点一个名称即可切换。团队达到 5 个时可输入关键词筛选。用 ↑ ↓ 选择、回车切换，按 Esc 或点列表外收起。拖动侧栏右边缘可调整宽度，双击该边缘恢复默认宽度。</li>
 <li>第一次试用时，可先添加一位成员，再新建项目“年度报告”，建立“收集材料”和“审阅初稿”两张任务卡。将前者连向后者，便可观察前一项完成后，后一项如何变为可安排。</li></ol>
@@ -145,13 +145,14 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 <h3>连接模型服务</h3><p>在「智能体 → API 设置」中填入服务商提供的 HTTPS Base URL 和 API Key。应用读取这把密钥可见的模型，选择后点「保存并测试」，验证模型能否完成所需的 JSON 输出。列表可以刷新；兼容服务未提供列表时，可在下拉框选择手动填写模型 ID。切换服务地址时需输入对应密钥。</p>
 <h3>把材料整理成档案</h3><ol><li>点「从材料整理」，粘贴文本或读取 TXT、MD、CSV、TSV、DOCX、XLSX。也可直接附上图片或扫描件交给支持相应输入的模型。</li><li>在处理要求中说明想怎样入库，例如“学号单独建栏，保留前导零；未给手机号的留空”。勾选是否允许建议新栏目。</li><li>生成方案后，核对每个值的来源、新栏建议和待确认项。对每行选择新增、更新对应成员或跳过，也可直接改值。检查完再确认写入。</li></ol>
 <h3>用现有档案填一张表</h3><p>点「按模板填表」，选择含普通表格的 DOCX、XLSX 或 UTF-8 CSV、TSV，选定表格或工作表、表头行和成员。把模板列对应到档案栏目，需要时让智能体按要求匹配，例如“单位统一填实验室，邮箱留空时填待补充”。核对预览，另存填好的副本。准备模板时，让每列只有一个含义，数据区使用普通、未合并的单元格。</p>
-<aside>材料整理会将提交的材料、处理要求和团队栏目名称发送给所选模型服务。模板智能匹配发送表头、栏目和处理要求，成员档案值在本机填入表格。密钥由当前 Windows 账户加密保存在本机。</aside></section>
+<aside>材料整理会将提交的材料、处理要求和团队栏目名称发送给所选模型服务。模板智能匹配发送表头、栏目和处理要求，成员档案值在本机填入表格。密钥由本机系统密钥服务保护。Linux 请先启用并解锁 GNOME 密钥环或 KWallet。</aside></section>
+<section><h2>选择设备与迁移数据</h2><p>Windows 和 Linux 使用相同的桌面数据目录。Linux 解压后运行 <code>./j-personal-boss-app</code>。Android 安装签名 APK 后可离线创建团队，通过左上角导航切换模块。手机数据保存在应用专用目录，在「数据目录」可导出数据库备份，或将其他设备的数据库导入为单独副本。备份含所有团队和原件，请妥善保管。导入前退出源设备的应用，确保数据库写入已完成。工作副本及访问令牌不随数据库迁移。</p><p>桌面同步使用系统 Git，手机内置 HTTPS Git 客户端。跨设备请使用同一私有仓库和分支，先审阅再确认。桌面可在文件管理器维护文档副本，手机可导出原件、编辑文本或替换文件。升级 Android 时直接覆盖安装，卸载会清除应用专用数据。</p></section>
 <section id="sync"><h2>远程同步与冲突处理</h2>
 <p>需要在多台电脑上维护同一团队时，在左侧栏选好「当前团队」，再点底部的「远程同步」。每次同步由你发起，平时仍可在本地工作。</p>
 <aside><strong>请先核对仓库读者。</strong> 当前团队的成员信息（包括隐藏列）、头像、技能树、技能文档原件、项目、任务、团队履历、照片和附件原件会进入 Git 历史。建议为团队建立专用私有仓库。能读取仓库的人也能查看历史版本。删除现有条目或解除绑定都不会清除历史。其他团队、智能体用量、模型密钥和仓库令牌不随资料上传。</aside>
 <h3>首次绑定</h3>
 <ol>
-<li>安装系统 Git，确保应用可调用 <code>git</code>。在仓库服务上准备一个有读写权限的仓库。使用本地功能无需安装 Git。</li>
+<li>Windows 和 Linux 安装系统 Git，确保应用可调用 <code>git</code>。Android 内置 HTTPS Git 客户端。在仓库服务上准备一个有读写权限的仓库。使用本地功能无需安装 Git。</li>
 <li>填写仓库的 HTTPS 克隆地址，例如 <code>https://git.example.org/team/archive.git</code>。将用户名和访问令牌分别填入凭据栏。地址里不要带令牌、参数或片段。这里也可以填写本机标准 Git 裸仓库的绝对路径，无需令牌。</li>
 <li>选择「同步分支」，默认是 <code>boss-team</code>。同一团队的多台电脑填写同一地址和分支。不同团队请分开绑定。点「保存绑定」后，资料仍留在本地。</li>
 <li>点「与远程仓库同步」。先查看即将接收和推送的改动。如果选错仓库或团队，可在确认前点「取消同步」。</li>
@@ -191,7 +192,7 @@ kbd,code{font-family:Consolas,"Microsoft YaHei",monospace;background:#f1eff5;bor
 <h3 id="updates">检查更新与升级</h3>
 <p>小老板APP 在启动时检查 GitHub 上的最新正式版，持续运行时每天检查一次。只有发现更高版本才会弹出提醒。后台检查失败时不会打断操作。检查更新无需绑定团队仓库，不使用团队访问令牌，也不上传团队资料。</p>
 <p>想立即检查，可点击侧栏应用名旁的版本号。尚未选择数据目录时，也可点击目录选择页上的版本号。若手动检查失败，恢复网络连接后点「重新检查」。</p>
-<ul><li>点「查看新版」，浏览器会打开小老板APP 对应版本的 GitHub 发布页。请自行下载 Windows x64 ZIP，应用不会自动下载或安装。</li>
+<ul><li>点「查看新版」，浏览器会打开小老板APP 对应版本的 GitHub 发布页。请下载与设备对应的 Windows ZIP、Linux tar.gz 或 Android APK，应用不会自动下载或安装。</li>
 <li>点「稍后提醒」，接下来 24 小时内同一版本不再自动弹出提醒。版本号旁的角标会保留，随时可以手动检查。期间若发现更高版本，仍会提醒。</li></ul>
 <p>关闭旧版，完整解压新版，启动后用「数据目录」打开原来的数据文件夹。从原「J人团队 Leader」升级时也可以沿用原数据目录和已有模型配置。</p>
 <h3>备份与换机</h3>

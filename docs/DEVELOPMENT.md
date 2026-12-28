@@ -105,11 +105,24 @@ HTTPS 同步在临时裸仓库中读取目标分支的最新提交，服务器�
 - 涉及任务拆分、人员分配或进度统计时，验证同一项分工在任务链和人员视图中一致。验收与示例使用虚构数据。
 - 远端源码仓库启用后，运行产生的人员档案、任务、导出、备份和凭据仍放在源码仓库外。
 
-## 版本发布
+## 三端同步构建与发布
 
-形成可用版本后，更新 [更新记录](CHANGELOG.md) 和 [发布说明](../release/README.md)，完成测试并验证交付包，再为对应提交打版本标签。如启用 GitHub 发行，安装包通过 GitHub Release 分发。本地输出放在 `release/`，由 Git 忽略。
+同一版使用一个源码提交、一个标签和一个 GitHub Release。构建在本机完成，手机和桌面端共享 SQLite 数据结构及 Git 分支格式。仓库只跟踪源码、签名证书的公开摘要和说明。
 
-Windows 打包依次执行临时发行包冒烟测试、归档、更新发行目录与已有桌面快捷方式、保留最近两个版本。若旧版解压目录中含额外文件，清理脚本会报告路径并停止，以便迁出数据后重跑 `scripts/retain-releases.ps1 -Version <最新版号>`。
+### 准备构建机
+
+- Windows x64 主机安装 Node.js 24、Git、PowerShell，运行 `npm ci`。Windows 默认取本地 Electron 44.4.1 的 dist，可设置 `BOSS_ELECTRON_WIN_DIST` 指向同版本运行时。
+- Linux x64 使用 WSL Ubuntu 24.04 或在 Linux 本机执行单端命令。支持 `BOSS_WSL_DISTRO` 和 `BOSS_ELECTRON_LINUX_ZIP`。运行时按 Electron 提供的校验值核对。测试使用 Python 3.12、Git、DBus、GNOME Keyring、X11 或 Xvfb。Ubuntu 24.04 缺少密钥环时，验收脚本可从系统软件源下载到临时目录使用，不修改系统安装。正常使用时请解锁 GNOME Keyring 或 KWallet。
+- Android 使用 JDK 17+、SDK Platform 36 或 36.1、Build Tools 36.1.0。设置 `JAVA_HOME`、`ANDROID_SDK_ROOT`。签名材料固定在用户目录 `~/.j-personal-boss-app/android/`，可通过 `JBOSS_ANDROID_KEY_HOME` 指向原签名目录。将整套材料单独安全备份，不能提交。签名丢失时须恢复原件。应用 ID 为 `cn.goesm.jboss`，versionCode 按主版本 × 1000000 + 次版本 × 1000 + 补丁号生成。
+- Android 页面只加载随包资产。`android/app.cjs` 将宿主接口交给共享服务，`android/runtime.cjs` 适配原生 SQLite、文件、密钥和网络。`android/git.cjs` 用内置 Git 客户端收发团队清单及附件，保持提交前分支核对和冲突审阅。单次请求及响应上限均为 128 MiB，支持 HTTP 和 SOCKS5 代理。APK 不包含 Node、系统 Git、签名私钥或团队库。
+
+### 每次更新的顺序
+
+1. 同步版本号、用户指南、[更新记录](CHANGELOG.md) 和 [发布说明](../release/README.md)。更新记录第一节用 `## X.Y.Z · 标题`，其正文将作为公开发行说明。
+2. 在专用 Android 模拟器上安装 `node scripts/package-android.cjs --test` 生成的测试 APK。验证建队、触控、附件、备份导出、桌面读取后回传导入、切换团队、重启和覆盖更新。测试包启用 WebView 调试，不能用于发布。
+3. 运行 `npm run package:all`。该命令执行回归测试，签名 APK，从 Windows 和 Linux 桌面成品运行隔离验收。已有同版包会核对版本与内容后复用。`npm run package:win`、`npm run package:linux`、`npm run package:android` 只用于单端排障。三端全部就绪后刷新 Windows 快捷方式与 SHA256SUMS.txt，按平台保留两版。Linux 和 Android 只清理有本地验收记录且内容未变的旧包。
+4. 运行 `npm run release:verify`。核对 Windows 解压内容及 ZIP、Linux 文件和权限、Android 版本、源码摘要、正式签名与非调试标记，以及三份 SHA-256。遇到不匹配请检查本地变动，避免覆盖已有正式包。
+5. 按 [维护约定](../AGENTS.md) 获得用户一次确认后，提交并将 main 推送到源码仓库，再执行 `npm run release:publish`。它先校验本地与 GitHub 提交，上传至同版本草稿，四份附件全部匹配后才转为最新正式版。失败后保留可核验的进度。不要修改团队仓库或复用成员凭据。
 
 ## 多层目录
 

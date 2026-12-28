@@ -2,9 +2,9 @@
 
 **谁会做？进度卡在哪儿？下一届从哪里接手？**
 
-小老板APP 是 [GoesM](https://github.com/GoesM) 开发的「J 人」系列 Windows 应用，面向课题组、校园社团和小型项目团队的负责人。用技能树找人，用任务链跟进分工，用团队档案馆留下经验和成果。
+小老板APP 是 [GoesM](https://github.com/GoesM) 开发的「J 人」系列应用，支持 Windows、Linux 和 Android，面向课题组、校园社团和小型项目团队的负责人。用技能树找人，用任务链跟进分工，用团队档案馆留下经验和成果。
 
-[**下载 Windows x64**](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest)　·　[图文介绍](docs/产品介绍.md)　·　[上手步骤](#开始使用)　·　[更新记录](docs/CHANGELOG.md)
+[**下载 Windows / Linux / Android**](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest)　·　[图文介绍](docs/产品介绍.md)　·　[上手步骤](#开始使用)　·　[更新记录](docs/CHANGELOG.md)
 
 **本地存储 · 多团队切换 · 可选智能体 · 可选 Git 同步**
 
@@ -37,18 +37,28 @@
 
 ## 开始使用
 
-1. 下载 [最新正式版](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest) 的 Windows ZIP，完整解压，运行 `小老板APP.exe`。
+在 [最新正式版](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest) 的 Assets 中，按设备选择同一版本的安装包。
+
+| 设备 | 文件名后缀 | 首次使用 |
+| --- | --- | --- |
+| Windows x64 | `-win-x64.zip` | 完整解压后运行 `小老板APP.exe` |
+| Linux x64 | `-linux-x64.tar.gz` | 用 `tar -xzf` 解压并进入目录，运行 `./j-personal-boss-app`。可选运行 `./install-launcher.sh` 添加应用菜单入口 |
+| Android 11 及以上 | `-android.apk` | 安装 APK，保持 Android System WebView 为近期版本。更新时直接覆盖安装 |
+
+1. Windows 和 Linux 首次打开时选择长期使用的数据目录。Android 使用应用专用目录，点左上角菜单即可切换模块。
 2. 点「产品与帮助」体验两个交互示例，或直接选择本地数据目录、新建团队。日常使用无需 API Key 或 Git 仓库。
 3. 在「成员信息管理」点「＋ 行」添加第一位成员。再到「团队技能树」添加技能，或到「项目」新建任务链。
 
-**随时按 F1** 查看当前模块的用法。在帮助页可搜索关键词、打开随包附带的「用户指南.html」。[预览帮助首页](docs/images/help-intro.png)
+手机上可双指缩放画布，长按卡片多选、复制或剪切，长按目标处粘贴。点「数据目录 → 导出备份」可将全部团队和原件保存为 SQLite 文件。通过「管理数据目录」导入会新建副本。请先备份再卸载。
+
+桌面端**随时按 F1** 查看当前模块的用法。在帮助页可搜索关键词、打开随包附带的「用户指南.html」。[预览帮助首页](docs/images/help-intro.png)
 
 作者 GoesM 是 INFJ。点击应用左上角的图标，可以选一个自己喜欢的 MBTI 形象。[素材来源](src/team-icons/NOTICE.md)
 
 ## 数据与可选服务
 
 - **备份与迁移**　先退出应用，再复制整个数据目录。程序和团队数据请分开存放。首次从旧版升级，请查看[发行说明](release/README.md)。
-- **远程同步**　安装 Git 后，可为每个团队绑定专用私有仓库。先拉取、审阅并处理冲突，再确认推送。隐藏列、文档和档案原件也会进入 Git 历史，请勿把团队数据放进本公开源码仓库。
+- **远程同步**　桌面端安装 Git，手机端已内置 HTTPS Git 客户端。可为每个团队绑定专用私有仓库。先拉取、审阅并处理冲突，再确认推送。隐藏列、文档和档案原件也会进入 Git 历史，请勿把团队数据放进本公开源码仓库。
 - **智能体**　在「智能体 → API 设置」连接自己的模型服务。以 DeepSeek 为例，可查看[首次调用指南](https://api-docs.deepseek.com/zh-cn/)、[申请 API Key](https://platform.deepseek.com/api_keys)及[模型与计费](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)。使用前请确认相关资料允许发送给所选服务。
 
 <details>
@@ -67,7 +77,7 @@
 
 ### 连接与同步
 
-团队资料默认保存在本地。需要跨设备交换改动时，先安装系统 Git，在左侧栏底部打开「远程同步」。为当前团队填写专用私有仓库的 HTTPS 克隆地址、同步分支（默认 `boss-team`）、用户名和有仓库读写权限的访问令牌。也可使用本机标准 Git 裸仓库的绝对路径。
+团队资料默认保存在本地。需要跨设备交换改动时，在导航底部打开「远程同步」。为当前团队填写专用私有仓库的 HTTPS 克隆地址、同步分支（默认 `boss-team`）、用户名和有仓库读写权限的访问令牌。Windows 和 Linux 需自行安装 Git，也可使用本机标准 Git 裸仓库的绝对路径。手机支持 HTTPS 仓库，按分支最近一次提交下载对应文件。单次 Git 请求或响应上限 128 MiB，较大的仓库请通过桌面端同步。
 
 HTTPS 仓库默认跟随系统代理。需要指定代理时，在「编辑绑定」选择「手动代理」，按本机代理软件的实际端口填写地址。点「测试连接」可在保存前检查访问路径、仓库读取权限和分支状态，并预检推送权限。
 
@@ -77,7 +87,7 @@ HTTPS 仓库默认跟随系统代理。需要指定代理时，在「编辑绑�
 
 ### 智能体设置与用量
 
-在「API 设置」中填写 HTTPS Base URL 和密钥，选择自动读取到的模型，点「保存并测试」。未开放列表的服务可手动填写模型 ID。凭据由本机 Windows 用户账户加密保存。图片和原生文件输入需要服务支持。
+在「API 设置」中填写 HTTPS Base URL 和密钥，选择自动读取到的模型，点「保存并测试」。未开放列表的服务可手动填写模型 ID。凭据由系统密钥服务保护。Linux 需要启用并解锁 GNOME 密钥环或 KWallet。图片和原生文件输入需要服务支持。
 
 「智能体用量」可查看最近 24 小时、7 天或 30 天的 Token、调用次数和估算费用。实际费用以服务商账单为准。
 

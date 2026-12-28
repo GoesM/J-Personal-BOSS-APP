@@ -3,6 +3,26 @@ const path=require('node:path'),fs=require('node:fs');
 const {randomUUID}=require('node:crypto');
 const directory=path.join(__dirname,'../src/team-icons');
 const types=fs.readdirSync(directory).filter(f=>/^[EI][NS][FT][JP]\.ico$/.test(f)).map(f=>f.slice(0,4)).sort();
+function syncLinuxIcon(id){
+  if(process.platform!=='linux')return;
+  // Only refresh an opt-in launcher installed for this exact executable.
+  const home=process.env.XDG_DATA_HOME||path.join(require('node:os').homedir(),'.local','share');
+  const file=path.join(home,'applications','j-personal-boss-app.desktop');
+  const temp=file+'.'+randomUUID()+'.tmp';
+  try{
+    if(!fs.lstatSync(file,{throwIfNoEntry:false})?.isFile())return;
+    const old=fs.readFileSync(file,'utf8'),lines=old.split('\n');
+    if(!lines.includes('X-J-Personal-Boss=true')||!lines.includes('Exec="'+process.execPath+'"'))return;
+    const value=old.replace(/^Icon=.*$/m,()=>'Icon='+path.join(directory,id+'.png'));
+    if(value===old)return;
+    fs.writeFileSync(temp,value,{flag:'wx',mode:0o644});
+    fs.renameSync(temp,file);
+  }catch{
+    // A read-only menu must not block startup or lose the saved preference.
+    console.warn('未能更新应用菜单图标。');
+    try{fs.rmSync(temp,{force:true})}catch{}
+  }
+}
 function appearance(profile){
   const settings=path.join(profile,'appearance.json');
   function read(){
@@ -14,7 +34,9 @@ function appearance(profile){
     fs.mkdirSync(profile,{recursive:true});
     const temp=settings+'.'+randomUUID()+'.tmp';
     try{fs.writeFileSync(temp,JSON.stringify({id}));fs.renameSync(temp,settings)}finally{fs.rmSync(temp,{force:true})}
+    syncLinuxIcon(id);
   }
+  syncLinuxIcon(read());
   return {read,save};
 }
 function syncIcons(shell,{desktops,release,exe,profile},id){

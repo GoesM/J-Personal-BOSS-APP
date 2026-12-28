@@ -1,0 +1,265 @@
+/* Loaded only by the Android shell. The desktop navigation is the drawer, so
+   selection, team switching and directory state stay with the shared model. */
+html.mobile{--page-gutter:12px;--side-width:224px;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+.mobile body{margin:0;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+.mobile button,.mobile summary{touch-action:manipulation;user-select:none}
+.mobile button:active:not(:disabled){filter:brightness(.93)}
+.mobile .m-pressed{background-color:#9279da30}
+.mobile .canvas-menu,.mobile .canvas-menu.dir-menu{z-index:80;max-height:75dvh;overflow:auto;overscroll-behavior:contain}
+.mobile .canvas-menu button,.mobile #column-menu button,.mobile #ar-context button{padding:10px 12px;min-height:41px}
+.mobile .canvas-menu .m-card-tools{border-top:1px solid var(--line);padding-top:5px;display:flex;gap:3px}
+.mobile .m-card-tools button{padding-inline:8px;flex:1;white-space:nowrap;text-align:center}
+.mobile .m-selection{
+  display:flex;align-items:center;gap:6px;position:fixed;bottom:12px;left:50%;transform:translateX(-50%);
+  z-index:44;max-width:96%;padding:6px 8px;border-radius:16px;border:1px solid #d8cfef;
+  background:#faf8ff;box-shadow:0 6px 20px #2a21482b;white-space:nowrap
+}
+.mobile .m-selection output{font-size:13px;font-weight:600;color:#483996;padding-inline:8px}
+.mobile .m-selection button{min-height:40px;padding:7px 10px}
+.mobile #msg{z-index:90;width:max-content;max-width:90%;bottom:72px;overflow-wrap:anywhere;pointer-events:none}
+.mobile body:has(.m-selection) :is(.canvas-hint,#skill-inspector-resume,#agent-dock-reopen){visibility:hidden}
+.mobile :is(.skill-surface,.tc-surface,.atlas-port,.directory-port){touch-action:none;user-select:none}
+.mobile .frame-control{width:32px;height:34px}
+.mobile .tc-node>.tc-port{width:30px;height:30px;right:-15px}
+.mobile .tc-port i{width:12px;height:12px}
+.mobile :is(.tc-resize,.skill-resize,.directory-resize){width:30px;height:30px}
+.mobile .canvas-hint{font-size:11px;max-width:calc(100% - 24px)}
+.mobile .agent-dock-head button,.mobile .sd-tabs button,.mobile .sd-section .sd-line button{min-height:36px}
+.mobile .m-scrim,.mobile .m-browse{display:none}
+.mobile .side-grip{touch-action:none}
+@media(min-width:960px){
+  .mobile #app .shell .page-heading>.m-menu{display:none}
+}
+.mobile .side .brand{display:flex}
+.mobile .side .dir-line .dir-toggle{width:27px;flex-basis:27px;height:34px;margin:1px 0}
+.mobile .side .dir-spacer{width:27px;flex-basis:27px}
+.mobile .side .sidebar-action,.mobile .side h2 .dir-toggle{width:35px;height:37px}
+.mobile .side .nav-group h2,.mobile .side .nav-item{min-height:38px}
+.mobile .side .dir-line .nav-item{padding-block:10px}
+.mobile .team-row{flex-wrap:wrap;overflow-wrap:anywhere}
+.mobile .grid-toolbar button,.mobile .grid-actions button,.mobile .grid-foot button{min-height:36px}
+.mobile .roster-row,.mobile .picker-options label{min-height:38px}
+.mobile #editor footer{flex-wrap:wrap}
+.mobile #editor :where(input,select,textarea){min-width:0;max-width:100%}
+.mobile #editor button:not(.jump){min-height:36px}
+.mobile :is(.ar-tree,.ar-row,.member-grid th,.dir-line) [draggable],
+.mobile :is(.ar-tree-node,.ar-row,.dir-line)[draggable]{-webkit-user-drag:none}
+.mobile :is(.ar-tree,.ar-row,.member-grid th,.dir-line,.canvas-workspace){-webkit-touch-callout:none}
+
+@media(max-width:959px){
+  .mobile body.agent-dock-open{display:block}
+  .mobile body.agent-dock-open #app{container:none}
+  .mobile #app .shell,.mobile body.agent-dock-open #app .shell{
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+    min-height:0;height:100dvh;overflow:hidden
+  }
+  .mobile .shell>main{grid-column:1;grid-row:1;min-width:0;min-height:0}
+  .mobile .shell>.workspace:not(.team-sync-workspace,.ar-workspace){overflow:auto;overscroll-behavior:contain}
+  .mobile #app .side-grip,.mobile #agent-dock-grip{display:none}
+  .mobile #app .side{
+    position:fixed;inset:0 auto 0 0;z-index:52;width:min(328px,86vw);height:100dvh;max-height:none;
+    padding:12px 13px;visibility:hidden;transform:translateX(-100%);box-shadow:4px 0 30px #12102c30;
+    border-radius:0 18px 18px 0;overscroll-behavior:contain
+  }
+  .mobile .m-drawer #app .side{transform:none;visibility:visible}
+  .mobile .m-drawer .m-scrim{
+    display:block;position:fixed;inset:0;z-index:51;border:none;border-radius:0;background:#15133761
+  }
+  .mobile .side .module-nav{flex:1;gap:12px}
+  .mobile .side .nav-group h2{font-size:15px}
+  .mobile .side .nav-children .nav-item,.mobile .side .side-bottom .nav-item,.mobile .side [data-help-open]{font-size:14px}
+  .mobile .side .side-bottom{justify-content:space-between;align-items:center}
+  .mobile .side .side-bottom button{min-height:40px}
+  .mobile .side .nav-ddl,.mobile .side .nav-progress{font-size:12px}
+  .mobile .side .team-choices button{min-height:42px}
+  .mobile .m-menu{
+    display:grid;place-items:center;grid-column:1;grid-row:1;align-self:center;
+    width:40px;height:40px;color:#453b90;border:1px solid #dcd4f2;background:#ffffffb8;
+    border-radius:13px;padding:0;box-shadow:0 2px 4px #493b8f0a
+  }
+  .mobile .m-menu svg{width:21px;height:21px}
+  .mobile #app .shell .page-heading{
+    display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;
+    padding:10px 12px;gap:8px 10px
+  }
+  .mobile .shell .page-heading-copy{grid-column:2/-1;grid-row:1;padding:0;min-width:0}
+  .mobile .shell .page-heading-copy::before{display:none}
+  .mobile #app .shell .page-heading h1{font-size:21px;line-height:1.3;-webkit-line-clamp:1}
+  .mobile .shell .page-heading p{margin-top:2px;font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .mobile .shell .page-actions{grid-column:1/-1;grid-row:2;gap:6px}
+  .mobile .workspace:not(.team-sync-workspace) .page-heading:has(.page-actions) .page-heading-copy{grid-column:2}
+  .mobile .workspace:not(.team-sync-workspace) .page-actions{grid-column:3;grid-row:1}
+  .mobile .page-actions button{font-size:13px;min-height:36px;padding:6px 9px}
+  .mobile .project-title-line{display:block}
+  .mobile .project-progress{gap:3px 8px;font-size:11px;margin-top:4px}
+  .mobile .project-progress-label{display:none}
+  .mobile .project-progress-track{height:6px}
+  .mobile .shell .canvas-workspace .page-actions:not(:has(.canvas-search)){
+    display:flex;flex-wrap:nowrap;overflow:auto;scrollbar-width:none;justify-content:flex-start
+  }
+  .mobile .canvas-workspace .page-actions:not(:has(.canvas-search))>*{flex:none;white-space:nowrap}
+  .mobile .shell .canvas-workspace .page-actions.m-summary{
+    position:relative;overflow:visible;justify-content:space-between;gap:4px
+  }
+  .mobile .page-actions.m-summary .canvas-more-toggle{display:inline-flex}
+  .mobile .page-actions.m-summary .canvas-more-toggle[aria-expanded=false]+#canvas-more-tools{display:none}
+  .mobile .page-actions.m-summary .canvas-more-toggle[aria-expanded=true]+#canvas-more-tools{
+    right:0;display:grid;gap:5px;width:min(100%,194px);padding:8px;max-height:57dvh
+  }
+  .mobile #canvas-more-tools>.scale-tools{display:flex;justify-content:space-between}
+  .mobile #canvas-more-tools>.scale-tools button{width:auto;min-width:44px;text-align:center}
+  .mobile #canvas-more-tools>.scale-tools output{text-align:center}
+  .mobile .canvas-workspace .page-actions:not(:has(.canvas-search)) .primary{order:-1}
+  .mobile .canvas-workspace .page-actions :is([data-act=plain-projects],[data-act=plain-skills]){order:-2}
+  .mobile .canvas-workspace .page-actions:has(.canvas-search){flex-wrap:nowrap;min-width:0;position:relative}
+  .mobile .canvas-workspace .canvas-search{flex:1;min-width:0}
+  .mobile .canvas-workspace .canvas-search :is(input,#skill-search){width:100%;min-width:0;min-height:36px;font-size:14px}
+  .mobile .page-actions .canvas-results:not([hidden]){width:100%;max-height:45dvh}
+  .mobile .canvas-workspace .page-actions:has(.canvas-search) button{flex:none;white-space:nowrap}
+  .mobile .canvas-workspace .page-actions .canvas-results button{white-space:normal}
+  .mobile .canvas-workspace .scale-tools button{min-width:32px}
+  .mobile .canvas-workspace .page-actions [data-act=skill-fit]{display:none}
+  .mobile .canvas-workspace :is(.dir-trail,.tc-path,.skill-path){flex-wrap:nowrap;gap:4px;min-width:0;overflow:auto;scrollbar-width:none}
+  .mobile .canvas-workspace :is(.dir-trail,.tc-path,.skill-path) button{flex:none;min-height:32px;white-space:nowrap}
+  .mobile .canvas-workspace :is(.focus-info,.tc-focus-info,.task-conflicts){max-height:min(26dvh,190px)}
+  .mobile #agent-dock:not([hidden]){position:fixed;inset:0;z-index:45;border:0;height:100dvh;width:100%;min-width:0}
+  .mobile #agent-pane>.member-pane{padding:10px}
+  .mobile #agent-pane>.member-pane:has(.graph-chat){padding:0}
+  .mobile #agent-pane .chat-compose{margin:6px 9px 10px}
+  .mobile :is(#skill-inspector-resume,#agent-dock-reopen){bottom:9px;right:9px;padding:8px 12px}
+  .mobile #skill-inspector-resume{max-width:45vw;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+  .mobile body:has(#agent-dock-reopen:not([hidden])) #skill-inspector-resume{left:9px;right:auto}
+  .mobile body:has(:is(#agent-dock-reopen,#skill-inspector-resume):not([hidden])) .canvas-hint{bottom:52px}
+  .mobile #skill-inspector [data-sd=max]{display:none}
+  .mobile #editor.formbox{padding:16px;max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+  .mobile #editor.formbox .persona-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mobile .ar-tabs{padding:0 12px;justify-content:space-between;gap:12px}
+  .mobile .ar-tabs button{padding-block:10px;font-size:13px;white-space:nowrap}
+  .mobile .ar-tree-label{min-height:40px}
+  .mobile .ar-twisty,.mobile .ar-twisty-slot{flex:0 0 32px;height:38px}
+  .mobile .ar-row{min-height:51px}
+  .mobile .ar-more,.mobile [data-ar-close]{min-width:38px;min-height:38px}
+  .mobile .ar-section-head .ar-actions button{min-height:37px;font-size:13px;padding:5px 8px}
+  .mobile .ar-records .ar-section-head{padding:7px 12px}
+  .mobile .ar-records :is(.ar-row,.ar-col-head){grid-template-columns:minmax(0,1fr) 40px}
+  .mobile .ar-row :is(.ar-date,.ar-meta),.mobile .ar-col-head span:not(:first-child){display:none}
+  .mobile .am-photo-grid{grid-template-columns:repeat(auto-fill,minmax(min(140px,100%),1fr))}
+  .mobile .member-scroll:has(.member-grid){max-height:calc(100dvh - 280px);min-height:min(185px,55dvh)}
+  .mobile .member-grid .grid-value{min-width:0}
+  .mobile .member-grid .grid-value [data-cell=name]{width:5em;min-width:4em}
+  .mobile .member-grid .grid-value select[data-cell=gender]{width:4.6em}
+  .mobile .member-grid .grid-value select[data-cell=status]{min-width:5em;margin-inline:0}
+  .mobile .member-grid .grid-value .member-avatar{--member-avatar-size:24px;margin-left:0}
+  .mobile .members.member-grid :is(td,th):last-child{min-width:64px}
+  .mobile .members.member-grid .grid-actions button{min-width:0;white-space:nowrap;padding-inline:3px}
+  .mobile .grid-toolbar,.mobile .grid-foot,.mobile .column-entry{padding:8px 10px;gap:6px}
+  .mobile .grid-foot{font-size:12px}
+  .mobile .column-entry label{min-width:0;white-space:nowrap}
+  .mobile .column-entry label input{min-width:0}
+  .mobile .agent-bar{padding:12px;margin:10px;gap:8px}
+  .mobile .profile-page,.mobile .api-page{margin:12px;grid-template-columns:minmax(0,1fr)}
+  .mobile .profile-page footer,.mobile .field-list>div{flex-wrap:wrap}
+  .mobile .profile-page form{gap:6px;padding:14px}
+  .mobile .workspace>.sheet{margin:10px}
+  .mobile .manage{padding:12px}
+  .mobile .api-page .api-model-row{align-items:end}
+  .mobile .api-page .api-prices>div{min-width:0;gap:8px}
+  .mobile .api-page label,.mobile .api-page input{min-width:0}
+  .mobile #team-sync .page-actions:has(.ts-steps:empty){display:none}
+  .mobile .ts-steps{width:100%;justify-content:center}
+  .mobile .ts-body{padding-block:12px;gap:12px}
+  .mobile #team-sync .ts-repo .ts-repo-id{flex-basis:48%;min-width:0}
+  .mobile .ts-center{padding:16px 0}
+}
+
+@media(max-width:640px){
+  .mobile .canvas-workspace .page-actions>.scale-tools{display:none}
+  .mobile .canvas-workspace .page-actions:has(.canvas-search) button{padding-inline:7px}
+  .mobile .canvas-workspace .canvas-search :is(input,#skill-search){padding-inline:8px}
+  .mobile .canvas-workspace .page-actions .canvas-search~.canvas-more #canvas-more-tools{max-height:57dvh;max-width:100%}
+  .mobile .ar-records .ar-section-head h2{display:none}
+  .mobile .m-browse{display:flex;align-items:center;gap:4px;min-height:37px;padding:6px 9px;font-size:13px}
+  .mobile .m-browse[aria-expanded=true]{background:#eee9fd;color:#4d3ba0}
+  .mobile .ar-records .ar-explorer,.mobile .ar-records .ar-explorer:has(.ar-preview:not([hidden])){
+    display:flex;position:relative;flex-direction:column
+  }
+  .mobile .ar-explorer>.ar-tree{display:none}
+  .mobile .ar-explorer .ar-files-pane{flex:1}
+  .mobile .ar-explorer .ar-preview:not([hidden]),.mobile .ar-records.m-folders .ar-tree{
+    position:absolute;inset:0;z-index:3;background:white
+  }
+  .mobile .ar-records.m-folders .ar-tree{display:block;z-index:4}
+  .mobile .ar-location .ar-path{flex-wrap:nowrap;overflow:auto;scrollbar-width:none}
+  .mobile .ar-location .ar-path button{flex:none;min-height:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mobile .ar-location #ar-search{min-height:36px;width:min(42vw,170px)}
+  .mobile .am-panel,.mobile .am-hero,.mobile .am-home-wall,.mobile .am-profile-head{padding:14px}
+  .mobile .am-hero h2{font-size:21px}
+  .mobile .am-avatar{width:56px;height:56px}
+  .mobile .am-collections{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .mobile .am-collection-label{padding:9px;flex-wrap:wrap}
+  .mobile .am-collection-label strong{width:100%;text-align:left}
+  .mobile .am-wall-mosaic{--wall-height:clamp(96px,30vw,155px)}
+  .mobile .am-selection>div,.mobile .am-preview>header{flex-wrap:wrap}
+  .mobile .am-profile-head,.mobile .am-hero-inner{gap:12px}
+  .mobile .am-studio .am-studio-bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .mobile .am-studio .am-studio-bar label{min-width:0}
+  .mobile .am-studio :is(.am-library,.am-preview){padding:10px}
+  .mobile .agent-bar p{display:none}
+  .mobile .agent-bar .tools{gap:5px}
+  .mobile .agent-bar .tools button{padding:8px}
+  .mobile .profile-page form{grid-template-columns:minmax(0,1fr)}
+  .mobile .api-page .api-prices>div,.mobile .rate-grid{grid-template-columns:minmax(0,1fr)}
+  .mobile .usage-body{padding:12px}
+  .mobile .metric-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .mobile .metric-option{padding:8px 5px}
+  .mobile .metric-option strong{font-size:14px}
+  .mobile .work-period :is(input,select),.mobile .work-presets button{min-height:36px}
+  .mobile #product-help[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .mobile #product-help .ph-rail{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;padding:8px}
+  .mobile #product-help .ph-rail :is(kbd,h2,nav small){display:none}
+  .mobile #product-help .ph-search{margin:0}
+  .mobile #product-help .ph-rail nav{grid-column:1/-1;display:flex;gap:4px;overflow:auto;scrollbar-width:none}
+  .mobile #product-help .ph-rail nav button{width:auto;flex:none;min-height:38px;padding:5px 8px;font-size:13px}
+  .mobile #product-help .ph-rail footer{grid-column:1/-1;display:flex;border:0;padding:0;justify-content:flex-end}
+  .mobile #product-help footer button{justify-content:center;font-size:12px;padding:4px}
+  .mobile #product-help .ph-hero{background-size:48% auto,cover;padding:20px 16px 28px}
+  .mobile #product-help .ph-hero :is(p,h1){max-width:100%;width:auto}
+  .mobile #product-help .ph-stories{grid-template-columns:minmax(0,1fr)}
+  .mobile #product-help :is(.ph-sign,.ph-demo-heading){flex-wrap:wrap}
+  .mobile #product-help .ph-demo{padding:12px}
+  .mobile #product-help .ph-states span{padding:8px}
+}
+@media(max-height:490px) and (max-width:959px){
+  .mobile #app .side{overflow:auto}
+  .mobile #app .side .module-nav{flex:none;overflow:visible}
+  .mobile #app .shell .page-heading{padding:5px 8px;gap:4px 8px}
+  .mobile #app .shell .page-heading-copy p,.mobile .canvas-hint{display:none}
+  .mobile .canvas-workspace .focus-info,.mobile .canvas-workspace .tc-focus-info{max-height:21dvh}
+  .mobile .agent-dock-head{padding-block:4px;min-height:40px}
+  .mobile #agent-pane .chat-session{padding-block:4px}
+  .mobile #agent-pane .chat-session small,.mobile #agent-pane .chat-submit small{display:none}
+  .mobile #agent-pane .chat-compose{margin-block:3px;padding:5px}
+  .mobile #agent-pane .chat-compose textarea{min-height:38px}
+}
+@media(max-height:490px) and (min-width:680px) and (max-width:959px){
+  .mobile #app .shell .canvas-workspace .page-heading{grid-template-columns:40px minmax(0,1fr) minmax(450px,61%)}
+  .mobile .canvas-workspace .page-heading-copy{grid-column:2}
+  .mobile .canvas-workspace .page-actions{grid-column:3;grid-row:1}
+  .mobile .canvas-workspace .page-actions #canvas-more-tools{max-height:66dvh}
+}
+/* Preserve the input and submit action above a landscape software keyboard. */
+@media(max-height:340px) and (min-width:500px) and (max-width:959px){
+  .mobile #agent-pane .graph-chat .agent-thread-scroll{min-height:28px;padding-block:4px}
+  .mobile #agent-pane .graph-chat .chat-compose:not(:has([open])){
+    grid-template-columns:minmax(0,1fr) minmax(190px,auto);padding:4px 8px;gap:2px 8px
+  }
+  .mobile #agent-pane .chat-compose>:not(.attachment-tray,.chat-submit){grid-column:1/-1}
+  .mobile #agent-pane .graph-chat .chat-compose textarea{min-height:34px;height:34px}
+  .mobile #agent-pane .chat-disclosure{padding-block:2px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .mobile .m-drawer #app .side{animation:m-side-in .18s ease-out}
+  .mobile .m-drawer .m-scrim{animation:m-fade .18s ease-out}
+}
+@keyframes m-side-in{from{transform:translateX(-100%)}}
+@keyframes m-fade{from{opacity:0}}

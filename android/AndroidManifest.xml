@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.goesm.jboss">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:label="小老板APP" android:theme="@style/BossTheme"
+        android:icon="@mipmap/icon_infj" android:allowBackup="false"
+        android:usesCleartextTraffic="false" android:debuggable="false">
+        <activity android:name=".MainActivity" android:exported="false"
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode" />
+        <!-- LAUNCHER_ALIASES -->
+    </application>
+</manifest>

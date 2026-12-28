@@ -142,6 +142,10 @@ const SkillInspector=(()=>{
     if(view==='skills')for(const el of board.querySelectorAll('[data-preview]'))thumbnails.observe(el);
   }
   function action(key,label,title='',cls=''){
+    if(window.leader.mobile){
+      if(['check','folder','show','import-dir'].includes(key))return '';
+      if(key==='open')label='导出原文件';
+    }
     return '<button type="button" class="'+cls+'" data-sd="'+key+'"'+(title?' aria-label="'+h(title)+'" title="'+h(title)+'"':'')+'>'+label+'</button>';
   }
   const addButton=()=>action('canvas-add',uiIcon('file')+' 文档 ▾','新建或导入文档','sd-add');

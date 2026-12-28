@@ -157,6 +157,10 @@ function manageDialog(act,id){
   if(act==='directory-info'){
     body='<p class="location">'+h(session.dir)+'</p><p>此目录中的 J-Team-Leader.sqlite 包含全部团队。切换目录会打开另一份数据库。迁移时请先退出程序，复制整个数据目录，再选择副本。</p>';
     extra=button('choose-dir','选择其他目录','','primary');
+    if(window.leader.mobile){
+      body='<p>数据保存在本机应用专用目录，卸载前请导出备份。备份包含全部团队和原件，凭据仅保存在当前设备。导入时会创建独立副本。</p>';
+      extra=button('android-backup','导出备份')+button('choose-dir','管理数据目录','','primary');
+    }
   }else if(act==='team-delete'){
     body='<p>将删除「'+h(teamName())+'」及其所有成员、项目、技能和卡片。其他团队的数据保留。</p>'+input('输入完整团队名称确认');
   }else if(act==='space-remove'){

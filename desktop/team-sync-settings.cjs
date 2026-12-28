@@ -2,9 +2,10 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
-const {normalizeRemote}=require('./team-git.cjs');
+const {normalizeRemote}=require('./team-remote.cjs');
 const {proxySettings}=require('./team-proxy.cjs');
 const {digest}=require('./team-snapshot.cjs');
+const {requireCredentialStore}=require('./credential-store.cjs');
 
 // The baseline must commit with the local changes. Credentials live outside
 // the library and are bound to a directory, team, repository and account.
@@ -83,7 +84,7 @@ function settings(profile,safeStorage){
         if(lib.db.prepare('SELECT team FROM team_sync WHERE url=? AND branch=? AND team<>?').get(cfg.url,cfg.branch,lib.active))
           throw Error('已有其他团队绑定该仓库的此分支，请换一个分支。');
         if(token){
-          if(!safeStorage?.isEncryptionAvailable())throw Error('系统加密服务不可用，未保存访问令牌。');
+          requireCredentialStore(safeStorage);
           cfg.credential=randomUUID();
           const encrypted=safeStorage.encryptString(JSON.stringify({key:key(lib,cfg),token}));
           fs.mkdirSync(directory,{recursive:true});

@@ -27,4 +27,4 @@ function createHelpOpener({shell,packaged,executable}){
     return null;
   };
 }
-module.exports={createHelpOpener};
+module.exports={createHelpOpener,links};

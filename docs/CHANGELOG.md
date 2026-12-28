@@ -1,5 +1,13 @@
 # 更新记录
 
+## 1.4.4 · 新增 Android 和 Linux 版
+
+- Windows、Linux 和 Android 使用同一版本的团队数据库、技能树、任务链、成员、档案及智能体。Windows 升级可沿用原数据目录。
+- **Android 11 及以上**安装 `-android.apk`。点左上角打开导航，双指缩放画布，长按卡片多选、复制或剪切。手机支持多选文件、导出原件及数据库备份。升级请覆盖安装，卸载前务必导出备份。
+- **Linux x64** 解压 `-linux-x64.tar.gz` 后运行 `./j-personal-boss-app`。可执行 `./install-launcher.sh` 添加应用菜单入口。保存凭据需解锁 GNOME 密钥环或 KWallet。
+- **Windows x64** 解压 `-win-x64.zip` 后运行 `小老板APP.exe`。三端共用一个发布页及 `SHA256SUMS.txt` 校验清单。
+- 桌面端同步使用系统 Git。手机内置 HTTPS Git 客户端，支持系统代理、直连、HTTP 和 SOCKS5 代理，单次网络请求或响应上限 128 MiB。请将数据同步到团队专用的私有仓库。
+
 ## 1.4.3 · 修复远程增量同步
 
 - 修复 HTTPS 仓库含有未改动附件时，连接测试通过、正式同步却可能因绕过代理而报证书或认证错误的问题。

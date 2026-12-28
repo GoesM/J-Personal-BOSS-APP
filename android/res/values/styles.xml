@@ -1,0 +1,10 @@
+<resources>
+    <style name="BossTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#f7f6fd</item>
+        <item name="android:colorAccent">#5145b6</item>
+        <item name="android:statusBarColor">#f7f6fd</item>
+        <item name="android:navigationBarColor">#f7f6fd</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

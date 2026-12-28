@@ -124,12 +124,12 @@ const teamSyncPanel=(()=>{
     return '<div class="ts-setup"><form id="sync-config" autocomplete="off"><div class="ts-heading">'+
       '<h2>'+icon('branch')+(c.bound?'编辑仓库':'绑定 Git 仓库')+'</h2>'+(c.bound?btn('unbind','解除绑定','danger'):'')+'</div>'+
       '<label>仓库地址<input name="url" required spellcheck="false" placeholder="https://git.example.org/team/archive.git" value="'+h(c.url)+'">'+
-      '<small>请先在本机安装 Git。填写 HTTPS 克隆地址或本机裸仓库的绝对路径，请勿在地址中包含令牌。</small></label>'+
+      '<small>'+(window.leader.mobile?'已内置 Git。请填写 HTTPS 克隆地址，令牌单独填写。':'请先在本机安装 Git。填写 HTTPS 克隆地址或本机裸仓库的绝对路径，请勿在地址中包含令牌。')+'</small></label>'+
       '<div class="ts-route"><label>同步分支<input name="branch" required spellcheck="false" value="'+h(c.branch||'boss-team')+'"></label>'+
       '<label>网络代理<select name="proxyMode">'+Object.entries(proxyModes).map(([key,label])=>
         '<option value="'+key+'"'+(c.proxyMode===key?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
       '<label>代理地址<input name="proxyUrl" required spellcheck="false" placeholder="http://127.0.0.1:7890" value="'+h(c.proxyUrl)+'">'+
-      '<small>支持 HTTP、HTTPS、SOCKS5、SOCKS5H，也可直接填写主机名和端口。请勿包含账号或密码。</small></label></div>'+
+      '<small>支持 HTTP、'+(window.leader.mobile?'':'HTTPS、')+'SOCKS5、SOCKS5H，也可直接填写主机名和端口。请勿包含账号或密码。</small></label></div>'+
       '<div class="ts-auth"><h3>'+icon('lock')+'仓库凭据</h3><label>用户名<input name="username" spellcheck="false" placeholder="Git 用户名" value="'+h(c.username)+'"></label>'+
       '<label>访问令牌（Token）<input name="accessToken" type="password" autocomplete="new-password" spellcheck="false"></label>'+
       (c.hasToken?'<label class="ts-checkbox"><input type="checkbox" name="clearToken">清除本机已保存的令牌</label>':'')+

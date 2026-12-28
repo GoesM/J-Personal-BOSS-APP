@@ -1,12 +1,10 @@
 'use strict';
 const {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage,nativeImage,shell}=require('electron');
-const {settingsFile,prepare,complete}=require('./member-agent.cjs');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {randomUUID}=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 const {Library,filename}=require('./library.cjs');
 const {fileName:validArchiveFileName,fileLimit}=require('./archive-store.cjs');
-const {track,report}=require('./usage.cjs');
 const {createAppUpdates}=require('./app-updates.cjs');
 const {createHelpOpener}=require('./help-links.cjs');
 const smoke=process.argv.includes('--smoke-test');
@@ -163,89 +161,19 @@ function launch(){
       return {ok:true,value:library.avatars(args)};
     }catch(err){return {ok:false,error:err.message}}
   });
-  const api=settingsFile(path.join(app.getPath('userData'),'member-api.json'),safeStorage);
-  let graphDraft=null,graphRequest=0,archiveDraft=null,archiveRequest=0;
-  ipcMain.handle('members:agent',async(e,op,args={})=>{
-    try{
-      guard(e);
-      if(op==='settings')return {ok:true,value:api.get()};
-      if(op==='models')return {ok:true,value:await api.models(args)};
-      if(op==='configure')return {ok:true,value:api.set(args)};
-      if(!library?.active)throw Error('请先选择团队。');
-      if(op==='usage'){
-        library.scope(args);
-        return {ok:true,value:report(library.db,library.active,args.range)};
-      }
+  const agent=require('./agent-service.cjs').createAgentService({
+    profile,safeStorage,getLibrary:()=>library,teamSync,archiveThumbnail,
+    async exportFile(source,args){
+      const dest=smoke?{filePath:path.join(testRoot,'filled.'+args.ext)}:await dialog.showSaveDialog(win,{defaultPath:'成员信息-已填写.'+args.ext,filters:[{name:'填写结果',extensions:[args.ext]}]});
+      if(dest.canceled)return false;
+      if(source!==library)throw Error('数据目录已切换，请重新导出。');
       library.scope(args,true);
-      if(teamSync.busy()&&['archive-apply','graph-apply'].includes(op))throw Error('请等待团队同步完成。');
-      if(op==='archive-extract'){
-        const {validateExtractionSource,extractArchiveMaterial}=require('./archive-agent.cjs');
-        validateExtractionSource(library.state().model.archive,args);
-        archiveRequest++;archiveDraft=null;
-        const material=await track(path.join(library.dir,filename),library.active,op,api.credentials(),
-          config=>extractArchiveMaterial(config,args));
-        library.scope(args,true);
-        return {ok:true,value:material};
-      }
-      if(op==='archive-turn'){
-        const request=++archiveRequest;archiveDraft=null;
-        const model=library.state().model;
-        const result=await track(path.join(library.dir,filename),library.active,op,api.credentials(),
-          config=>require('./archive-agent.cjs').archiveTurn(config,model.archive,args,undefined,model.people));
-        library.scope(args,true);
-        if(request!==archiveRequest)throw Error('对话已更新，请重新生成。');
-        if(args.mode==='maintain'&&result.proposal){
-          archiveDraft={id:randomUUID(),token:args.token,active:args.active,revision:args.revision,proposal:result.proposal};
-        }
-        return {ok:true,value:{reply:result.reply,needOriginals:result.needOriginals,document:result.document,operations:result.operations,plan:archiveDraft?.id||null}};
-      }
-      if(op==='archive-apply'){
-        const draft=archiveDraft;
-        if(args.mode!=='maintain'||!draft||draft.id!==args.plan||draft.active!==args.active||draft.token!==args.token||draft.revision!==args.revision)
-          throw Error('档案方案已失效，请回到维护模式并重新核对。');
-        const current=library.state().model.archive;
-        const update=require('./archive-operations.cjs').confirmedArchive(current,draft.proposal,args.indices,args.uploads||[]);
-        const stored=library.saveArchive({...args,...update},archiveThumbnail);
-        archiveDraft=null;return {ok:true,value:stored};
-      }
-      if(op==='archive-compose'){
-        return {ok:true,value:require('./archive-documents.cjs').compose(args.format,args.title,args.body)};
-      }
-      if(op==='graph-apply'){
-        const draft=graphDraft;
-        if(!draft||draft.id!==args.plan||draft.active!==args.active||draft.token!==args.token||draft.revision!==args.revision)throw Error('方案已失效，请根据最新画布重新生成。');
-        const updated=library.update('save',{...args,model:draft.model});
-        graphDraft=null;return {ok:true,value:updated};
-      }
-      if(op==='graph-turn'){
-        const request=++graphRequest;graphDraft=null;
-        const model=library.state().model;
-        const turn=await track(path.join(library.dir,filename),library.active,op,api.credentials(),config=>require('./graph-plan.cjs').graphTurn(config,model,args));
-        library.scope(args,true);
-        if(request!==graphRequest)throw Error('会话已更新，请使用最新方案。');
-        if(turn.ops.length)graphDraft={id:randomUUID(),active:args.active,revision:args.revision,token:args.token,model:turn.model};
-        return {ok:true,value:{reply:turn.reply,notes:turn.notes,ops:turn.ops,plan:turn.ops.length?graphDraft.id:null}};
-      }
-      if(op==='export'){
-        if(!['csv','tsv','xlsx','docx','png','zip'].includes(args.ext)||!(args.bytes instanceof Uint8Array)||args.bytes.length>32*1024*1024)throw Error('导出文件无效或过大。');
-        const dest=smoke?{filePath:path.join(testRoot,'filled.'+args.ext)}:await dialog.showSaveDialog(win,{defaultPath:'成员信息-已填写.'+args.ext,filters:[{name:'填写结果',extensions:[args.ext]}]});
-        if(dest.canceled)return {ok:true,value:false};
-        library.scope(args,true);
-        const temp=dest.filePath+'.'+randomUUID()+'.tmp';
-        try{fs.writeFileSync(temp,args.bytes);fs.renameSync(temp,dest.filePath)}finally{fs.rmSync(temp,{force:true})}
-        return {ok:true,value:true};
-      }
-      const model=library.state().model;
-      const value=await track(path.join(library.dir,filename),library.active,op,api.credentials(),async config=>{
-        if(op!=='test')return prepare(config,model,op,args);
-        const result=await complete(config,'Return JSON {"ready":true}.',{test:true});
-        if(result.ready!==true)throw Error('模型未返回预期的测试结果。');
-        return true;
-      });
-      library.scope(args,true);
-      return {ok:true,value};
-    }catch(err){return {ok:false,error:err.message,code:err.code}}
+      const temp=dest.filePath+'.'+randomUUID()+'.tmp';
+      try{fs.writeFileSync(temp,args.bytes);fs.renameSync(temp,dest.filePath)}finally{fs.rmSync(temp,{force:true})}
+      return true;
+    }
   });
+  ipcMain.handle('members:agent',(e,op,args)=>{guard(e);return agent(op,args)});
   sync('library:update',(op,args)=>{
     if(!library||choosing)throw Error('请先完成数据目录选择。');
     return teamSync.update(op,args,verifyImage);
