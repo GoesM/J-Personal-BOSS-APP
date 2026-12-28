@@ -7,6 +7,7 @@ const {createHash}=require('node:crypto');
 const {spawnSync}=require('node:child_process');
 
 const root=path.resolve(__dirname,'..');
+const {productName}=require('../package.json');
 const repo='GoesM/J-Personal-BOSS-APP';
 const repository='repos/'+repo;
 const checksums='SHA256SUMS.txt';
@@ -50,7 +51,7 @@ function notesFor(text,version){
   const [heading,...lines]=sections[0].split('\n');
   const subject=heading.slice(prefix.length).trim(),body=lines.join('\n').trim();
   requireThat(subject&&body,'缺少版本标题或发行说明。');
-  return {tag:'v'+version,title:'小老板APP v'+version+' · '+subject,body};
+  return {tag:'v'+version,title:productName+' v'+version+' · '+subject,body};
 }
 
 function digestFile(file){

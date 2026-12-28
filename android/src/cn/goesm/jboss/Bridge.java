@@ -208,7 +208,7 @@ public final class Bridge {
                     try(InputStream input=Objects.requireNonNull(resolver.openInputStream(uri));OutputStream os=new FileOutputStream(db)){
                         Storage.copy(input,os);
                     }
-                    if(db.length()<100)throw new IOException("不是有效的小老板APP数据库");
+                    if(db.length()<100)throw new IOException("不是有效的J人-团队APP数据库");
                     picked(target.put("imported",true),null);
                 }
             }catch(Exception e){picked(null,e);}

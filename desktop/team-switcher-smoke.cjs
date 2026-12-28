@@ -7,6 +7,13 @@ async function run(win,capture=async()=>{}){
   const layout=()=>test(()=>{
     const side=board.querySelector('.side'),rect=s=>side.querySelector(s).getBoundingClientRect();
     const menu=rect('.team-switch'),nav=rect('.module-nav'),home=rect('[data-act=archive-tab]'),footer=rect('.side-bottom');
+    // The update dot extends a few pixels past the button by design. Check
+    // the actual controls for clipping and overlap, not the dot's overflow.
+    const brand=side.querySelector('.persona-brand'),header=rect('.app-brand-line');
+    const title=brand.getBoundingClientRect(),version=rect('.app-version-button');
+    if(brand.innerText.trim()!==document.title||brand.scrollWidth>brand.clientWidth+1||
+       Math.max(title.right,version.right)>header.right+1||
+       (title.right>version.left&&title.bottom>version.top))throw Error('应用名称或版本按钮显示不完整');
     return [menu.bottom<=nav.top,home.top>=menu.bottom,home.bottom<=nav.bottom,
       nav.bottom<=footer.top,footer.bottom<=innerHeight,side.scrollWidth<=side.clientWidth,
       side.querySelector('.team-switch').scrollWidth<=side.querySelector('.team-switch').clientWidth];

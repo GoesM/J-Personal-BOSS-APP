@@ -1,8 +1,15 @@
-# 小老板APP 开发与仓库管理
+# J人-团队APP 开发与仓库管理
 
 [返回首页](../README.md) · [需求草案](REQUIREMENTS.md) · [更新记录](CHANGELOG.md)
 
-源码仓库为 [GoesM/J-Personal-BOSS-APP](https://github.com/GoesM/J-Personal-BOSS-APP)，本地工作目录名为「小老板APP」。
+源码仓库为 [GoesM/J-Personal-BOSS-APP](https://github.com/GoesM/J-Personal-BOSS-APP)，本地工作目录名为「团队APP」。
+
+## v1.4.5 更名与升级兼容
+
+- 三端统一显示「J人-团队APP」。Windows 可执行文件为 `J人-团队APP.exe`。打包后检查 `release/J人-团队APP.lnk` 和桌面 `J人-团队APP.lnk` 的目标、工作目录和图标。
+- Windows 打包脚本将个人桌面图标按内容摘要缓存在 `%LOCALAPPDATA%\J-Personal-BOSS-APP\ShortcutIcons`，并通知资源管理器刷新该快捷方式。公共桌面和发布目录继续使用随包图标。若需重建本项目的标准快捷方式，在 PowerShell 中执行 `./scripts/update-release-shortcut.ps1 -Executable "./release/windows-1.4.5/J人-团队APP.exe" -Rebuild`，将示例版本号换成当前版本。
+- 保留包名 `j-personal-boss-app`、Linux 启动命令 `./j-personal-boss-app`、Android 应用 ID 和原签名。三端归档文件继续使用 `J-Personal-BOSS-APP-1.4.5-` 前缀，详见[发布说明](../release/README.md)。
+- 桌面端升级需兼容旧版 Electron `userData` 路径。用临时配置和虚构团队验证能从原 `location.json` 找到数据目录，保留原 `J-Team-Leader.sqlite` 文件名。用户无需迁移数据或修改设置路径。
 
 ## 导航与阅读回归
 

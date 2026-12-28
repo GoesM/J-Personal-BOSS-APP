@@ -28,7 +28,7 @@ test('offline guide resolves to the development docs or a file beside the packag
   const calls=[],shell={openPath:async file=>{calls.push(file);return ''}};
   const dev=createHelpOpener({shell});
   assert.equal(await dev('guide'),null);
-  const release=createHelpOpener({shell,packaged:true,executable:path.join(root,'小老板APP.exe')});
+  const release=createHelpOpener({shell,packaged:true,executable:path.join(root,'J人-团队APP.exe')});
   const guide=path.join(root,'用户指南.html');
   await assert.rejects(release('guide'),/未找到/);
   fs.mkdirSync(guide);

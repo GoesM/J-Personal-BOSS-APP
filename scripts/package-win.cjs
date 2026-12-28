@@ -4,6 +4,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const pkg=require('../package.json');
+const executable=pkg.productName+'.exe';
 const supersedes=process.argv[3];
 if(supersedes&&!/^--supersedes=\d+\.\d+\.\d+$/.test(supersedes))throw Error('Invalid superseded version');
 const runtime=process.argv[2]||process.env.BOSS_ELECTRON_WIN_DIST;
@@ -16,15 +17,15 @@ if(fs.existsSync(target)||fs.existsSync(zip))throw Error('该版本发行物已�
 const stage=fs.mkdtempSync(path.join(release,'.build-'));
 const packageDir=path.join(stage,'win-unpacked');
 fs.cpSync(dist,packageDir,{recursive:true,filter:source=>path.basename(source)!=='default_app.asar'});
-fs.renameSync(path.join(packageDir,'electron.exe'),path.join(packageDir,'小老板APP.exe'));
+fs.renameSync(path.join(packageDir,'electron.exe'),path.join(packageDir,executable));
 require('./package-desktop.cjs').copyDesktop(packageDir);
 const archive=path.join(stage,'app.zip');
-execFileSync(path.join(packageDir,'小老板APP.exe'),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:360000});
+execFileSync(path.join(packageDir,executable),['--smoke-test'],{stdio:'inherit',windowsHide:true,timeout:360000});
 execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'archive.ps1'),packageDir,archive],{stdio:'inherit'});
 fs.renameSync(packageDir,target);
 fs.renameSync(archive,zip);
 fs.rmdirSync(stage);
 if(process.env.BOSS_STAGE_ONLY==='1'){console.log(target,zip);return}
-execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'update-release-shortcut.ps1'),path.join(target,'小老板APP.exe')],{stdio:'inherit'});
+execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'update-release-shortcut.ps1'),path.join(target,executable)],{stdio:'inherit'});
 console.log(target,zip);
 execFileSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'retain-releases.ps1'),pkg.version,...(supersedes?['-Supersedes',supersedes.slice('--supersedes='.length)]:[])],{stdio:'inherit'});

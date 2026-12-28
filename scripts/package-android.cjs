@@ -7,7 +7,7 @@ const {execFileSync}=require('node:child_process');
 const {zipSync,unzipSync}=require('fflate');
 const root=path.resolve(__dirname,'..');
 const android=path.join(root,'android');
-const version=require('../package.json').version;
+const {version,productName}=require('../package.json');
 const suffix=process.platform==='win32'?'.exe':'';
 const javaHome=[process.env.JAVA_HOME,'E:/AndroidStudio/jbr','E:/Android Studio/jbr',
   'C:/Program Files/Android/Android Studio/jbr'].find(dir=>dir&&fs.existsSync(path.join(dir,'bin','javac'+suffix)));
@@ -44,12 +44,12 @@ function checkSigning(init){
     fs.chmodSync(keyStore,0o600);
   }
   if(!fs.existsSync(keyStore)||!fs.existsSync(passwordFile))
-    throw Error('缺少小老板APP原有的 Android 签名，请恢复专用签名目录或设置 JBOSS_ANDROID_KEY_HOME。');
+    throw Error('缺少J人-团队APP原有的 Android 签名，请恢复专用签名目录或设置 JBOSS_ANDROID_KEY_HOME。');
   const cert=jdk('keytool',['-exportcert',...flags]);
   const digest=crypto.createHash('sha256').update(cert).digest('hex');
   if(init)fs.writeFileSync(pinFile,digest+'\n',{flag:'wx'});
   if(!fs.existsSync(pinFile)||fs.readFileSync(pinFile,'utf8').trim()!==digest)
-    throw Error('小老板APP Android 签名与项目记录不符。请恢复正确的专用签名。');
+    throw Error('J人-团队APP Android 签名与项目记录不符。请恢复正确的专用签名。');
   return digest;
 }
 function walk(dir){
@@ -118,7 +118,7 @@ function verify(file,test=false){
   const aliases=manifest.split('E: activity-alias ').slice(1);
   const enabled=aliases.filter(block=>/:enabled\(0x[0-9a-f]+\)=true/.test(block));
   if(!pkg.includes("package: name='cn.goesm.jboss' versionCode='"+versionCode(version)+"' versionName='"+version+"'")||
-    !pkg.includes("minSdkVersion:'30'")||aliases.length!==16||enabled.length!==1||
+    !pkg.includes("application-label:'"+productName+"'")||!pkg.includes("minSdkVersion:'30'")||aliases.length!==16||enabled.length!==1||
     !enabled[0].includes('".IconINFJ"')||!enabled[0].includes('android.intent.category.LAUNCHER')||
     pkg.includes('application-debuggable')!==test)throw Error('APK 版本、调试标志或启动入口不正确。');
   const files=unzipSync(fs.readFileSync(file));

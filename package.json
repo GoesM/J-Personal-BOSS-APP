@@ -1,9 +1,9 @@
 {
   "name": "j-personal-boss-app",
-  "productName": "小老板APP",
-  "version": "1.4.4",
+  "productName": "J人-团队APP",
+  "version": "1.4.5",
   "private": true,
-  "description": "小老板APP · 本地多团队任务链、技能树与成员管理",
+  "description": "J人-团队APP · 本地多团队任务链、技能树与成员管理",
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",

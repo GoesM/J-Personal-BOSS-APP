@@ -9,7 +9,7 @@ async function run(win,seedUsage){
       throw Error(code+'\n'+page+'\n'+err.message);
     }
   };
-  assert.equal(await evaluate('document.title'),'小老板APP');
+  assert.equal(await evaluate('document.title'),'J人-团队APP');
   const click=(act,id)=>evaluate(`document.querySelector('[data-act="${act}"]${id?'[data-id="'+id+'"]':''}').click()`);
   const expectHeading=async title=>{
     const titles=await evaluate("Array.from(board.querySelectorAll('main header.page-heading h1'),el=>el.textContent)");
@@ -105,7 +105,7 @@ async function run(win,seedUsage){
     f.requestSubmit();
   }`);
   await evaluate("window.alert=message=>{throw Error('Unexpected dialog: '+message)};window.smokeErrors=[];window.addEventListener('error',e=>smokeErrors.push(e.error?.stack||e.message))");
-  await expectHeading('小老板APP');
+  await expectHeading('J人-团队APP');
   await waitFor("document.querySelector('#app-updates [data-state=available]')");
   assert.equal(await evaluate("board.querySelector('.app-version-button.has-update').textContent"),'v'+require('../package.json').version);
   assert.match(await evaluate("document.querySelector('#app-updates').textContent"),/99\.1\.0/);

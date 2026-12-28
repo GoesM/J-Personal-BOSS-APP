@@ -4,7 +4,7 @@ set -eu
 root=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd)
 app="$root/j-personal-boss-app"
 icon="$root/resources/app/src/team-icons/INTJ.png"
-test -x "$app" && test -f "$icon" || { echo "请先完整解压小老板APP。" >&2; exit 1; }
+test -x "$app" && test -f "$icon" || { echo "请先完整解压J人-团队APP。" >&2; exit 1; }
 # Reject desktop-entry substitutions and multiline commands. Spaces and
 # non-ASCII names work without invoking an intermediate shell on launch.
 case "$root" in
@@ -23,7 +23,7 @@ trap 'rm -f -- "$temp"' EXIT
 cat > "$temp" <<EOF
 [Desktop Entry]
 Type=Application
-Name=J人-老板APP
+Name=J人-团队APP
 Comment=团队档案、成员、技能与项目管理
 Exec="$app"
 Icon=$icon
@@ -33,4 +33,4 @@ X-J-Personal-Boss=true
 EOF
 chmod 644 "$temp"
 mv -fT -- "$temp" "$entry"
-echo "已更新应用菜单中的 J人-老板APP。"
+echo "已更新应用菜单中的 J人-团队APP。"

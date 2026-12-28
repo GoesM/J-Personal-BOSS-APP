@@ -11,7 +11,7 @@ function helpEntry(){
   const shortcut=(key,label)=>'<button type="button" data-topic="'+key+'">'+label+uiIcon('chevron')+'</button>';
   const apiURL='https://api.deepseek.com';
   const topics={
-    intro:{name:'产品介绍',icon:'sparkle',tags:'小老板APP J人 GoesM INFJ 产品定位 天文社 观星夜'},
+    intro:{name:'产品介绍',icon:'sparkle',tags:'J人-团队APP J人 GoesM INFJ 产品定位 天文社 观星夜'},
     start:{name:'第一次使用',icon:'teams',title:'建立第一个团队',tags:'新手 入门 新建团队 开始 团队管理 切换',
       lead:'先用一个小目标试一遍。办一场观星夜，只要知道谁能帮忙、今晚要做什么，就可以开始了。',
       steps:[
@@ -111,7 +111,7 @@ function helpEntry(){
       ['archive','留档交接','下届社长从哪里接着做？','把活动方案、成果和照片整理进档案馆。下次招新时，可以请智能体根据履历起草介绍。']
     ];
     return '<section class="ph-hero"><span>GoesM 的 J 人系列　 /　 v'+h(window.leader.appVersion)+'</span>'+
-      '<h1>J人-老板APP</h1><p>为课题组、校园社团等小团队设计。<br>看清分工和进度，留住团队经验。</p>'+
+      '<h1>J人-团队APP</h1><p>为课题组、校园社团等小团队设计。<br>看清分工和进度，留住团队经验。</p>'+
       shortcut('start','从第一个团队开始')+'</section>'+
       '<div class="ph-inner"><div class="ph-section-title"><h2>一场校园观星夜，怎么分工？</h2><span>星桥天文社 · 示例</span></div>'+
       '<div class="ph-stories">'+stories.map(([key,label,q,answer])=>

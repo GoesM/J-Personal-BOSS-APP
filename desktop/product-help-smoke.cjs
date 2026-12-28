@@ -14,7 +14,7 @@ async function run(win){
       const page=document.getElementById('product-help'),q=s=>page.querySelector(s);
       const key=(el,key)=>el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
       const check=(ok,reason)=>{if(!ok)throw Error(reason)};
-      check(page.open&&q('h1').innerText.includes('J人-老板APP'),'missing introduction');
+      check(page.open&&q('h1').innerText.includes('J人-团队APP'),'missing introduction');
       const keys=Array.from(page.querySelectorAll('nav [data-topic]'),b=>b.dataset.topic);
       for(const id of keys){
         q('nav [data-topic="'+id+'"]').click();

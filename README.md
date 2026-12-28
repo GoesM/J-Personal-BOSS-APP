@@ -1,8 +1,8 @@
-# J人-老板APP
+# J人-团队APP
 
 **谁会做？进度卡在哪儿？下一届从哪里接手？**
 
-小老板APP 是 [GoesM](https://github.com/GoesM) 开发的「J 人」系列应用，支持 Windows、Linux 和 Android，面向课题组、校园社团和小型项目团队的负责人。用技能树找人，用任务链跟进分工，用团队档案馆留下经验和成果。
+J人-团队APP 是 [GoesM](https://github.com/GoesM) 开发的「J 人」系列应用，支持 Windows、Linux 和 Android，面向课题组、校园社团和小型项目团队的负责人。用技能树找人，用任务链跟进分工，用团队档案馆留下经验和成果。
 
 [**下载 Windows / Linux / Android**](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest)　·　[图文介绍](docs/产品介绍.md)　·　[上手步骤](#开始使用)　·　[更新记录](docs/CHANGELOG.md)
 
@@ -41,9 +41,11 @@
 
 | 设备 | 文件名后缀 | 首次使用 |
 | --- | --- | --- |
-| Windows x64 | `-win-x64.zip` | 完整解压后运行 `小老板APP.exe` |
+| Windows x64 | `-win-x64.zip` | 完整解压后运行 `J人-团队APP.exe` |
 | Linux x64 | `-linux-x64.tar.gz` | 用 `tar -xzf` 解压并进入目录，运行 `./j-personal-boss-app`。可选运行 `./install-launcher.sh` 添加应用菜单入口 |
 | Android 11 及以上 | `-android.apk` | 安装 APK，保持 Android System WebView 为近期版本。更新时直接覆盖安装 |
+
+从 v1.4.4 升级至 **v1.4.5** 时，三端统一显示「J人-团队APP」。保留原数据目录和本机设置即可，无需移动或重新导入团队资料。[查看各平台升级步骤](release/README.md)
 
 1. Windows 和 Linux 首次打开时选择长期使用的数据目录。Android 使用应用专用目录，点左上角菜单即可切换模块。
 2. 点「产品与帮助」体验两个交互示例，或直接选择本地数据目录、新建团队。日常使用无需 API Key 或 Git 仓库。

@@ -1,5 +1,5 @@
 .app-brand-line{display:flex;flex:none;align-items:center;justify-content:space-between;gap:4px;margin:0 3px 14px}
-.side .app-brand-line .persona-brand{margin:0;padding:2px 0 2px 3px;letter-spacing:0}
+.side .app-brand-line .persona-brand{margin:0;padding:2px 0 2px 3px;letter-spacing:0;white-space:nowrap}
 .side .app-version-button,.startup .app-version-button{
   position:relative;flex:none;white-space:nowrap;border-radius:7px;padding:4px 7px;
   font:550 11px/1.3 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;
@@ -13,14 +13,23 @@
   content:"";position:absolute;top:-4px;right:-3px;width:7px;height:7px;
   background:#6de7bb;border:2px solid #292839;border-radius:50%
 }
-@container sidebar (max-width:187px){
+@container sidebar (max-width:222px){
+  .side .app-brand-line .persona-brand{gap:6px;font-size:15px;padding-left:0}
+  .side .app-brand-line .persona-brand img{width:32px;height:32px}
+}
+@container sidebar (max-width:193px){
   .side .app-brand-line .persona-brand{gap:5px;font-size:13px;padding-left:0}
   .side .app-brand-line .persona-brand img{width:27px;height:27px}
   .side .app-version-button{padding:3px 5px}
 }
-@container sidebar (max-width:151px){
+@container sidebar (max-width:165px){
   .app-brand-line{flex-direction:column;align-items:flex-start;gap:2px}
   .side .app-version-button{margin-left:31px}
+}
+@container sidebar (max-width:120px){
+  .side .app-brand-line .persona-brand{gap:4px;font-size:12px}
+  .side .app-brand-line .persona-brand img{width:22px;height:22px}
+  .side .app-version-button{margin-left:26px}
 }
 @media(max-height:720px){.app-brand-line{margin-bottom:8px}}
 

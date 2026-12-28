@@ -1,12 +1,22 @@
-# 发布说明
+# J人-团队APP 发布说明
 
 [返回首页](../README.md) · [开发与仓库管理](../docs/DEVELOPMENT.md) · [更新记录](../docs/CHANGELOG.md)
 
+## 1.4.5 · Windows x64、Linux x64、Android
+
+从 v1.4.4 升级时，三端统一显示「J人-团队APP」。原有团队数据和本机设置继续使用，无需改动数据目录或重新导入。请在 [GitHub Releases](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest) 下载对应设备的附件，用同页的 `SHA256SUMS.txt` 核对文件。
+
+| 设备 | v1.4.5 安装包 | 升级步骤 |
+| --- | --- | --- |
+| Windows x64 | `J-Personal-BOSS-APP-1.4.5-win-x64.zip` | 退出旧版，完整解压到新目录，运行 `J人-团队APP.exe`。若桌面快捷方式仍指向旧版，请用新版 EXE 重新创建快捷方式。 |
+| Linux x64 | `J-Personal-BOSS-APP-1.4.5-linux-x64.tar.gz` | 退出旧版，解压并运行 `./j-personal-boss-app`。如果使用应用菜单，请在新目录中再次运行 `./install-launcher.sh`。 |
+| Android 11 及以上 | `J-Personal-BOSS-APP-1.4.5-android.apk` | 直接覆盖安装。请勿先卸载，以免清除应用专用数据。 |
+
+在本机从源码打包时，`release/J人-团队APP.lnk` 和桌面 `J人-团队APP.lnk` 指向最新的 Windows 可执行文件。
+
 ## 1.4.4 · Windows x64、Linux x64、Android
 
-三个平台同一版本发布。请在 [GitHub Releases](https://github.com/GoesM/J-Personal-BOSS-APP/releases/latest) 中下载对应设备的附件。可用同页的 `SHA256SUMS.txt` 核对下载内容。
-
-- Windows 解压 ZIP 后运行 `小老板APP.exe`，继续使用原数据目录。
+- Windows 解压 ZIP 后运行该版目录中的 EXE，继续使用原数据目录。
 - Linux x64 解压 tar.gz 后运行 `./j-personal-boss-app`，可用 `./install-launcher.sh` 注册应用菜单。升级到新目录后再次运行该脚本。
 - Android 11 及以上安装签名 APK。可在导航底部的「数据目录」导出备份或导入独立副本。更新时覆盖安装。卸载前请先备份。
 
@@ -62,7 +72,7 @@ HTTPS 同步在本地合并写入前预检推送权限。传输中可查看阶�
 
 **建议使用专用私有仓库。** Git 历史中包含当前团队的成员信息、技能、项目、档案、照片和附件原件。仓库令牌在本机加密保存。更换电脑后请重新填写。继续使用本地模式无需配置 Git。
 
-解压后打开与「小老板APP.exe」同目录的「用户指南.html」，可查阅[首次同步、换机与冲突处理](../docs/用户指南.html#sync)。
+解压后打开与 EXE 同目录的「用户指南.html」，可查阅[首次同步、换机与冲突处理](../docs/用户指南.html#sync)。
 
 ## 1.2.9 · Windows x64
 
@@ -76,8 +86,8 @@ HTTPS 同步在本地合并写入前预检推送权限。传输中可查看阶�
 
 档案智能体可以在同一个侧栏会话里查资料、整理附件、写作和导出。它按问题检索材料、分段处理长文，在输入超限时自动调整上下文。遇到回复截断时会自动分段处理，图片清单可按区域识别。在「查档范围」可关闭按需读取原件。「维护档案」中的修改须预览后确认，「只读撰写」可直接导出文档。解压后可打开与 EXE 同目录的「用户指南.html」。[本版用户指南](../docs/用户指南.html)
 
-- 桌面入口统一命名为「J人-老板APP」。也可双击发行目录中的快捷方式 `小老板APP.lnk` 启动，每次打包会自动切换到新版本。
-- 跨机器使用可复制 Windows x64 ZIP，完整解压后运行「小老板APP.exe」。[Windows 发行下载](https://github.com/GoesM/J-Personal-BOSS-APP/releases)
+- 统一桌面入口名称。也可双击本地发行目录中的快捷方式启动，每次打包会自动切换到新版本。
+- 跨机器使用可复制 Windows x64 ZIP，完整解压后运行该版目录中的 EXE。[Windows 发行下载](https://github.com/GoesM/J-Personal-BOSS-APP/releases)
 - 首次选择数据目录，然后新建团队。将数据目录放在解压目录之外，便于以后替换程序。
 - 「数据目录」可重新打开已有工作区。迁移或备份时先关闭应用，再复制整个数据目录。
 

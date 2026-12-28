@@ -5,7 +5,8 @@ const {createHash}=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const {unzipSync}=require('fflate');
 const {copyDesktop}=require('./package-desktop.cjs');
-const {version}=require('../package.json');
+const {version,productName}=require('../package.json');
+const windowsExe=productName+'.exe';
 const root=path.resolve(__dirname,'..'),release=path.join(root,'release');
 const names=v=>['win-x64.zip','linux-x64.tar.gz','android.apk'].map(s=>'J-Personal-BOSS-APP-'+v+'-'+s);
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -34,7 +35,7 @@ function verifyWindows(){
   try{
     copyDesktop(temp);
     const source=inventory(temp);
-    if(!actual['小老板APP.exe']||Object.keys(source).some(n=>actual[n]!==source[n])||
+    if(!actual[windowsExe]||Object.keys(source).some(n=>actual[n]!==source[n])||
         Object.keys(actual).some(n=>n.startsWith('resources/app/')&&!source[n]))throw Error('Windows 包与工作区不符');
     const entries=unzipSync(fs.readFileSync(path.join(release,names(version)[0])));
     for(const [entryName,content] of Object.entries(entries)){
@@ -108,7 +109,7 @@ function build(verify){
     fs.writeFileSync(stage,body,{flag:'wx'});
     fs.renameSync(stage,manifest);
     const powershell=(file,arg)=>run('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(__dirname,file),arg]);
-    powershell('update-release-shortcut.ps1',path.join(release,'windows-'+version,'小老板APP.exe'));
+    powershell('update-release-shortcut.ps1',path.join(release,'windows-'+version,windowsExe));
     powershell('retain-releases.ps1',version);
   }
   console.log('PASS v'+version+' Windows + Linux + Android\n'+body);

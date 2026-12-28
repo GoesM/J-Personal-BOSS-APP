@@ -39,7 +39,7 @@ test('发布前要求单一正确 origin、main 和干净工作树，不接受�
     assert.throws(local);
     calls[name]=old;
   }
-  assert.deepEqual(notes,{tag,title:'小老板APP v1.4.4 · 三端发布',body:'- 新增 Android 和 Linux。'});
+  assert.deepEqual(notes,{tag,title:'J人-团队APP v1.4.4 · 三端发布',body:'- 新增 Android 和 Linux。'});
   assert.throws(()=>notesFor(changelog,'1.4.3'));
   assert.throws(()=>notesFor(changelog,'1.4.4-rc1'));
   assert.throws(()=>notesFor(changelog+changelog,version));

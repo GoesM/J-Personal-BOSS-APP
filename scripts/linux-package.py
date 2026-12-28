@@ -61,7 +61,7 @@ def smoke(work, app):
     entry = work / "XDG_DATA_HOME/applications/j-personal-boss-app.desktop"
     launcher = entry.read_text()
     exe = app / "j-personal-boss-app"
-    if f'Exec="{exe}"' not in launcher or f'Icon={app}/resources/app/src/team-icons/INTJ.png' not in launcher:
+    if "Name=J人-团队APP" not in launcher.splitlines() or f'Exec="{exe}"' not in launcher or f'Icon={app}/resources/app/src/team-icons/INTJ.png' not in launcher:
         raise RuntimeError("Unexpected Linux desktop entry")
     start = """
         set -eu
